@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="DB_URL" value=""/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Las pruebas nunca usan las credenciales SUNAT del .env local ni envían a SUNAT. -->
+        <env name="SUNAT_RUC" value="" force="true"/>
+        <env name="RUC_LOOKUP_DRIVER" value="none" force="true"/>
+        <env name="RUC_LOOKUP_TOKEN" value="" force="true"/>
+        <env name="MERCADOPAGO_ACCESS_TOKEN" value="" force="true"/>
+        <env name="PAYMENT_SANDBOX" value="false" force="true"/>
+        <env name="SUNAT_LEGAL_NAME" value="SYSCON" force="true"/>
+        <env name="SUNAT_SOL_USER" value="" force="true"/>
+        <env name="SUNAT_SOL_PASSWORD" value="" force="true"/>
+        <env name="SUNAT_CERTIFICATE_PATH" value="" force="true"/>
+        <env name="SUNAT_CERTIFICATE_PASSWORD" value="" force="true"/>
+        <env name="SUNAT_ADDRESS" value="" force="true"/>
+        <env name="SUNAT_ENDPOINT" value="https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService" force="true"/>
+        <env name="SUNAT_CONSULT_ENDPOINT" value="" force="true"/>
+        <env name="SUNAT_AUTO_ISSUE" value="false" force="true"/>
+        <env name="SUNAT_FACTURA_SEND_MAX_DAYS" value="1" force="true"/>
+        <env name="SUNAT_BOLETA_SEND_MAX_DAYS" value="" force="true"/>
+    </php>
+</phpunit>
