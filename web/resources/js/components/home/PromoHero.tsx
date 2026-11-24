@@ -250,9 +250,16 @@ export function PromoHero({ products = [] }: { products?: Product[] }) {
     return () => window.clearTimeout(timer);
   }, [index, total]);
 
+  // It also rotates with "reduce motion" (e.g. Windows with animation effects off): then the
+  // slide changes at once instead of sliding.
   useEffect(() => {
-    if (paused || reducedMotion() || total < 2 || index < 0 || index >= total) return;
+    if (paused || total < 2 || index < 0 || index >= total) return;
     const timer = window.setTimeout(() => {
+      if (reducedMotion()) {
+        setAnimated(false);
+        setIndex((value) => (value + 1) % total);
+        return;
+      }
       setAnimated(true);
       setIndex((value) => value + 1);
     }, INTERVAL);
