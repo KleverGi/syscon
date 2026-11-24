@@ -4,13 +4,13 @@ import {
   BusinessSecurity,
   CameraCarousel,
   CategoryCarousel,
-  HomeHero,
   ProductRail,
   StoreBenefits,
 } from '../components/home/HomeSections';
 import { ArrowRightIcon } from '../components/icons';
 import { FiconBanner } from '../components/home/FiconBanner';
-import { groupProducts, normalize, pickFeatured } from '../lib/catalog';
+import { PromoHero } from '../components/home/PromoHero';
+import { groupProducts, normalize } from '../lib/catalog';
 import { api } from '../services/api';
 import type { Product } from '../types';
 import { useData, ErrorBox, Loading, Empty } from '../ui';
@@ -63,14 +63,6 @@ export function Home() {
     () =>
       data && {
         categories: groupProducts(data, 'category'),
-        featured: pickFeatured(data, 4),
-        lowestProduct: data
-          .filter((product) => product.stock > 0)
-          .reduce<(typeof data)[number] | null>(
-            (lowest, product) =>
-              lowest === null || Number(product.price) < Number(lowest.price) ? product : lowest,
-            null,
-          ),
         // Security cameras, in stock first and then from the lowest price.
         cameras: inCategories(data, /camara/),
         rails: homeRails
@@ -83,7 +75,7 @@ export function Home() {
   return (
     <div className="container home">
       <div className="home-top">
-        <HomeHero products={summary?.featured} lowestProduct={summary?.lowestProduct} />
+        <PromoHero products={data ?? []} />
         {summary && summary.categories.length > 0 && (
           <CategoryCarousel categories={summary.categories} />
         )}

@@ -4,14 +4,8 @@ import arrowIcon from '../../../images/categories/arrow-right.svg';
 import b2bIcon from '../../../images/home/b2b-building.svg';
 import b2bMailIcon from '../../../images/home/b2b-mail.svg';
 import complaintsBookIcon from '../../../images/home/libro-reclamaciones.svg';
-import heroBagIcon from '../../../images/home/hero-bag.svg';
-import heroFireIcon from '../../../images/home/hero-fire.svg';
 import promoArrowIcon from '../../../images/home/arrow-right-dark.svg';
 import promoImage from '../../../images/home/promo-security.jpg';
-import heroCompanies from '../../../images/photos/hero-empresas.webp';
-import heroPayments from '../../../images/photos/hero-pagos.webp';
-import heroPrices from '../../../images/photos/hero-precios.webp';
-import heroTechnology from '../../../images/photos/hero-tecnologia.webp';
 import securityPhoto from '../../../images/photos/videovigilancia.webp';
 import trustBoltIcon from '../../../images/home/trust-bolt.svg';
 import trustLockIcon from '../../../images/home/trust-lock.svg';
@@ -24,7 +18,6 @@ import { money } from '../../state';
 import { ProductCard } from '../../ui';
 import { PromoCard } from './PromoCard';
 import { categoryPhoto } from '../../lib/categoryPhoto';
-import { ProductImage } from '../ProductImage';
 import {
   BoxIcon,
   BuildingIcon,
@@ -62,198 +55,6 @@ export function TrustStrip() {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The bag icon is drawn for the light primary button; secondary buttons use light icons only. */
-type HeroAction = { to: string; label: string; icon?: string };
-
-const heroSlides: {
-  tone: string;
-  /** Real photo behind the text (Unsplash; see images/photos/CREDITOS.md). */
-  photo: string;
-  label: string;
-  title: string;
-  text: string;
-  primary: HeroAction;
-  secondary: HeroAction;
-}[] = [
-  {
-    tone: '',
-    photo: heroTechnology,
-    label: 'Tecnología y licenciamiento para empresas',
-    title: 'Tecnología para tu trabajo y tu negocio',
-    text: 'Licencias digitales, hardware para estaciones de trabajo, componentes de alto rendimiento y seguridad informática empresarial.',
-    primary: { to: '/catalogo', label: 'Ver productos', icon: heroBagIcon },
-    secondary: { to: lowPriceCatalog, label: 'Explorar por precio', icon: heroFireIcon },
-  },
-  {
-    tone: 'is-offers',
-    photo: heroPrices,
-    label: 'Selección por precio',
-    title: 'Los precios más bajos del catálogo en hardware y software',
-    text: 'Laptops, almacenamiento, redes y licencias: consulta las condiciones de cada producto antes de comprar.',
-    primary: { to: lowPriceCatalog, label: 'Explorar por precio', icon: heroFireIcon },
-    secondary: { to: '/categorias', label: 'Explorar categorías' },
-  },
-  {
-    tone: 'is-business',
-    photo: heroCompanies,
-    label: 'Empresas y profesionales',
-    title: 'Cotizaciones por volumen con factura electrónica',
-    text: 'Atención personalizada para compras corporativas, licitaciones e instituciones públicas y privadas.',
-    primary: {
-      to: `/contacto?${new URLSearchParams({ proyecto: 'una compra corporativa por volumen' })}#formulario`,
-      label: 'Solicitar cotización',
-    },
-    secondary: { to: '/catalogo', label: 'Ver productos' },
-  },
-  {
-    tone: 'is-payment',
-    photo: heroPayments,
-    label: 'Compra en línea',
-    title: 'Consulta los medios de pago disponibles',
-    text: 'Elige una modalidad de entrega habilitada y sigue tu pedido desde Mis pedidos.',
-    primary: { to: '/catalogo', label: 'Comprar ahora', icon: heroBagIcon },
-    secondary: { to: '/cuenta/pedidos', label: 'Mis pedidos' },
-  },
-];
-
-/** Time each slide stays visible while the carousel plays on its own. */
-const HERO_INTERVAL = 6000;
-
-export function HomeHero({
-  products = [],
-  lowestProduct,
-}: {
-  products?: Product[];
-  lowestProduct?: Product | null;
-}) {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const touchStart = useRef<number | null>(null);
-  const total = heroSlides.length;
-  const go = (next: number) => setIndex((next + total) % total);
-
-  useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (paused || reduced) return;
-    const timer = window.setTimeout(() => setIndex((value) => (value + 1) % total), HERO_INTERVAL);
-    return () => window.clearTimeout(timer);
-  }, [index, paused, total]);
-
-  return (
-    <section
-      className="home-carousel"
-      aria-roledescription="carrusel"
-      aria-label="Destacados"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'ArrowLeft') go(index - 1);
-        if (event.key === 'ArrowRight') go(index + 1);
-      }}
-      onTouchStart={(event) => (touchStart.current = event.touches[0].clientX)}
-      onTouchEnd={(event) => {
-        if (touchStart.current === null) return;
-        const delta = event.changedTouches[0].clientX - touchStart.current;
-        touchStart.current = null;
-        if (Math.abs(delta) > 50) go(index + (delta < 0 ? 1 : -1));
-      }}
-    >
-      <h1 className="visually-hidden">SYSCON: tecnología, redes y seguridad</h1>
-      <div className="home-carousel-track" style={{ transform: `translateX(-${index * 100}%)` }}>
-        {heroSlides.map((slide, i) => {
-          const product =
-            i === 1 ? (lowestProduct ?? products[0]) : products[i % Math.max(1, products.length)];
-          return (
-            <div
-              key={slide.title}
-              className={`home-hero ${slide.tone}`}
-              role="group"
-              aria-roledescription="diapositiva"
-              aria-label={`${i + 1} de ${total}`}
-              aria-hidden={i !== index}
-              inert={i !== index}
-            >
-              <img
-                className="home-hero-photo"
-                src={slide.photo}
-                alt=""
-                loading={i === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-              />
-              <div className="home-hero-copy">
-                <span className="home-hero-label">
-                  <i aria-hidden="true" /> {slide.label}
-                </span>
-                <h2>{slide.title}</h2>
-                <p>{slide.text}</p>
-                <div className="home-hero-actions">
-                  {[slide.primary, slide.secondary].map((action, n) => (
-                    <Link
-                      key={action.to}
-                      className={n === 0 ? 'home-hero-primary' : 'home-hero-secondary'}
-                      to={action.to}
-                    >
-                      {action.icon && <img src={action.icon} alt="" />} {action.label}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-              <div className="home-hero-feature">
-                {product ? (
-                  <Link className="home-hero-product" to={`/producto/${product.id}`}>
-                    <span className="home-feature-media">
-                      <ProductImage product={product} loading="eager" />
-                    </span>
-                    <span className="home-feature-details">
-                      <small>DEL CATÁLOGO</small>
-                      <strong>{product.name}</strong>
-                      <b>{money(Number(product.price))}</b>
-                      <span>Ver producto →</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <div className="home-feature-placeholder" aria-hidden="true" />
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <button
-        type="button"
-        className="home-carousel-arrow is-prev"
-        aria-label="Diapositiva anterior"
-        onClick={() => go(index - 1)}
-      >
-        <ChevronLeftIcon size={22} />
-      </button>
-      <button
-        type="button"
-        className="home-carousel-arrow is-next"
-        aria-label="Diapositiva siguiente"
-        onClick={() => go(index + 1)}
-      >
-        <ChevronRightIcon size={22} />
-      </button>
-      <div className="home-carousel-dots">
-        {heroSlides.map((slide, i) => (
-          <button
-            key={slide.title}
-            type="button"
-            aria-label={`Ir a la diapositiva ${i + 1}`}
-            aria-current={i === index}
-            onClick={() => go(i)}
-          />
-        ))}
-      </div>
-    </section>
   );
 }
 
