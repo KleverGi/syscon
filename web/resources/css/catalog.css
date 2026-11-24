@@ -1,0 +1,132 @@
+/* Catalog page and shared pagination. Uses the tokens declared in foundations.css. */
+
+.catalog-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--store-surface);
+  border: 1px solid var(--store-line);
+  border-radius: var(--store-radius);
+  padding: 8px 18px 16px;
+}
+.facet-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--store-ink-soft);
+  cursor: pointer;
+}
+.facet-option:hover {
+  background: var(--store-soft);
+}
+.facet-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--store-brand);
+  flex-shrink: 0;
+}
+.facet-option input:focus-visible {
+  outline: 2px solid var(--store-brand);
+  outline-offset: 2px;
+}
+.facet-option span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.facet-option:has(input:checked) span {
+  color: var(--store-ink);
+  font-weight: 700;
+}
+.facet-option small {
+  font-size: 12px;
+  color: var(--store-muted);
+}
+
+.catalog-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.catalog-count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--store-ink-soft);
+  font-weight: 600;
+}
+.catalog-sort {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--store-muted);
+}
+.catalog-sort select {
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px 0 14px;
+  border: 1px solid #cfd7e8;
+  border-radius: 999px;
+  background: var(--store-soft);
+  color: var(--store-brand-strong);
+  font-size: 13px;
+  font-weight: 600;
+}
+.chip svg {
+  width: 14px;
+  height: 14px;
+}
+.chip:hover {
+  border-color: var(--store-brand);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 32px;
+  font-size: 14px;
+  color: var(--store-ink-soft);
+}
+.pager button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--store-line);
+  border-radius: 9px;
+  background: var(--store-surface);
+  color: var(--store-ink);
+  font-weight: 600;
+}
+.pager button:hover:not(:disabled) {
+  border-color: var(--store-brand);
+  color: var(--store-brand-strong);
+}
+.pager button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .catalog-sort {
+    width: 100%;
+  }
+  .catalog-sort select {
+    flex: 1;
+  }
+}

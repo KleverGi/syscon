@@ -1,0 +1,215 @@
+/* Shared data tables, detail lists and form fields. Badges and controls live in syscon.css. */
+.table-wrap {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  /* Scroll shadows: a soft edge appears on the side where more columns are hidden. */
+  background:
+    linear-gradient(to right, #fff 30%, #fff0) left / 32px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, #fff0) right / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, #00265d26, #00265d00) left / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, #00265d26, #00265d00) right / 12px 100% no-repeat
+      scroll;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.data-table th,
+.data-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--store-line);
+  text-align: left;
+  vertical-align: top;
+}
+.data-table thead th {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--store-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.data-table td strong {
+  display: block;
+  color: var(--store-ink);
+  overflow-wrap: anywhere;
+}
+.data-table td small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--store-muted);
+}
+.data-table tfoot th,
+.data-table tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.data-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.data-table tbody tr:hover {
+  background: #fafbfd;
+}
+
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.detail-list div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.detail-list dt {
+  color: var(--store-muted);
+}
+.detail-list dd {
+  margin: 0;
+  text-align: right;
+  color: var(--store-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.detail-list code {
+  font-size: 12px;
+}
+.payment-instructions {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--store-line);
+  border-radius: 10px;
+  background: var(--store-soft);
+  font-size: 14px;
+}
+.payment-instructions p {
+  margin: 6px 0 0;
+  line-height: 1.6;
+  white-space: pre-line;
+  color: var(--store-ink-soft);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syscon-space-2);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--syscon-text-secondary);
+}
+.field small {
+  font-weight: 400;
+  color: var(--store-muted);
+}
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--syscon-space-4);
+}
+.field-row.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syscon-space-4);
+}
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--syscon-space-2);
+  align-items: center;
+}
+.field-error,
+.field .field-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--syscon-danger);
+}
+.field-warning,
+.field .field-warning {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--syscon-warning);
+}
+.field input[aria-invalid='true'] {
+  border-color: #c9533f;
+}
+.button-danger {
+  background: #b3412f;
+  color: #fff;
+}
+.button-danger:hover:not(:disabled) {
+  background: #97321f;
+}
+
+.bo-card.form-stack > h2 {
+  margin-bottom: 0;
+}
+
+/* Inactivity warning (IdleSession): shown over every page, store and backoffice. */
+.idle-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #0f172a8c;
+  backdrop-filter: blur(2px);
+}
+.idle-dialog {
+  width: min(100%, 420px);
+  padding: 28px 28px 24px;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 24px 60px -20px #0f172a80;
+}
+.idle-clock {
+  display: inline-grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: #fdf1dc;
+  color: #92400e;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.idle-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  color: #0f172a;
+}
+.idle-dialog p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #475569;
+}
+.idle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.idle-actions .button {
+  flex: 1 1 150px;
+}
+.login-expired {
+  margin: 0;
+}
