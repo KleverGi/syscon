@@ -7,6 +7,7 @@ import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
+import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
 import { deliveryRows } from '../lib/delivery';
@@ -45,6 +46,8 @@ export function OrderPage() {
   const { data, error, loading, reload } = useData(() => api.order(id), [id]);
   // Not paid yet: a purchase to pay (while loading, a just-created one counts as unpaid).
   const unpaid = data ? data.status === 'PAYMENT_PENDING' : isNew;
+  // Yape, Plin or transfer picked at checkout preselects the proof form.
+  const chosenMethod = (location.state as { method?: ManualMethod } | null)?.method;
   // The payment opened at checkout, if any, to show its details.
   const [payment] = useState<Payment | null>(
     (location.state as { payment?: Payment | null } | null)?.payment ?? null,
@@ -222,7 +225,11 @@ export function OrderPage() {
                           ` Si no lo envías antes del ${formatDateTime(data.expiresAt)}, la compra vence.`}
                       </p>
                       {!data.unavailable?.length && (
-                        <ProofForm payment={data.manualPayment} onSent={reload} />
+                        <ProofForm
+                          payment={data.manualPayment}
+                          onSent={reload}
+                          initialMethod={chosenMethod}
+                        />
                       )}
                     </>
                   ) : (

@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { InfoRows, OrderSummary } from '../components/cart/OrderSummary';
 import { BillingFields } from '../components/checkout/BillingFields';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
-import { PageHero, PageSection } from '../components/layout/PageHero';
+import { ProductImage } from '../components/ProductImage';
+import { BuildingIcon, CardIcon, HomeIcon, PhoneIcon, StoreIcon } from '../components/icons';
 import { useCartReview } from '../hooks/useCartReview';
-import { displayName } from '../lib/auth';
-import { onlineGateway } from '../lib/sales';
+import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
 import {
   billingFromProfile,
   billingPayload,
+  billingSummary,
   validateBilling,
   type BillingForm,
 } from '../lib/billing';
-import { cartTotal, issueMessages } from '../lib/cart';
+import { cartTotal, cartUnits, issueMessages } from '../lib/cart';
 import {
   checkoutAttemptKey,
   deliveryCost,
@@ -25,8 +25,54 @@ import {
 } from '../lib/delivery';
 import { api } from '../services/api';
 import { money, useShop } from '../state';
-import type { DeliveryOptions, Payment, Profile } from '../types';
+import type { DeliveryMethod, DeliveryOptions, Payment, Profile } from '../types';
 import { ErrorBox, useData } from '../ui';
+import '../../css/checkout-steps.css';
+
+/** What the customer pays with: the online gateway, or Yape, Plin or a transfer checked by SYSCON. */
+type PayChoice = 'GATEWAY' | ManualMethod;
+
+const manualText: Record<ManualMethod, { title: string; text: string; icon: ReactNode }> = {
+  YAPE: {
+    title: 'Yape',
+    text: 'Pagas desde tu app y nos envías el comprobante.',
+    icon: <PhoneIcon size={20} />,
+  },
+  PLIN: {
+    title: 'Plin',
+    text: 'Pagas desde tu app y nos envías el comprobante.',
+    icon: <PhoneIcon size={20} />,
+  },
+  TRANSFER: {
+    title: 'Transferencia bancaria',
+    text: 'Transfieres desde tu banco y nos envías la constancia.',
+    icon: <BuildingIcon size={20} />,
+  },
+};
+
+const costText = (cost: number | null) =>
+  cost === null ? 'No disponible' : cost === 0 ? 'Gratis' : money(cost);
+
+/** White card of the checkout's left column. */
+function Step({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="co-card" aria-label={title}>
+      <div className="co-card-head">
+        <h2>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function Checkout() {
   const { cart, clear, user } = useShop();
@@ -36,11 +82,12 @@ export function Checkout() {
   const [error, setError] = useState('');
   const methods = useData(api.paymentMethods);
   const gateway = onlineGateway(methods.data?.gateways);
-  // Online (Mercado Pago) or transfer/Yape/Plin checked by SYSCON; never in person on the web.
   const manual = Boolean(methods.data?.manual);
-  const [choice, setChoice] = useState<'GATEWAY' | 'MANUAL'>('GATEWAY');
-  const provider =
-    choice === 'MANUAL' && manual ? 'MANUAL' : (gateway?.provider ?? (manual ? 'MANUAL' : null));
+  const [choice, setChoice] = useState<PayChoice>('GATEWAY');
+  // The chosen option, or the first one available.
+  const pay: PayChoice | null =
+    choice === 'GATEWAY' ? (gateway ? 'GATEWAY' : manual ? 'YAPE' : null) : manual ? choice : null;
+  const provider = pay === null ? null : pay === 'GATEWAY' ? gateway!.provider : 'MANUAL';
   const [forms, setForms] = useState(() => initialForms(user));
   const [type, setType] = useState<BillingForm['type']>('03');
   const [delivery, setDelivery] = useState<DeliveryForm>(() =>
@@ -49,6 +96,8 @@ export function Checkout() {
   const deliveryOptions = useData<DeliveryOptions>(api.deliveryOptions);
   const options = deliveryOptions.data;
   const edited = useRef(false);
+  const [editDelivery, setEditDelivery] = useState(false);
+  const [editBilling, setEditBilling] = useState(false);
   const [validationAttempt, setValidationAttempt] = useState(0);
   const showErrors = validationAttempt > 0;
   const checkoutRef = useRef<HTMLDivElement>(null);
@@ -79,9 +128,19 @@ export function Checkout() {
 
   const billing = forms[type];
   const shipping = deliveryCost(delivery.method, options);
-  const billingErrors = validateBilling(billing, cartTotal(cart) + (shipping ?? 0));
+  const subtotal = cartTotal(cart);
+  const billingErrors = validateBilling(billing, subtotal + (shipping ?? 0));
   const deliveryErrors = validateDelivery(delivery, options);
-  const invalid = Object.keys(billingErrors).length + Object.keys(deliveryErrors).length > 0;
+  const billingInvalid = Object.keys(billingErrors).length > 0;
+  const deliveryInvalid = Object.keys(deliveryErrors).length > 0;
+  const invalid = billingInvalid || deliveryInvalid;
+  // A section opens by itself when its data is missing or wrong after trying to pay.
+  const deliveryOpen =
+    editDelivery ||
+    (showErrors && deliveryInvalid) ||
+    // Home delivery without an address yet: ask for it right away.
+    (delivery.method === 'DELIVERY' && !delivery.address.trim());
+  const billingOpen = editBilling || (showErrors && billingInvalid);
   const updateBilling = (patch: Partial<BillingForm>) => {
     edited.current = true;
     setForms((current) => ({ ...current, [type]: { ...current[type], ...patch } }));
@@ -123,7 +182,9 @@ export function Checkout() {
         window.location.assign(payment.paymentUrl);
         return;
       }
-      navigate(`/pedido/${order.id}?nuevo=1`, { state: { payment } });
+      navigate(`/pedido/${order.id}?nuevo=1`, {
+        state: { payment, method: pay !== 'GATEWAY' ? pay : undefined },
+      });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -140,106 +201,181 @@ export function Checkout() {
     Boolean(deliveryOptions.error) ||
     methods.loading ||
     !provider;
+  const units = cartUnits(cart);
+  const payLabel =
+    pay === null
+      ? ''
+      : pay === 'GATEWAY'
+        ? (gateway?.label.replace(/^Pagar con /, '') ?? '')
+        : manualText[pay].title;
+  const methodsList: DeliveryMethod[] = ['PICKUP', 'DELIVERY'];
 
   return (
-    <>
-      <PageHero
-        eyebrow="CHECKOUT SEGURO"
-        title="Finaliza tu compra"
-        text="Elige la entrega y el comprobante, revisa los productos y paga tu compra."
-      />
-      <div className="container checkout-layout" ref={checkoutRef}>
-        <PageSection title="Datos de compra">
-          <InfoRows
-            rows={[
-              { label: 'Cliente', value: user ? displayName(user) : '—' },
-              { label: 'Correo electrónico', value: user?.email ?? '—' },
-            ]}
-          />
-          <p className="flow-note">
-            Tu compra se convierte en pedido cuando se confirma el pago; desde ahí la sigues en “Mis
-            pedidos”. Los productos no se reservan: se asignan a quien paga primero.
-          </p>
-          <h3 className="flow-subtitle">Entrega</h3>
+    <div className="container co-page" ref={checkoutRef}>
+      <div className="co-main">
+        <h1 className="co-title">Finaliza tu compra</h1>
+        <ul className="co-products" aria-label="Productos de tu compra">
+          {cart.map(({ product, quantity }) => {
+            const issue = issues.get(product.id);
+            return (
+              <li key={product.id}>
+                <span className="co-product-image">
+                  <ProductImage product={product} badge={false} />
+                </span>
+                <span className="co-product-name">
+                  {product.name}
+                  <small>
+                    {quantity} {quantity === 1 ? 'unidad' : 'unidades'} ·{' '}
+                    {money(Number(product.price))} c/u
+                  </small>
+                  {issue && <small className="cart-line-issue">{issueMessages[issue]}</small>}
+                </span>
+                <strong>{money(Number(product.price) * quantity)}</strong>
+              </li>
+            );
+          })}
+        </ul>
+        <Link className="co-link" to="/carrito">
+          Editar carrito
+        </Link>
+
+        <Step title="Forma de entrega">
           {deliveryOptions.error ? (
             <ErrorBox
               message={`No pudimos cargar las opciones de entrega. ${deliveryOptions.error}`}
               retry={deliveryOptions.reload}
             />
           ) : (
-            <DeliveryFields
-              form={delivery}
-              options={options}
-              errors={showErrors ? deliveryErrors : {}}
-              onChange={updateDelivery}
-            />
+            <>
+              <div className="co-toggle" role="radiogroup" aria-label="Forma de entrega">
+                {methodsList.map((method) => {
+                  const option = method === 'PICKUP' ? options?.pickup : options?.delivery;
+                  const cost = deliveryCost(method, options);
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      role="radio"
+                      aria-checked={delivery.method === method}
+                      disabled={!option?.enabled}
+                      onClick={() => updateDelivery({ method })}
+                    >
+                      {method === 'PICKUP' ? 'Retiro en tienda' : 'Envío a domicilio'}
+                      <small className={cost === 0 ? 'is-free' : undefined}>
+                        {options ? (option?.enabled ? costText(cost) : 'No disponible') : '…'}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="co-place">
+                {delivery.method === 'PICKUP' ? <StoreIcon size={26} /> : <HomeIcon size={26} />}
+                <div>
+                  {delivery.method === 'PICKUP' ? (
+                    <>
+                      <strong>{options?.pickup.address ?? 'Tienda SYSCON'}</strong>
+                      <span>
+                        {options?.pickup.hours ?? 'Te indicaremos el horario al confirmar el pago.'}
+                      </span>
+                    </>
+                  ) : delivery.address.trim() ? (
+                    <>
+                      <strong>{delivery.address}</strong>
+                      <span>
+                        {[delivery.district, delivery.reference]
+                          .filter((part) => part.trim())
+                          .join(' · ')}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Agrega la dirección de entrega</strong>
+                      <span>
+                        {options?.delivery.areas ? `Cobertura: ${options.delivery.areas}` : ''}
+                      </span>
+                    </>
+                  )}
+                  <span className="co-contact">
+                    {delivery.method === 'PICKUP' ? 'Retira' : 'Recibe'}:{' '}
+                    {[
+                      delivery.contactName.trim() || 'Falta el nombre',
+                      delivery.contactPhone.trim() || 'falta el celular',
+                    ].join(' · ')}
+                  </span>
+                  <button
+                    type="button"
+                    className="co-link"
+                    aria-expanded={deliveryOpen}
+                    onClick={() => setEditDelivery(!deliveryOpen)}
+                  >
+                    {deliveryOpen
+                      ? 'Listo'
+                      : delivery.method === 'DELIVERY'
+                        ? 'Cambiar dirección o contacto'
+                        : 'Cambiar contacto'}
+                  </button>
+                </div>
+              </div>
+              {deliveryOpen && (
+                <DeliveryFields
+                  form={delivery}
+                  options={options}
+                  errors={showErrors ? deliveryErrors : {}}
+                  onChange={updateDelivery}
+                  showMethod={false}
+                />
+              )}
+            </>
           )}
-          <h3 className="flow-subtitle">Comprobante de pago</h3>
-          <BillingFields
-            type={type}
-            form={billing}
-            errors={showErrors ? billingErrors : {}}
-            onType={(value) => {
-              edited.current = true;
-              setType(value);
-            }}
-            onChange={updateBilling}
-          />
-          {showErrors && invalid && (
-            <p className="notice error" role="alert">
-              Revisa los datos de entrega y del comprobante antes de confirmar.
+        </Step>
+
+        <Step title="Medios de pago">
+          <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
+            {gateway && (
+              <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="pay"
+                  checked={pay === 'GATEWAY'}
+                  onChange={() => setChoice('GATEWAY')}
+                />
+                <span className="co-pay-icon">
+                  <CardIcon size={20} />
+                </span>
+                <span>
+                  <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
+                  <strong>{gateway.label.replace(/^Pagar con /, '')}</strong>
+                  <small>
+                    Tarjeta de crédito o débito y otros medios, en la página segura de pago.
+                  </small>
+                </span>
+              </label>
+            )}
+            {manual &&
+              manualMethods.map(({ value }) => (
+                <label key={value} className={`co-pay-option${pay === value ? ' is-active' : ''}`}>
+                  <input
+                    type="radio"
+                    name="pay"
+                    checked={pay === value}
+                    onChange={() => setChoice(value)}
+                  />
+                  <span className="co-pay-icon">{manualText[value].icon}</span>
+                  <span>
+                    <strong>{manualText[value].title}</strong>
+                    <small>{manualText[value].text}</small>
+                  </span>
+                </label>
+              ))}
+          </div>
+          {pay !== null && pay !== 'GATEWAY' && (
+            <p className="co-note">
+              Al finalizar te mostramos los datos para pagar. Envías tu número de operación y la
+              captura; apartamos tus productos y tu pedido se confirma cuando verificamos el pago.
             </p>
           )}
-          <h3 className="flow-subtitle">Productos</h3>
-          <ul className="checkout-lines">
-            {cart.map(({ product, quantity }) => {
-              const issue = issues.get(product.id);
-              return (
-                <li key={product.id} className="checkout-line">
-                  <span>
-                    {product.name} × {quantity}
-                    {issue && <small className="cart-line-issue">{issueMessages[issue]}</small>}
-                  </span>
-                  <strong>{money(Number(product.price) * quantity)}</strong>
-                </li>
-              );
-            })}
-          </ul>
-          <Link className="link-button" to="/carrito">
-            Editar carrito
-          </Link>
-          <h3 className="flow-subtitle">Método de pago</h3>
-          {gateway && (
-            <label className="payment-option">
-              <input
-                type="radio"
-                name="payment"
-                checked={provider === gateway.provider}
-                onChange={() => setChoice('GATEWAY')}
-              />
-              <span>
-                <strong>{gateway.label}</strong>Te llevaremos a la página de pago; tu pedido se
-                confirma al aprobarse el pago.
-              </span>
-            </label>
-          )}
-          {manual && (
-            <label className="payment-option">
-              <input
-                type="radio"
-                name="payment"
-                checked={provider === 'MANUAL'}
-                onChange={() => setChoice('MANUAL')}
-              />
-              <span>
-                <strong>Transferencia, Yape o Plin</strong>Pagas desde tu banco o app y nos envías
-                el número de operación y la captura. Tus productos se apartan al recibirlo y tu
-                pedido se confirma cuando verificamos el pago.
-              </span>
-            </label>
-          )}
           {provider ? null : methods.loading ? (
-            <p className="flow-note">Consultando el pago en línea…</p>
+            <p className="co-note">Consultando los medios de pago…</p>
           ) : (
             <p className="notice error" role="alert">
               No hay medios de pago disponibles en este momento. Intenta en unos minutos o{' '}
@@ -249,50 +385,103 @@ export function Checkout() {
               </button>
             </p>
           )}
-          {error && <ErrorBox message={error} />}
-        </PageSection>
-        <PageSection title="Resumen de la compra" soft>
-          <OrderSummary lines={cart} totalLabel="Total a pagar" shipping={shipping}>
-            {options && !deliveryOptions.loading && !deliveryOptions.error && shipping === null && (
-              <div className="notice" role="status">
-                No hay una tarifa disponible para esta entrega. Elige otra modalidad o{' '}
-                <Link to="/contacto">consulta con SYSCON</Link> antes de confirmar.{' '}
-                <button type="button" className="link-button" onClick={deliveryOptions.reload}>
-                  Consultar tarifas de nuevo
-                </button>
-              </div>
-            )}
-            {issues.size > 0 && (
-              <p className="notice error" role="alert">
-                Hay productos que requieren atención. <Link to="/carrito">Revisar carrito</Link>
-              </p>
-            )}
-            <button
-              type="button"
-              className="flow-button"
-              disabled={busy || blocked}
-              onClick={submit}
-            >
-              {busy
-                ? 'Procesando…'
-                : deliveryOptions.error
-                  ? 'Entrega no disponible: reintenta la consulta'
-                  : checking || deliveryOptions.loading || !options
-                    ? 'Verificando disponibilidad…'
-                    : shipping === null
-                      ? 'Elige una entrega con tarifa disponible'
-                      : !provider
-                        ? 'Pago no disponible'
-                        : provider === 'MANUAL'
-                          ? 'Comprar y pagar con transferencia, Yape o Plin'
-                          : provider === 'MERCADOPAGO'
-                            ? 'Continuar a Mercado Pago'
-                            : 'Continuar al pago de prueba'}
-            </button>
-          </OrderSummary>
-        </PageSection>
+        </Step>
+
+        <Step title="Facturación">
+          {billingInvalid && !billingOpen ? (
+            <p className="co-missing">
+              <span aria-hidden="true">!</span> Agrega estos datos para continuar
+            </p>
+          ) : (
+            !billingOpen && <p className="co-summary-line">{billingSummary(billing)}</p>
+          )}
+          {!billingOpen && (
+            <p className="co-note">
+              Los datos son necesarios para emitir tu comprobante electrónico.
+            </p>
+          )}
+          {billingOpen && (
+            <BillingFields
+              type={type}
+              form={billing}
+              errors={showErrors ? billingErrors : {}}
+              onType={(value) => {
+                edited.current = true;
+                setType(value);
+              }}
+              onChange={updateBilling}
+            />
+          )}
+          <button
+            type="button"
+            className="co-link"
+            aria-expanded={billingOpen}
+            onClick={() => setEditBilling(!billingOpen)}
+          >
+            {billingOpen ? 'Listo' : billingInvalid ? 'Agregar datos' : 'Modificar'}
+          </button>
+        </Step>
+        {error && <ErrorBox message={error} />}
       </div>
-    </>
+
+      <aside className="co-summary" aria-label="Resumen de compra">
+        <h2>Resumen de compra</h2>
+        <dl>
+          <div>
+            <dt>{units === 1 ? 'Producto' : `Productos (${units})`}</dt>
+            <dd>{money(subtotal)}</dd>
+          </div>
+          <div>
+            <dt>{delivery.method === 'PICKUP' ? 'Retiro en tienda' : 'Envío'}</dt>
+            <dd className={shipping === 0 ? 'is-free' : undefined}>
+              {shipping === null ? '—' : costText(shipping)}
+            </dd>
+          </div>
+        </dl>
+        <div className="co-total">
+          <span>Total</span>
+          <strong>{money(subtotal + (shipping ?? 0))}</strong>
+        </div>
+        <p className="co-total-note">Incluye IGV.{payLabel && ` Pagas con ${payLabel}.`}</p>
+        {user?.email && (
+          <p className="co-total-note">
+            Enviaremos la confirmación a <strong>{user.email}</strong>.
+          </p>
+        )}
+        {showErrors && invalid && (
+          <p className="notice error" role="alert">
+            Completa los datos de entrega y facturación para continuar.
+          </p>
+        )}
+        {options && !deliveryOptions.loading && !deliveryOptions.error && shipping === null && (
+          <p className="notice" role="status">
+            No hay tarifa para esta entrega. Elige otra forma o{' '}
+            <Link to="/contacto">consulta con SYSCON</Link>.
+          </p>
+        )}
+        {issues.size > 0 && (
+          <p className="notice error" role="alert">
+            Hay productos que requieren atención. <Link to="/carrito">Revisar carrito</Link>
+          </p>
+        )}
+        <button type="button" className="co-submit" disabled={busy || blocked} onClick={submit}>
+          {busy
+            ? 'Procesando…'
+            : deliveryOptions.error
+              ? 'Entrega no disponible'
+              : checking || deliveryOptions.loading || !options || methods.loading
+                ? 'Verificando disponibilidad…'
+                : shipping === null
+                  ? 'Elige una forma de entrega'
+                  : !provider
+                    ? 'Pago no disponible'
+                    : 'Pagar y finalizar'}
+        </button>
+        <p className="co-total-note">
+          Tu compra se convierte en pedido cuando se confirma el pago.
+        </p>
+      </aside>
+    </div>
   );
 }
 

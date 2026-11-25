@@ -13,11 +13,14 @@ export function DeliveryFields({
   options,
   errors,
   onChange,
+  showMethod = true,
 }: {
   form: DeliveryForm;
   options: DeliveryOptions | null;
   errors: Errors;
   onChange: (patch: Partial<DeliveryForm>) => void;
+  /** False when the method is chosen outside (the checkout's delivery toggle). */
+  showMethod?: boolean;
 }) {
   const home = form.method === 'DELIVERY';
   const fieldProps = (key: keyof DeliveryForm) => ({
@@ -51,37 +54,39 @@ export function DeliveryFields({
 
   return (
     <fieldset className="billing-fields">
-      <legend>Modalidad de entrega</legend>
-      <div className="billing-choice">
-        {choices.map((choice) => (
-          <label
-            key={choice.value}
-            className={`billing-option${form.method === choice.value ? ' is-active' : ''}${
-              choice.enabled ? '' : ' is-disabled'
-            }`}
-          >
-            <input
-              type="radio"
-              name="delivery-method"
-              value={choice.value}
-              checked={form.method === choice.value}
-              disabled={!choice.enabled}
-              {...fieldProps('method')}
-              onChange={() => onChange({ method: choice.value })}
-            />
-            <span>
-              <strong>
-                {deliveryMethodLabels[choice.value]}
-                <em className="billing-option-cost">
-                  {options ? costLabel(deliveryCost(choice.value, options)) : '…'}
-                </em>
-              </strong>
-              {choice.text}
-            </span>
-          </label>
-        ))}
-      </div>
-      {fieldError('method')}
+      <legend className={showMethod ? undefined : 'visually-hidden'}>Datos de entrega</legend>
+      {showMethod && (
+        <div className="billing-choice">
+          {choices.map((choice) => (
+            <label
+              key={choice.value}
+              className={`billing-option${form.method === choice.value ? ' is-active' : ''}${
+                choice.enabled ? '' : ' is-disabled'
+              }`}
+            >
+              <input
+                type="radio"
+                name="delivery-method"
+                value={choice.value}
+                checked={form.method === choice.value}
+                disabled={!choice.enabled}
+                {...fieldProps('method')}
+                onChange={() => onChange({ method: choice.value })}
+              />
+              <span>
+                <strong>
+                  {deliveryMethodLabels[choice.value]}
+                  <em className="billing-option-cost">
+                    {options ? costLabel(deliveryCost(choice.value, options)) : '…'}
+                  </em>
+                </strong>
+                {choice.text}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {showMethod && fieldError('method')}
       <p className="flow-note">
         Usaremos el celular para coordinar la entrega o el retiro de tu pedido.
       </p>

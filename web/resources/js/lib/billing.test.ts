@@ -300,3 +300,30 @@ describe('SUNAT rules for notes and send deadline', () => {
     expect(sendDeadlineNotice('2026-10-19', '2026-10-20')?.expired).toBe(true);
   });
 });
+
+describe('checkout billing summary', () => {
+  it('reads as one line and leaves out what is missing', async () => {
+    const { billingSummary } = await import('./billing');
+    expect(
+      billingSummary({
+        type: '03',
+        documentType: '1',
+        documentNumber: ' 1234 5678',
+        name: 'Ana  Quispe',
+        address: '',
+      }),
+    ).toBe('Boleta · DNI 12345678 · Ana Quispe');
+    expect(
+      billingSummary({
+        type: '01',
+        documentType: '6',
+        documentNumber: '20123456786',
+        name: '',
+        address: '',
+      }),
+    ).toBe('Factura · RUC 20123456786');
+    expect(
+      billingSummary({ type: '03', documentType: '0', documentNumber: '', name: '', address: '' }),
+    ).toBe('Boleta · Sin documento');
+  });
+});

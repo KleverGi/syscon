@@ -366,6 +366,16 @@ export function rucStatusText(info: { status?: string; condition?: string; activ
 export const documentLabel = (code: string) =>
   documentTypes.find((item) => item.value === code)?.label ?? code;
 
+/** One line for the checkout: "Boleta · DNI 12345678 · Ana Quispe" (missing parts left out). */
+export function billingSummary(form: BillingForm) {
+  const kind = form.type === '01' ? 'Factura' : 'Boleta';
+  if (form.documentType === '0') return `${kind} · Sin documento`;
+  const document = form.documentNumber.trim()
+    ? `${documentLabel(form.documentType)} ${normalizeDocument(form.documentNumber)}`
+    : '';
+  return [kind, document, form.name.trim().replace(/\s+/g, ' ')].filter(Boolean).join(' · ');
+}
+
 /** Rows shown in the order detail; older orders without billing say so instead of guessing. */
 export function billingRows(billing: Billing | null | undefined) {
   if (!billing) return [{ label: 'Comprobante', value: 'Sin datos de facturación registrados' }];

@@ -12,8 +12,17 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
  * After paying by transfer, Yape or Plin, the customer sends the operation number and a
  * screenshot. The stock is set aside then, and SYSCON checks the payment.
  */
-export function ProofForm({ payment, onSent }: { payment: Payment; onSent: () => void }) {
-  const [method, setMethod] = useState<ManualMethod>('YAPE');
+export function ProofForm({
+  payment,
+  onSent,
+  initialMethod = 'YAPE',
+}: {
+  payment: Payment;
+  onSent: () => void;
+  /** What the customer picked at checkout (Yape, Plin or transfer). */
+  initialMethod?: ManualMethod;
+}) {
+  const [method, setMethod] = useState<ManualMethod>(initialMethod);
   const [operation, setOperation] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
