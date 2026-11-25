@@ -5,6 +5,7 @@ import {
   cartAvailability,
   cartTotal,
   cartUnits,
+  mergeCarts,
   reviewCart,
   setCartQuantity,
   syncCart,
@@ -95,5 +96,39 @@ describe('cart review', () => {
       c: 'unavailable',
     });
     expect(reviewCart(lines, null).has('c')).toBe(false);
+  });
+});
+
+describe('carts per account', () => {
+  const item = (id: string, stock = 5) =>
+    ({
+      id,
+      sku: id,
+      name: id,
+      price: 10,
+      stock,
+      imageUrl: null,
+      category: null,
+      brand: null,
+      active: true,
+    }) as Product;
+
+  it('adds the visitor cart to the account cart without going over the stock', () => {
+    const merged = mergeCarts(
+      [{ product: item('a', 3), quantity: 2 }],
+      [
+        { product: item('a', 3), quantity: 2 },
+        { product: item('b'), quantity: 1 },
+      ],
+    );
+    expect(merged.map((line) => [line.product.id, line.quantity])).toEqual([
+      ['a', 3],
+      ['b', 1],
+    ]);
+  });
+
+  it('keeps the account cart as it is when the visitor cart is empty', () => {
+    const account = [{ product: item('a'), quantity: 1 }];
+    expect(mergeCarts(account, [])).toBe(account);
   });
 });

@@ -64,7 +64,7 @@ export function OrderSummary({
         ]}
       />
       <p className="order-summary-note">
-        El precio y la disponibilidad se confirman al crear el pedido.
+        El precio queda fijo al confirmar tu compra; el stock se asegura cuando pagas.
       </p>
       {children}
     </div>

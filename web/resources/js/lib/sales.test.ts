@@ -28,7 +28,7 @@ describe('direct sale payment', () => {
   });
   it('labels counter and web payment methods', () => {
     expect(paymentMethodLabel('YAPE')).toBe('Yape');
-    expect(paymentMethodLabel('MANUAL')).toMatch(/web/);
+    expect(paymentMethodLabel('MANUAL')).toBe('Transferencia, Yape o Plin');
   });
   it('prefills billing from a registered customer', () => {
     expect(

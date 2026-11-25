@@ -7,6 +7,8 @@ use App\Support\Api;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class PaymentController
@@ -17,12 +19,16 @@ class PaymentController
     {
         $data = $r->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,'.implode(',', GatewayPayments::PROVIDERS)]);
         abort_if($data['provider'] !== 'MANUAL' && ! GatewayPayments::enabled($data['provider']), 422, 'Medio de pago no disponible');
+        abort_if($data['provider'] === 'MANUAL' && ! config('commerce.payments.manual'), 422, 'Medio de pago no disponible');
 
         $p = DB::transaction(function () use ($r, $data) {
             $o = DB::table('orders')->where('id', $data['orderId'])->lockForUpdate()->first();
             abort_unless($o, 404, 'Pedido no encontrado');
             abort_unless($o->customer_id === $r->user()->id, 403, 'Pedido ajeno');
             abort_unless($o->status === 'PAYMENT_PENDING', 409, 'Pedido no pendiente');
+            // Sin reservas: antes de cobrar se revisa que aún haya stock de todo el pedido.
+            $short = $this->orders->shortages($o->id);
+            abort_if($short !== [], 409, 'Se agotó: '.implode(', ', $short).'. Actualiza tu carrito y vuelve a comprar.');
             // Pasarela: un intento rechazado no se reutiliza, se abre otro. Manual: una solicitud por pedido.
             $existing = DB::table('payments')->where('order_id', $o->id)->where('provider', $data['provider']);
             $p = $data['provider'] === 'MANUAL' ? $existing->first() : $existing->where('status', 'PENDING')->first();
@@ -64,7 +70,96 @@ class PaymentController
     /** Medios de pago que el checkout puede ofrecer. */
     public function methods()
     {
-        return Api::ok('Medios de pago', ['manual' => true, 'gateways' => array_values(array_filter(GatewayPayments::PROVIDERS, fn ($p) => GatewayPayments::enabled($p)))]);
+        return Api::ok('Medios de pago', ['manual' => (bool) config('commerce.payments.manual'), 'gateways' => array_values(array_filter(GatewayPayments::PROVIDERS, fn ($p) => GatewayPayments::enabled($p)))]);
+    }
+
+    /** Transferencia, Yape o Plin: medios que el cliente paga por su cuenta y luego acredita. */
+    public const MANUAL_METHODS = ['TRANSFER', 'YAPE', 'PLIN'];
+
+    /** Captura o PDF del pago: hasta 5 MB. */
+    private const PROOF_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
+
+    private const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+
+    /**
+     * El cliente ya pagó por transferencia, Yape o Plin y envía el número de operación y la captura.
+     * La compra pasa a "Pago en verificación" y su stock se aparta; si ya no hay stock, no se acepta.
+     */
+    public function submitProof(Request $r, string $id)
+    {
+        $data = Validator::make($r->all(), [
+            'method' => 'required|in:'.implode(',', self::MANUAL_METHODS),
+            'operationNumber' => ['required', 'string', 'min:4', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
+            'proof' => 'required|array',
+            'proof.data' => 'required|string',
+        ], [], ['method' => 'medio de pago', 'operationNumber' => 'número de operación', 'proof' => 'captura del pago'])->validate();
+        $bytes = base64_decode($data['proof']['data'], true);
+        abort_unless($bytes !== false && $bytes !== '', 422, 'La captura del pago no es válida.');
+        abort_if(strlen($bytes) > self::PROOF_MAX_BYTES, 422, 'La captura del pago no puede pesar más de 5 MB.');
+        // El tipo se decide por el contenido del archivo, no por su nombre.
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) ?: '';
+        abort_unless(isset(self::PROOF_TYPES[$mime]), 422, 'La captura debe ser una imagen JPG, PNG o WebP, o un PDF.');
+        $operation = strtoupper($data['operationNumber']);
+
+        return DB::transaction(function () use ($r, $id, $data, $bytes, $mime, $operation) {
+            $orderId = DB::table('payments')->where('id', $id)->value('order_id');
+            abort_unless($orderId, 404, 'Pago no encontrado');
+            $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->first();
+            $p = DB::table('payments')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($p->customer_id === $r->user()->id, 403, 'Pago ajeno');
+            abort_unless($p->provider === 'MANUAL' && $p->status === 'PENDING' && $order->status === 'PAYMENT_PENDING', 409, 'Esta compra no espera un comprobante.');
+            // Un mismo número de operación no acredita dos compras.
+            $used = DB::table('payments')->where('id', '!=', $id)->where('method', $data['method'])->where('operation_number', $operation)
+                ->whereIn('status', ['IN_REVIEW', 'APPROVED'])->exists();
+            abort_if($used, 409, 'Ese número de operación ya se usó en otra compra.');
+
+            $this->orders->transition($orderId, OrderService::REVIEW, $r->user()->id, $data['method'].' '.$operation);
+            $path = 'payment-proofs/'.$id.'.'.self::PROOF_TYPES[$mime];
+            if ($p->proof_path && $p->proof_path !== $path) {
+                Storage::disk('local')->delete($p->proof_path);
+            }
+            Storage::disk('local')->put($path, $bytes);
+            DB::table('payments')->where('id', $id)->update(['status' => 'IN_REVIEW', 'method' => $data['method'], 'operation_number' => $operation,
+                'external_reference' => $operation, 'proof_path' => $path, 'proof_mime' => $mime, 'submitted_at' => now(), 'review_note' => null, 'updated_at' => now()]);
+
+            return Api::ok('Comprobante recibido', self::view(DB::table('payments')->where('id', $id)->first()));
+        }, 3);
+    }
+
+    /** La captura, para el cliente que la envió y para quien verifica pagos. */
+    public function proof(Request $r, string $id)
+    {
+        $p = DB::table('payments')->where('id', $id)->first();
+        abort_unless($p && $p->proof_path, 404, 'Comprobante no encontrado');
+        abort_unless($p->customer_id === $r->user()->id || in_array('payments:confirm', $r->user()->permissions(), true), 403, 'Pago ajeno');
+        abort_unless(Storage::disk('local')->exists($p->proof_path), 404, 'Comprobante no encontrado');
+
+        return response(Storage::disk('local')->get($p->proof_path), 200, [
+            'Content-Type' => $p->proof_mime ?: 'application/octet-stream',
+            'Content-Disposition' => 'inline; filename="comprobante-'.substr($p->id, 0, 8).'.'.pathinfo($p->proof_path, PATHINFO_EXTENSION).'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * El pago no se encontró en el banco o la app: se libera el stock apartado y la compra vuelve a
+     * esperar pago (con nuevo plazo), mostrando el motivo al cliente para que lo corrija.
+     */
+    public function reject(Request $r, string $id)
+    {
+        $data = $r->validate(['reason' => 'required|string|min:5|max:255']);
+
+        return DB::transaction(function () use ($r, $id, $data) {
+            $orderId = DB::table('payments')->where('id', $id)->value('order_id');
+            abort_unless($orderId, 404, 'Pago no encontrado');
+            DB::table('orders')->where('id', $orderId)->lockForUpdate()->first();
+            $p = DB::table('payments')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($p->provider === 'MANUAL' && $p->status === 'IN_REVIEW', 409, 'Este pago no está en verificación.');
+            $this->orders->transition($orderId, 'PAYMENT_PENDING', $r->user()->id, trim($data['reason']));
+            DB::table('payments')->where('id', $id)->update(['status' => 'PENDING', 'review_note' => trim($data['reason']), 'updated_at' => now()]);
+
+            return Api::ok('Pago rechazado', self::view(DB::table('payments')->where('id', $id)->first()));
+        }, 3);
     }
 
     public function confirm(Request $r, string $id)
@@ -80,7 +175,7 @@ class PaymentController
             if ($p->status === 'APPROVED') {
                 return Api::ok('Pago confirmado', self::view($p));
             }
-            abort_unless($p->provider === 'MANUAL' && $p->status === 'PENDING', 409, 'Pago no pendiente');
+            abort_unless($p->provider === 'MANUAL' && in_array($p->status, ['PENDING', 'IN_REVIEW'], true), 409, 'Pago no pendiente');
             $this->orders->transition($p->order_id, 'PAID', $r->user()->id, $data['reference']);
             DB::table('payments')->where('id', $id)->update(['status' => 'APPROVED', 'external_reference' => $data['reference'], 'confirmed_by' => $r->user()->id, 'confirmed_at' => now(), 'updated_at' => now()]);
 
@@ -99,6 +194,8 @@ class PaymentController
                 default => $p->payment_url,
             },
             'instructions' => $p->provider === 'MANUAL' && $p->status === 'PENDING' && $instructions !== '' ? $instructions : null,
+            'method' => $p->method ?? null, 'operationNumber' => $p->operation_number ?? null, 'hasProof' => ! empty($p->proof_path),
+            'submittedAt' => OrderService::iso($p->submitted_at ?? null), 'reviewNote' => $p->review_note ?? null,
             'confirmedAt' => OrderService::iso($p->confirmed_at ?? null), 'createdAt' => OrderService::iso($p->created_at ?? null)];
     }
 }

@@ -5,11 +5,12 @@ export function OrderTimeline({ status }: { status: string }) {
   if (status === 'EXPIRED')
     return (
       <p className="notice error">
-        Este pedido venció porque no se confirmó su pago a tiempo; los productos reservados se
-        liberaron.
+        Este pedido venció porque no se pagó a tiempo. Si aún quieres los productos, vuelve a
+        comprarlos desde el catálogo.
       </p>
     );
-  const current = orderFlow.indexOf(status);
+  const reviewing = status === 'PAYMENT_REVIEW';
+  const current = reviewing ? 0 : orderFlow.indexOf(status);
   return (
     <ol className="order-timeline" aria-label="Estado del pedido">
       {orderFlow.map((step, index) => {
@@ -21,7 +22,7 @@ export function OrderTimeline({ status }: { status: string }) {
             aria-current={state === 'current' ? 'step' : undefined}
           >
             <span aria-hidden="true" />
-            {orderStatusLabels[step]}
+            {reviewing && index === 0 ? orderStatusLabels.PAYMENT_REVIEW : orderStatusLabels[step]}
           </li>
         );
       })}

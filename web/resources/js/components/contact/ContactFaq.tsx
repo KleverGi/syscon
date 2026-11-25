@@ -7,7 +7,7 @@ const faqs = [
   },
   {
     q: '¿Qué métodos de pago aceptan en la tienda virtual?',
-    a: 'El checkout muestra los medios habilitados: pago manual y, cuando está disponible, pago en línea. Un asesor verifica los pagos manuales; la pasarela confirma los pagos en línea.',
+    a: 'En la tienda online pagas en línea con Mercado Pago (tarjeta, Yape y otros medios); el pedido se confirma en cuanto se aprueba el pago. En nuestra tienda física también puedes pagar en caja.',
   },
   {
     q: '¿Cómo y en cuánto tiempo recibo mi producto?',

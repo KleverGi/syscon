@@ -70,10 +70,12 @@ class ReportService
                 'oldestCreatedAt' => OrderService::iso((clone $pending)->min('created_at')),
                 'expiringIn24h' => (clone $pending)->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDay())->count(),
             ],
+            // Unidades en pedidos sin pagar. Ya no retienen stock (se descuenta al pagar), pero muestran
+            // la demanda que espera pago.
             'reservations' => [
-                'units' => (int) DB::table('products')->sum('reserved'),
-                'products' => DB::table('products')->where('reserved', '>', 0)->count(),
-                'value' => bcadd((string) (DB::table('products')->where('reserved', '>', 0)->selectRaw('SUM(price * reserved) as v')->value('v') ?: '0'), '0', 2),
+                'units' => (int) DB::table('order_details')->whereIn('order_id', (clone $pending)->select('id'))->sum('quantity'),
+                'products' => DB::table('order_details')->whereIn('order_id', (clone $pending)->select('id'))->distinct()->count('product_id'),
+                'value' => bcadd((string) (DB::table('order_details')->whereIn('order_id', (clone $pending)->select('id'))->sum('line_total') ?: '0'), '0', 2),
             ],
             'invoices' => collect(['01', '03', '07', '08'])->map(fn ($type) => [
                 'type' => $type,

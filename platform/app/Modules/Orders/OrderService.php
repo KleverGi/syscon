@@ -5,6 +5,7 @@ namespace App\Modules\Orders;
 use App\Modules\Integrations\N8n;
 use App\Modules\Lookup\RucLookup;
 use App\Modules\Notifications\Notifier;
+use App\Modules\Payments\PaymentController;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,6 +15,9 @@ class OrderService
 {
     /** Estados que liberan la reserva de stock sin consumirla. */
     public const RELEASED = ['CANCELLED', 'EXPIRED'];
+
+    /** The customer sent a transfer/Yape/Plin proof: the stock is set aside while staff check it. */
+    public const REVIEW = 'PAYMENT_REVIEW';
 
     /**
      * @param  array|null  $billing  Datos ya validados con BillingData; se guardan como copia del momento de compra.
@@ -53,11 +57,12 @@ class OrderService
             usort($items, fn ($a, $b) => strcmp($a['productId'], $b['productId']));
             foreach ($items as $line) {
                 $p = DB::table('products')->where('id', $line['productId'])->lockForUpdate()->first();
-                abort_unless($p && $p->active && $p->stock - $p->reserved >= $line['quantity'], 409, 'Producto sin stock');
+                // Se verifica que haya stock, pero no se reserva: solo un pago confirmado lo descuenta,
+                // así un pedido sin pagar nunca deja a otro cliente sin poder comprar.
+                abort_unless($p && $p->active && $p->stock - $p->reserved >= $line['quantity'], 409, $p ? "Sin stock suficiente de {$p->name}" : 'Producto sin stock');
                 $gross = bcmul((string) $p->price, (string) $line['quantity'], 2);
                 $total = bcadd($total, $gross, 2);
                 abort_if(bccomp($total, '999999999999.99', 2) > 0, 422, 'Total de pedido excedido');
-                DB::table('products')->where('id', $p->id)->increment('reserved', $line['quantity']);
                 [$base, $igv] = Tax::split($gross, $rate);
                 $taxable = bcadd($taxable, $base, 2);
                 $tax = bcadd($tax, $igv, 2);
@@ -78,7 +83,7 @@ class OrderService
                 'channel' => $seller ? 'STORE' : 'WEB', 'seller_id' => $seller,
                 'billing_type' => $billing['type'] ?? null, 'billing_document_type' => $billing['documentType'] ?? null,
                 'billing_document_number' => $billing['documentNumber'] ?? null, 'billing_name' => $billing['name'] ?? null,
-                'billing_address' => $billing['address'] ?? null, 'expires_at' => self::reservationDeadline(),
+                'billing_address' => $billing['address'] ?? null, 'expires_at' => self::paymentDeadline(),
                 // Verificación del RUC al comprar; no bloquea la compra si la consulta no está disponible.
                 'billing_verification' => ($billing['documentType'] ?? null) === '6' && ($check = app(RucLookup::class)->verify($billing['documentNumber'])) ? json_encode($check) : null,
                 'created_at' => now(), 'updated_at' => now()]);
@@ -113,12 +118,15 @@ class OrderService
         return $lines;
     }
 
-    /** Fin de la reserva de un pedido impago; null si ORDER_RESERVATION_HOURS es 0 (sin vencimiento). */
-    public static function reservationDeadline(): ?\DateTimeInterface
+    /**
+     * Plazo para pagar una compra; luego el intento vence solo. No reserva stock (eso solo ocurre
+     * al pagar). null si ORDER_PAYMENT_MINUTES es 0 (sin vencimiento).
+     */
+    public static function paymentDeadline(): ?\DateTimeInterface
     {
-        $hours = (int) config('commerce.orders.reservation_hours');
+        $minutes = (int) config('commerce.orders.payment_minutes');
 
-        return $hours > 0 ? now()->addHours($hours) : null;
+        return $minutes > 0 ? now()->addMinutes($minutes) : null;
     }
 
     /** Historial del pedido: quién hizo qué y cuándo (actor null = sistema). */
@@ -128,7 +136,19 @@ class OrderService
     }
 
     /**
-     * Vence los pedidos impagos cuya reserva terminó. Cada pedido se procesa con su propio bloqueo,
+     * Productos del pedido que hoy no tienen stock suficiente (nombres). Se consulta antes de
+     * cobrar, para no llevar al cliente a pagar algo que otro ya compró.
+     */
+    public function shortages(string $id): array
+    {
+        return DB::table('order_details')->join('products', 'products.id', '=', 'order_details.product_id')
+            ->where('order_details.order_id', $id)
+            ->whereRaw('products.stock - products.reserved < order_details.quantity')
+            ->orderBy('order_details.name')->pluck('order_details.name')->all();
+    }
+
+    /**
+     * Vence los pedidos impagos cuyo plazo para pagar terminó. Cada pedido se procesa con su propio bloqueo,
      * así que un pago confirmado o una cancelación simultánea gana o pierde sin liberar dos veces.
      */
     public function expireDue(): int
@@ -162,7 +182,10 @@ class OrderService
         $delivery = $o->delivery_method === null ? null : ['method' => $o->delivery_method, 'cost' => $deliveryCost, 'contactName' => $o->contact_name, 'contactPhone' => $o->contact_phone, 'address' => $o->delivery_address, 'district' => $o->delivery_district, 'reference' => $o->delivery_reference];
 
         return ['id' => $o->id, 'customerId' => $o->customer_id, 'status' => $o->status, 'channel' => $o->channel ?? 'WEB', 'subtotal' => bcsub((string) $o->total, $deliveryCost, 2), 'total' => bcadd((string) $o->total, '0', 2),
+            // Antes de pagar por transferencia, Yape o Plin, el cliente ve si algo ya se agotó.
+            'unavailable' => $o->status === 'PAYMENT_PENDING' ? $this->shortages($id) : [],
             'paymentMethods' => DB::table('payments')->where('order_id', $id)->where('status', 'APPROVED')->distinct()->pluck('provider')->all(),
+            'manualPayment' => ($manual = DB::table('payments')->where('order_id', $id)->where('provider', 'MANUAL')->orderByDesc('attempt')->first()) ? PaymentController::view($manual) : null,
             'taxes' => ['rate' => bcadd((string) $o->tax_rate, '0', 4), 'taxableAmount' => bcadd((string) $o->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $o->tax_amount, '0', 2)], 'billing' => $billing, 'delivery' => $delivery, 'createdAt' => self::iso($o->created_at), 'expiresAt' => $o->status === 'PAYMENT_PENDING' ? self::iso($o->expires_at) : null, 'details' => DB::table('order_details')->where('order_id', $id)->orderBy('product_id')->get()->map(fn ($d) => ['productId' => $d->product_id, 'sku' => $d->sku, 'name' => $d->name, 'quantity' => $d->quantity, 'unitPrice' => bcadd((string) $d->unit_price, '0', 2),
                 'lineTotal' => bcadd((string) $d->line_total, '0', 2), 'taxableAmount' => bcadd((string) $d->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $d->tax_amount, '0', 2)])->all()];
     }
@@ -182,20 +205,58 @@ class OrderService
                 return $this->get($id);
             }
             $next = ['PAYMENT_PENDING' => 'PAID', 'PAID' => 'PROCESSING', 'PROCESSING' => 'SHIPPED', 'SHIPPED' => 'DELIVERED'];
-            abort_unless(($next[$o->status] ?? null) === $target || (in_array($target, self::RELEASED, true) && $o->status === 'PAYMENT_PENDING'), 409, 'Transición de pedido inválida');
-            if ($target === 'PAID' || in_array($target, self::RELEASED, true)) {
-                foreach (DB::table('order_details')->where('order_id', $id)->orderBy('product_id')->get() as $d) {
+            $allowed = ($next[$o->status] ?? null) === $target
+                || (in_array($target, self::RELEASED, true) && $o->status === 'PAYMENT_PENDING')
+                // Comprobante enviado; luego se aprueba (PAID), se rechaza (vuelve a pendiente) o se cancela.
+                || ($o->status === 'PAYMENT_PENDING' && $target === self::REVIEW)
+                || ($o->status === self::REVIEW && in_array($target, ['PAID', 'PAYMENT_PENDING', 'CANCELLED'], true));
+            abort_unless($allowed, 409, 'Transición de pedido inválida');
+            $lines = DB::table('order_details')->where('order_id', $id)->orderBy('product_id')->get();
+            $reviewed = $o->status === self::REVIEW;
+            if ($target === self::REVIEW || ($target === 'PAID' && ! $reviewed)) {
+                // Sin pago no hay reserva: el stock se aparta al recibir el comprobante y se descuenta
+                // al confirmar el pago. Nunca se aparta ni se vende lo que no hay.
+                $short = [];
+                foreach ($lines as $d) {
                     $p = DB::table('products')->where('id', $d->product_id)->lockForUpdate()->first();
-                    abort_unless($p && $p->reserved >= $d->quantity && $p->stock >= $d->quantity, 409, 'Reserva de inventario inconsistente');
-                    DB::table('products')->where('id', $p->id)->update(['reserved' => $p->reserved - $d->quantity, 'stock' => $target === 'PAID' ? $p->stock - $d->quantity : $p->stock, 'updated_at' => now()]);
+                    if (! $p || $p->stock - $p->reserved < $d->quantity) {
+                        $short[] = $d->name;
+                    }
+                }
+                abort_if($short !== [], 409, ($target === 'PAID' ? 'Sin stock suficiente para confirmar el pago: ' : 'Ya no hay stock suficiente de: ').implode(', ', $short));
+            }
+            foreach ($lines as $d) {
+                $units = (int) $d->quantity;
+                $change = match (true) {
+                    $target === self::REVIEW => ['reserved' => DB::raw("reserved + $units")],
+                    $target === 'PAID' && $reviewed => ['reserved' => DB::raw("reserved - $units"), 'stock' => DB::raw("stock - $units")],
+                    $target === 'PAID' => ['stock' => DB::raw("stock - $units")],
+                    $reviewed => ['reserved' => DB::raw("reserved - $units")], // rechazado o cancelado: se libera
+                    default => null,
+                };
+                if ($change) {
+                    DB::table('products')->where('id', $d->product_id)->update($change + ['updated_at' => now()]);
                 }
             }
-            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()]);
+            // En verificación no vence; si se rechaza, vuelve a tener plazo para pagar.
+            $expires = match (true) {
+                $target === self::REVIEW => ['expires_at' => null],
+                $reviewed && $target === 'PAYMENT_PENDING' => ['expires_at' => self::paymentDeadline()],
+                default => [],
+            };
+            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()] + $expires);
             if (in_array($target, self::RELEASED, true)) {
-                // Una solicitud de pago pendiente ya no puede confirmarse.
-                DB::table('payments')->where('order_id', $id)->where('status', 'PENDING')->update(['status' => 'CANCELLED', 'updated_at' => now()]);
+                // Una solicitud de pago pendiente o en verificación ya no puede confirmarse.
+                DB::table('payments')->where('order_id', $id)->whereIn('status', ['PENDING', 'IN_REVIEW'])->update(['status' => 'CANCELLED', 'updated_at' => now()]);
             }
-            $this->record($id, $actor, $target === 'EXPIRED' ? 'EXPIRED' : ($target === 'PAID' ? 'PAYMENT_CONFIRMED' : 'STATUS_CHANGED'), $o->status, $target, $reference);
+            $event = match (true) {
+                $target === 'EXPIRED' => 'EXPIRED',
+                $target === 'PAID' => 'PAYMENT_CONFIRMED',
+                $target === self::REVIEW => 'PAYMENT_SUBMITTED',
+                $reviewed && $target === 'PAYMENT_PENDING' => 'PAYMENT_REJECTED',
+                default => 'STATUS_CHANGED',
+            };
+            $this->record($id, $actor, $event, $o->status, $target, $reference);
             if ($target === 'PAID') {
                 app(Notifier::class)->queue($id, 'PAYMENT_CONFIRMED');
                 app(N8n::class)->emit('order.paid', $id, N8n::order($id));

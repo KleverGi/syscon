@@ -1,0 +1,469 @@
+/* Historial, Preguntas and Opiniones: account pages, product page sections and backoffice. */
+
+/* Stars */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: #f5a524;
+  line-height: 1;
+  vertical-align: middle;
+}
+.star-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.star-input-stars {
+  display: inline-flex;
+  gap: 4px;
+}
+.star-input-stars label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  color: #c3cad4;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+.star-input-stars label.is-on {
+  color: #f5a524;
+}
+.star-input-stars input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.star-input-stars label:has(input:focus-visible) {
+  outline: 2px solid var(--syscon-brand-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.star-input-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--syscon-text-secondary);
+}
+
+/* Review form (Opiniones) */
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.review-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.review-form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Tabs shared by "Opiniones" and the backoffice */
+.engagement-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--syscon-border-default);
+}
+.engagement-tabs button {
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--syscon-text-secondary);
+  cursor: pointer;
+}
+.engagement-tabs button[aria-selected='true'] {
+  color: var(--syscon-brand-primary);
+  border-bottom-color: var(--syscon-brand-cyan);
+}
+.engagement-tabs button:hover {
+  color: var(--syscon-brand-primary);
+}
+
+/* Lists of questions and reviews (account and backoffice) */
+.engagement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.engagement-item {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: var(--syscon-radius-md);
+  background: #fff;
+}
+.engagement-product {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--syscon-text-primary);
+}
+.engagement-product:hover span:last-child {
+  color: #0d6fd1;
+  text-decoration: underline;
+}
+.engagement-product-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: var(--syscon-radius-sm);
+  background: #fff;
+}
+.engagement-product-image img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.engagement-product-image .image-fallback img {
+  width: 28px;
+  height: 28px;
+}
+.engagement-product-image .image-fallback small {
+  display: none;
+}
+.engagement-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.engagement-body p {
+  margin: 0;
+}
+.engagement-question,
+.engagement-comment {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--syscon-text-primary);
+  overflow-wrap: anywhere;
+}
+.engagement-answer {
+  padding: 10px 12px;
+  border-left: 3px solid var(--syscon-brand-cyan);
+  border-radius: 0 var(--syscon-radius-sm) var(--syscon-radius-sm) 0;
+  background: var(--syscon-surface-soft);
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--syscon-text-primary);
+  overflow-wrap: anywhere;
+}
+.engagement-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.engagement-note {
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.engagement-note a {
+  color: #0d6fd1;
+}
+.engagement-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.engagement-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.engagement-status.is-pending {
+  background: #fff4e5;
+  color: var(--syscon-warning);
+}
+.engagement-status.is-answered {
+  background: #e7f6ee;
+  color: var(--syscon-success);
+}
+.engagement-status.is-hidden {
+  background: #f1f3f6;
+  color: var(--syscon-text-secondary);
+}
+.engagement-body .form-stack {
+  width: 100%;
+}
+.feedback-filter {
+  margin-top: 16px;
+}
+
+/* Historial */
+.history-day {
+  margin-top: 8px;
+}
+.history-day h3 {
+  margin: 8px 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--syscon-text-primary);
+}
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-grid > li {
+  position: relative;
+  display: flex;
+}
+.history-grid > li > .card-product {
+  flex: 1;
+}
+.history-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 999px;
+  background: #ffffffe6;
+  color: var(--syscon-text-secondary);
+  cursor: pointer;
+}
+.history-remove:hover {
+  color: var(--syscon-danger);
+  border-color: currentColor;
+}
+
+/* Product page: Opiniones del producto */
+.reviews {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.reviews-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reviews-count {
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+}
+.reviews-average {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--syscon-text-primary);
+}
+.reviews-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.reviews-bars li {
+  display: grid;
+  grid-template-columns: 76px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.reviews-bars li > span:last-child {
+  text-align: right;
+}
+.reviews-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e7ebf0;
+}
+.reviews-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #f5a524;
+}
+.reviews-write {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0d6fd1;
+}
+.reviews-write:hover {
+  text-decoration: underline;
+}
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reviews-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--syscon-border-default);
+}
+.reviews-list li:first-child {
+  padding-top: 0;
+}
+.reviews-list p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--syscon-text-primary);
+  overflow-wrap: anywhere;
+}
+.reviews-list small {
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.reviews-empty,
+.questions-empty,
+.questions-login {
+  margin: 0;
+  color: var(--syscon-text-secondary);
+}
+.reviews-empty a,
+.questions-login a,
+.questions-form .notice a {
+  font-weight: 600;
+  color: #0d6fd1;
+}
+
+/* Product page: Preguntas */
+.questions-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+  margin-bottom: 24px;
+}
+.questions-form label {
+  font-weight: 600;
+  color: var(--syscon-text-primary);
+}
+.questions-form-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.questions-form textarea {
+  flex: 1;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #bfc6d1;
+  border-radius: var(--syscon-radius-sm);
+  font: inherit;
+  resize: vertical;
+}
+.questions-form textarea:focus {
+  outline: none;
+  border-color: #0d3b82;
+  box-shadow: 0 0 0 1px #0d3b82;
+}
+.questions-form .flow-button {
+  flex: none;
+  width: auto;
+  min-width: 130px;
+}
+.questions-login {
+  margin-bottom: 24px;
+}
+.questions-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.questions-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.questions-question {
+  font-size: 15px;
+  color: var(--syscon-text-primary);
+}
+.questions-answer {
+  position: relative;
+  margin-top: 4px !important;
+  padding-left: 20px;
+  font-size: 15px;
+  color: var(--syscon-text-secondary);
+}
+.questions-answer::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  width: 9px;
+  height: 9px;
+  border-bottom: 1.5px solid #9aa3ae;
+  border-left: 1.5px solid #9aa3ae;
+}
+.questions-answer small {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #8a929c;
+}
+
+@media (max-width: 760px) {
+  .engagement-item {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .reviews {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .questions-form-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .history-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+}

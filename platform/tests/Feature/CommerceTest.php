@@ -31,7 +31,7 @@ class CommerceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['commerce.jwt_secret' => str_repeat('j', 64), 'commerce.service_token' => str_repeat('s', 64), 'commerce.admin_email' => null, 'commerce.admin_password' => null, 'app.key' => 'base64:'.base64_encode(str_repeat('k', 32))]);
+        config(['commerce.payments.manual' => true, 'commerce.jwt_secret' => str_repeat('j', 64), 'commerce.service_token' => str_repeat('s', 64), 'commerce.admin_email' => null, 'commerce.admin_password' => null, 'app.key' => 'base64:'.base64_encode(str_repeat('k', 32))]);
         $this->withoutMiddleware(ThrottleRequests::class);
     }
 
@@ -177,17 +177,47 @@ class CommerceTest extends TestCase
         $this->postJson('/api/catalog/products', $data, $admin)->assertUnprocessable();
     }
 
-    public function test_reservations_prevent_overselling_and_cancel_releases_stock(): void
+    public function test_unpaid_orders_do_not_hold_stock_and_only_a_confirmed_payment_takes_it(): void
     {
-        $h = $this->token();
         $p = $this->product(2);
-        $o = $this->order($h, $p);
-        $this->getJson('/api/catalog/products/'.$p['id'])->assertOk()->assertJsonPath('data.stock', 0);
-        $this->postJson('/api/orders', ['items' => [['productId' => $p['id'], 'quantity' => 1]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $this->token())->assertConflict();
-        $admin = $this->token('SUPERADMIN');
-        $this->patchJson('/api/orders/'.$o['id'].'/status/CANCELLED', [], $admin)->assertOk();
+        $first = $this->order($customer = $this->token(), $p);
+        // Sin pagar, el stock sigue a la venta para todos.
         $this->getJson('/api/catalog/products/'.$p['id'])->assertOk()->assertJsonPath('data.stock', 2);
-        $this->patchJson('/api/orders/'.$o['id'].'/status/CANCELLED', [], $admin)->assertConflict();
+        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 2, 'reserved' => 0]);
+        $second = $this->order($other = $this->token(), $p);
+        // Más de lo que hay no se puede pedir.
+        $this->postJson('/api/orders', ['items' => [['productId' => $p['id'], 'quantity' => 3]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $other)
+            ->assertConflict()->assertJsonPath('message', 'Sin stock suficiente de Producto & prueba');
+
+        // Quien paga primero se lleva las unidades.
+        $admin = $this->token('SUPERADMIN');
+        $pay = $this->postJson('/api/payments', ['orderId' => $second['id'], 'provider' => 'MANUAL'], $other)->assertOk()->json('data');
+        $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'OP-1'], $admin)->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 0, 'reserved' => 0]);
+
+        // El otro ya no puede pagar algo agotado.
+        $this->postJson('/api/payments', ['orderId' => $first['id'], 'provider' => 'MANUAL'], $customer)
+            ->assertConflict()->assertJsonPath('message', 'Se agotó: Producto & prueba. Actualiza tu carrito y vuelve a comprar.');
+        $this->assertDatabaseHas('orders', ['id' => $first['id'], 'status' => 'PAYMENT_PENDING']);
+        $this->assertSame(['Producto & prueba'], app(OrderService::class)->shortages($first['id']));
+
+        // Cancelar un pedido sin pagar no toca el stock.
+        $this->patchJson('/api/orders/'.$first['id'].'/status/CANCELLED', [], $admin)->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 0, 'reserved' => 0]);
+        $this->patchJson('/api/orders/'.$first['id'].'/status/CANCELLED', [], $admin)->assertConflict();
+    }
+
+    public function test_an_admin_cannot_confirm_a_manual_payment_once_the_stock_is_gone(): void
+    {
+        $p = $this->product(1);
+        $order = $this->order($customer = $this->token(), $p, 1);
+        $pay = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'MANUAL'], $customer)->assertOk()->json('data');
+        // Mientras el cliente transfería, la última unidad se vendió en tienda.
+        DB::table('products')->where('id', $p['id'])->update(['stock' => 0]);
+        $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'OP-2'], $this->token('SUPERADMIN'))
+            ->assertConflict()->assertJsonPath('message', 'Sin stock suficiente para confirmar el pago: Producto & prueba');
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAYMENT_PENDING']);
+        $this->assertDatabaseHas('payments', ['id' => $pay['id'], 'status' => 'PENDING']);
     }
 
     public function test_failed_cart_rolls_back_all_reservations_and_duplicates_are_rejected(): void
@@ -267,7 +297,7 @@ class CommerceTest extends TestCase
 
     public function test_reservation_without_deadline_never_expires(): void
     {
-        config(['commerce.orders.reservation_hours' => 0]);
+        config(['commerce.orders.payment_minutes' => 0]);
         $o = $this->order($this->token(), $this->product());
         $this->assertNull($o['expiresAt']);
         $this->travel(365)->days();
@@ -333,12 +363,12 @@ class CommerceTest extends TestCase
         $this->assertSame($detail['customer']['email'], $detail['events'][0]['actor']);
     }
 
-    public function test_catalog_updates_cannot_erase_pending_reservations(): void
+    public function test_unpaid_orders_do_not_block_catalog_stock_updates(): void
     {
         $p = $this->product();
         $this->order($this->token(), $p, 3);
-        $this->postJson('/api/catalog/products', ['sku' => $p['sku'], 'name' => 'Edited', 'price' => '10.15', 'stock' => 2, 'active' => true], $this->token('SUPERADMIN'))->assertConflict();
-        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 5, 'reserved' => 3]);
+        $this->postJson('/api/catalog/products', ['sku' => $p['sku'], 'name' => 'Edited', 'price' => '10.15', 'stock' => 2, 'active' => true], $this->token('SUPERADMIN'))->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 2, 'reserved' => 0]);
     }
 
     public function test_supplier_csv_import_quoted_fields_history_and_rate_limit(): void
@@ -472,7 +502,7 @@ class CommerceTest extends TestCase
         $this->assertSame(['10.15', '0.00', null], [$pickup['total'], $pickup['delivery']['cost'], $pickup['delivery']['address']]);
     }
 
-    public function test_idempotency_key_returns_the_same_order_without_reserving_twice(): void
+    public function test_idempotency_key_returns_the_same_order_without_creating_it_twice(): void
     {
         $h = $this->token();
         $p = $this->product(5);
@@ -482,7 +512,7 @@ class CommerceTest extends TestCase
         $again = $this->postJson('/api/orders', $body, $h)->assertOk()->assertJsonPath('message', 'Pedido ya registrado')->json('data');
         $this->assertSame($first, $again);
         $this->assertDatabaseCount('orders', 1);
-        $this->assertDatabaseHas('products', ['id' => $p['id'], 'reserved' => 2]);
+        $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 5, 'reserved' => 0]);
         // La misma clave con otro contenido no crea otro pedido.
         $body['items'][0]['quantity'] = 1;
         $this->postJson('/api/orders', $body, $h)->assertUnprocessable();
@@ -1371,6 +1401,22 @@ class CommerceTest extends TestCase
         $this->postSandbox($this->sandboxEvent($retry, 'approved'))->assertOk()->assertJsonPath('data.status', 'APPROVED');
         $this->assertDatabaseHas('products', ['id' => $product['id'], 'stock' => 3, 'reserved' => 0]);
         $this->assertSame(1, DB::table('order_events')->where('order_id', $order['id'])->where('type', 'PAYMENT_CONFIRMED')->count());
+    }
+
+    public function test_gateway_approval_without_stock_cancels_the_order_and_requires_a_refund(): void
+    {
+        config(['commerce.payments.sandbox' => ['enabled' => true, 'secret' => 'sandbox-secret']]);
+        $product = $this->product(1);
+        $order = $this->order($customer = $this->token(), $product, 1);
+        $payment = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'SANDBOX'], $customer)->assertOk()->json('data');
+        // Otro cliente pagó la última unidad mientras este estaba en la pasarela.
+        DB::table('products')->where('id', $product['id'])->update(['stock' => 0]);
+        $this->postSandbox($this->sandboxEvent($payment, 'approved'))->assertOk()->assertJsonPath('data.status', 'REFUND_REQUIRED');
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'CANCELLED']);
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'stock' => 0, 'reserved' => 0]);
+        $this->assertDatabaseHas('order_events', ['order_id' => $order['id'], 'type' => 'PAYMENT_REFUND_REQUIRED']);
+        $this->assertSame(0, DB::table('order_events')->where('order_id', $order['id'])->where('type', 'PAYMENT_CONFIRMED')->count());
+        $this->getJson('/api/admin/payments?status=REFUND_REQUIRED', $this->token('SUPERADMIN'))->assertOk()->assertJsonPath('data.total', 1);
     }
 
     public function test_gateway_approval_after_cancellation_requires_a_refund(): void

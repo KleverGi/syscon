@@ -27,15 +27,15 @@ class InventoryConcurrencyTest extends TestCase
         }
     }
 
-    public function test_two_processes_cannot_reserve_the_same_last_unit(): void
+    public function test_two_processes_can_order_the_last_unit_without_holding_it(): void
     {
         $user = $this->user('CUSTOMER');
         $p = $this->product(1);
+        // Unpaid orders do not reserve: both are created and the first confirmed payment wins.
         $results = $this->race([['order', $user, $p], ['order', $user, $p]]);
-        sort($results);
-        $this->assertSame(['CONFLICT', 'CREATED'], $results);
-        $this->assertDatabaseCount('orders', 1);
-        $this->assertDatabaseHas('products', ['id' => $p, 'stock' => 1, 'reserved' => 1]);
+        $this->assertSame(['CREATED', 'CREATED'], $results);
+        $this->assertDatabaseCount('orders', 2);
+        $this->assertDatabaseHas('products', ['id' => $p, 'stock' => 1, 'reserved' => 0]);
     }
 
     public function test_confirming_twice_at_once_consumes_stock_once(): void

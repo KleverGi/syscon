@@ -1,0 +1,23 @@
+/* Purchase page: proof of a transfer, Yape or Plin payment. */
+.proof-form {
+  max-width: 560px;
+  margin-top: 8px;
+}
+.proof-methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.proof-methods legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.proof-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

@@ -69,7 +69,9 @@ export function GoogleButton({
           theme: 'outline',
           size: 'large',
           shape: 'rectangular',
-          text: mode === 'signup' ? 'signup_with' : 'continue_with',
+          // Google's Spanish label for 'signup_with' is "Acceder con Google", which reads as
+          // signing in; "Continuar con Google" fits both creating an account and signing in.
+          text: 'continue_with',
           logo_alignment: 'left',
           locale: 'es',
           width: Math.min(container.current.clientWidth || 400, 400),

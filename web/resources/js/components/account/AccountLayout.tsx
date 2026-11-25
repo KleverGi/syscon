@@ -10,12 +10,14 @@ import {
   CartIcon,
   CloseIcon,
   ChatIcon,
+  ClockIcon,
   GridIcon,
   HelpIcon,
   LogoutIcon,
   MenuIcon,
   SearchIcon,
   ShieldIcon,
+  StarIcon,
   StoreIcon,
 } from '../icons';
 import '../../../css/account.css';
@@ -155,11 +157,18 @@ export function AccountLayout({ title, children }: { title: string; children: Re
           <NavLink to="/cuenta/pedidos">
             <BoxIcon size={18} /> Mis pedidos
           </NavLink>
-          <NavLink to="/cuenta/carrito">
-            <CartIcon size={18} /> Mi carrito
-          </NavLink>
           <NavLink to="/cuenta/productos">
             <SearchIcon size={18} /> Productos
+          </NavLink>
+          <p>Actividad</p>
+          <NavLink to="/cuenta/historial">
+            <ClockIcon size={18} /> Historial
+          </NavLink>
+          <NavLink to="/cuenta/preguntas">
+            <ChatIcon size={18} /> Preguntas
+          </NavLink>
+          <NavLink to="/cuenta/opiniones">
+            <StarIcon size={18} /> Opiniones
           </NavLink>
           <p>Ayuda</p>
           <NavLink to="/cuenta/soporte">
@@ -210,10 +219,17 @@ export function AccountLayout({ title, children }: { title: string; children: Re
           <Link
             className="portal-icon"
             to="/cuenta/carrito"
-            aria-label={`Carrito con ${count} productos`}
+            aria-label={
+              count ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}` : 'Carrito'
+            }
+            title="Mi carrito"
           >
             <CartIcon size={20} />
-            {count > 0 && <span className="portal-dot" />}
+            {count > 0 && (
+              <span className="portal-count" aria-hidden="true">
+                {count > 99 ? '99+' : count}
+              </span>
+            )}
           </Link>
           <Link className="portal-icon" to="/cuenta/soporte" aria-label="Ayuda">
             <HelpIcon size={20} />

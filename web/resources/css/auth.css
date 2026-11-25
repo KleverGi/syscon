@@ -630,11 +630,6 @@
   flex-direction: column;
   gap: 16px;
 }
-.signup-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
 .signup-field {
   display: flex;
   flex-direction: column;
@@ -717,6 +712,12 @@
 .signup-password button:hover {
   color: #0d3b82;
 }
+/* No square outline inside the box: the box's own focus ring already shows the focus,
+   and the eye turns brand blue so keyboard users still see which control has it. */
+.signup-password button:focus-visible {
+  outline: none;
+  color: #0d3b82;
+}
 .signup-check {
   display: flex;
   align-items: center;
@@ -748,19 +749,6 @@
   font-size: 14px;
   letter-spacing: 0;
 }
-.signup-switch {
-  margin: 0;
-  font-size: 13px;
-  text-align: center;
-  color: var(--syscon-text-secondary);
-}
-.signup-switch a {
-  font-weight: 700;
-  color: #0d3b82;
-}
-.signup-switch a:hover {
-  text-decoration: underline;
-}
 @media (max-width: 560px) {
   .signup-band {
     height: 220px;
@@ -775,9 +763,6 @@
   }
   .signup-card {
     padding: 22px 16px;
-  }
-  .signup-row {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1017,12 +1002,147 @@
   margin-top: auto;
   padding-top: 40px;
 }
-.login-help > a {
+.login-help > a,
+.login-help > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 15px;
   color: #0d6fd1;
+  cursor: pointer;
 }
-.login-help > a:hover {
+.login-help > a:hover,
+.login-help > button:hover {
   text-decoration: underline;
+}
+
+/* "Necesito ayuda": step-by-step help in a panel that slides in from the right. */
+.help-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(440px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  background: #fff;
+  color: var(--syscon-text-primary);
+  box-shadow: -8px 0 32px #00265d29;
+}
+.help-panel:not([open]) {
+  display: none;
+}
+.help-panel[open] {
+  animation: help-panel-in 0.22s ease-out;
+}
+.help-panel::backdrop {
+  background: #0b1a3340;
+}
+@keyframes help-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-panel[open] {
+    animation: none;
+  }
+}
+.help-panel-body {
+  position: relative;
+  padding: 40px 36px 32px;
+  border-bottom: 1px solid var(--syscon-border-default);
+}
+.help-panel-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--syscon-text-secondary);
+  cursor: pointer;
+}
+.help-panel-close:hover {
+  background: #f0f3f8;
+  color: var(--syscon-text-primary);
+}
+.help-panel h2 {
+  margin: 0 32px 24px 0;
+  font-size: 24px;
+  line-height: 31px;
+  font-weight: 700;
+}
+.help-panel-body p,
+.help-panel-body li {
+  font-size: 16px;
+  line-height: 25px;
+  color: var(--syscon-text-secondary);
+}
+.help-panel-body p {
+  margin: 0 0 14px;
+}
+.help-panel-body ol {
+  margin: 0;
+  padding-left: 52px;
+  list-style: decimal;
+}
+.help-panel h2:focus {
+  outline: none;
+}
+.help-panel-body li + li {
+  margin-top: 4px;
+}
+.help-panel-feedback {
+  padding: 28px 36px;
+}
+.help-panel-feedback p {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.help-panel-feedback p[role='status'] {
+  font-weight: 400;
+  color: var(--syscon-text-secondary);
+}
+.help-panel-feedback a {
+  color: #0d6fd1;
+}
+.help-panel-feedback [role='group'] {
+  display: flex;
+  gap: 8px;
+}
+.help-panel-feedback [role='group'] button {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #0d6fd1;
+  cursor: pointer;
+}
+.help-panel-feedback [role='group'] button:hover {
+  background: #eef4fd;
+}
+@media (max-width: 560px) {
+  .help-panel-body {
+    padding: 36px 20px 24px;
+  }
+  .help-panel-body ol {
+    padding-left: 24px;
+  }
+  .help-panel-feedback {
+    padding: 24px 20px;
+  }
 }
 .login-recaptcha {
   min-height: 78px;

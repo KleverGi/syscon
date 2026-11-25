@@ -13,7 +13,7 @@ describe('order states', () => {
   it('explains next steps without presenting unknown or pending states as paid', () => {
     expect(customerOrderHint('PAYMENT_PENDING')).toContain('completar el pago');
     expect(customerOrderHint('PAID')).toContain('pago está confirmado');
-    expect(customerOrderHint('EXPIRED')).toContain('reserva venció');
+    expect(customerOrderHint('EXPIRED')).toContain('plazo para pagar venció');
     expect(customerOrderHint('CANCELLED')).toContain('pedido está cancelado');
     expect(customerOrderHint('NEW_STATE')).toBe(
       'Consulta el estado informado y contacta al equipo si necesitas ayuda.',
@@ -63,5 +63,13 @@ describe('account dashboard', () => {
     expect(orderProgress('SHIPPED')).toBe(75);
     expect(orderProgress('DELIVERED')).toBe(100);
     expect(orderProgress('CANCELLED')).toBe(0);
+  });
+});
+
+describe('order list date', () => {
+  it('shows the day of the order, or a dash without one', async () => {
+    const { formatOrderDate } = await import('./orders');
+    expect(formatOrderDate(new Date(2026, 10, 25, 10, 30).toISOString())).toMatch(/25.*nov.*2026/);
+    expect(formatOrderDate(null)).toBe('—');
   });
 });

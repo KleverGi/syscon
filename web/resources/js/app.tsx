@@ -27,6 +27,18 @@ const OrderPage = lazy(() =>
   import('./pages/OrderPage').then((module) => ({ default: module.OrderPage })),
 );
 const Orders = lazy(() => import('./pages/Orders').then((module) => ({ default: module.Orders })));
+const ProfileHome = lazy(() =>
+  import('./pages/Profile').then((module) => ({ default: module.ProfileHome })),
+);
+const History = lazy(() =>
+  import('./pages/History').then((module) => ({ default: module.History })),
+);
+const MyQuestions = lazy(() =>
+  import('./pages/MyQuestions').then((module) => ({ default: module.MyQuestions })),
+);
+const MyReviews = lazy(() =>
+  import('./pages/MyReviews').then((module) => ({ default: module.MyReviews })),
+);
 const Account = lazy(() =>
   import('./pages/Account').then((module) => ({ default: module.Account })),
 );
@@ -191,6 +203,38 @@ function App() {
                   element={
                     <RequireAuth>
                       <Orders />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/cuenta/perfil"
+                  element={
+                    <RequireAuth>
+                      <ProfileHome />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/cuenta/historial"
+                  element={
+                    <RequireAuth>
+                      <History />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/cuenta/preguntas"
+                  element={
+                    <RequireAuth>
+                      <MyQuestions />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/cuenta/opiniones"
+                  element={
+                    <RequireAuth>
+                      <MyReviews />
                     </RequireAuth>
                   }
                 />

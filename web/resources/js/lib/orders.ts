@@ -4,6 +4,7 @@ import type { Order } from '../types';
 export const orderStatusLabels: Record<string, string> = {
   CREATED: 'Creado',
   PAYMENT_PENDING: 'Pago pendiente',
+  PAYMENT_REVIEW: 'Pago en verificación',
   PAID: 'Pagado',
   PROCESSING: 'En preparación',
   SHIPPED: 'Enviado',
@@ -14,7 +15,9 @@ export const orderStatusLabels: Record<string, string> = {
 
 const customerOrderHints: Record<string, string> = {
   PAYMENT_PENDING:
-    'Tu siguiente paso es completar el pago. La confirmación en línea depende de la pasarela; los pagos manuales los verifica el equipo.',
+    'Tu siguiente paso es completar el pago en línea. Tu pedido se confirma en cuanto se aprueba el pago.',
+  PAYMENT_REVIEW:
+    'Recibimos tu comprobante y apartamos tus productos. Verificaremos el pago y tu compra pasará a ser un pedido.',
   PAID: 'El pago está confirmado. El equipo coordinará la preparación y entrega del pedido.',
   PROCESSING:
     'Tu pedido está en preparación. Puedes consultar la modalidad de entrega registrada abajo.',
@@ -23,7 +26,7 @@ const customerOrderHints: Record<string, string> = {
   DELIVERED:
     'Tu pedido figura como entregado. Puedes revisar los productos y comprobantes o consultar por soporte.',
   EXPIRED:
-    'La reserva venció. Revisa la disponibilidad actual en el catálogo antes de crear otro pedido.',
+    'El plazo para pagar venció. Si aún quieres los productos, vuelve a comprarlos desde el catálogo.',
   CANCELLED:
     'El pedido está cancelado. Si realizaste un abono, consulta su situación con el equipo.',
 };
@@ -36,6 +39,7 @@ export const customerOrderHint = (status: string) =>
 export const orderInboxTabs = [
   '',
   'PAYMENT_PENDING',
+  'PAYMENT_REVIEW',
   'PAID',
   'PROCESSING',
   'SHIPPED',
@@ -56,12 +60,14 @@ const nextStatus: Record<string, string> = {
 /** Transitions an operator can request through PATCH /orders/{id}/status/{status}. */
 export function allowedTransitions(status: string): string[] {
   const options = nextStatus[status] ? [nextStatus[status]] : [];
-  if (status === 'CREATED' || status === 'PAYMENT_PENDING') options.push('CANCELLED');
+  if (status === 'CREATED' || status === 'PAYMENT_PENDING' || status === 'PAYMENT_REVIEW')
+    options.push('CANCELLED');
   return options;
 }
 
 export const paymentStatusLabels: Record<string, string> = {
   PENDING: 'Pendiente de confirmación',
+  IN_REVIEW: 'En verificación',
   APPROVED: 'Aprobado',
   CANCELLED: 'Anulado',
   REJECTED: 'Rechazado',
@@ -73,15 +79,17 @@ export const orderEventLabels: Record<string, string> = {
   CREATED: 'Pedido registrado',
   STORE_SALE: 'Venta directa registrada',
   PAYMENT_REQUESTED: 'Pago solicitado',
+  PAYMENT_SUBMITTED: 'Comprobante enviado',
   PAYMENT_CONFIRMED: 'Pago confirmado',
   STATUS_CHANGED: 'Cambio de estado',
-  EXPIRED: 'Reserva vencida',
+  EXPIRED: 'Plazo de pago vencido',
   INVOICE_ACCEPTED: 'Comprobante aceptado por SUNAT',
-  INVOICE_AUTO_FAILED: 'No se pudo emitir el comprobante automáticamente: emitirlo desde Comprobantes',
+  INVOICE_AUTO_FAILED:
+    'No se pudo emitir el comprobante automáticamente: emitirlo desde Comprobantes',
   CREDIT_NOTE_ACCEPTED: 'Nota de crédito aceptada',
   DEBIT_NOTE_ACCEPTED: 'Nota de débito aceptada',
   NOTIFICATION_RESENT: 'Correo reenviado',
-  PAYMENT_REJECTED: 'Pago en línea rechazado',
+  PAYMENT_REJECTED: 'Pago rechazado',
   PAYMENT_REFUND_REQUIRED: 'Pago recibido tras cancelar: requiere devolución',
   PAYMENT_DUPLICATE_REFUND_REQUIRED: 'Cobro duplicado: requiere devolución',
   INVOICE_VOIDED: 'Comprobante anulado',
@@ -144,6 +152,14 @@ export const supplierJobLabels: Record<string, string> = {
   SUCCEEDED: 'Completado',
   FAILED: 'Fallido',
 };
+
+/** Day of an order in the "Mis pedidos" list, e.g. "25 nov 2026". */
+export const formatOrderDate = (value?: string | null) =>
+  value
+    ? new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+        new Date(value),
+      )
+    : '—';
 
 export const formatDateTime = (value: string | null) =>
   value

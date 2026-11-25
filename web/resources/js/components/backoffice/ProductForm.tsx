@@ -92,9 +92,9 @@ export function ProductForm({
     >
       <h2 id="product-form-title">{editing ? `Editar ${initial.name}` : 'Nuevo producto'}</h2>
       <p className="notice">
-        El SKU identifica al producto. El stock físico incluye las unidades reservadas; no puede ser
-        inferior a esas reservas. Para entradas y retiros, usa Compras a proveedores o Retiros para
-        uso interno.
+        El SKU identifica al producto. Los pedidos sin pagar no reservan stock: se descuenta al
+        confirmarse el pago. Para entradas y retiros, usa Compras a proveedores o Retiros para uso
+        interno.
       </p>
       {error && <ErrorBox message={error} />}
       <div className="field-row">
@@ -145,7 +145,7 @@ export function ProductForm({
           id="product-stock"
           label="Stock físico"
           error={errors.stock}
-          hint="Unidades físicas totales, incluidas las reservadas por pedidos."
+          hint="Unidades físicas en la tienda o el almacén."
         >
           <input
             id="product-stock"

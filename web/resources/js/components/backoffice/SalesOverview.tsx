@@ -59,11 +59,11 @@ function WeekSalesView({ data, days }: { data: SalesSummary; days: string[] }) {
           hint={pending.orders ? money(Number(pending.total)) : 'Nada pendiente'}
         />
         <StatCard
-          label="Reservas que vencen en 24 h"
+          label="Pedidos que vencen en 24 h"
           icon={<ClockIcon />}
           tone="red"
           value={pending.expiringIn24h}
-          hint={`${data.reservations.units} u. reservadas ahora`}
+          hint={`${data.reservations.units} u. esperando pago (no reservadas)`}
         />
       </div>
       <section className="bo-card bo-week-card" aria-labelledby="week-sales-title">

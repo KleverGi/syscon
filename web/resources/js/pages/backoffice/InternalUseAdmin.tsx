@@ -64,8 +64,7 @@ function InternalUseForm({ products, onSaved }: { products: Product[]; onSaved: 
       <h2 id="internal-title">Retirar para uso interno</h2>
       <p className="muted">
         Las unidades retiradas salen del stock:{' '}
-        <strong>no se pueden vender en la tienda ni facturar</strong>. Solo se retira lo disponible;
-        lo reservado por pedidos pendientes no se toca.
+        <strong>no se pueden vender en la tienda ni facturar</strong>. Solo se retira lo disponible.
       </p>
       <div className="field-row">
         <label className="field">

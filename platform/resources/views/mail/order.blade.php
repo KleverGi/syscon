@@ -8,10 +8,10 @@
     <p style="margin:0 0 18px;font-size:18px;font-weight:bold;color:#00265d;">{{ config('commerce.sunat.legal_name') ?: config('app.name') }}</p>
 
     @if($kind === 'ORDER_CREATED')
-        <h1 style="font-size:20px;margin:0 0 12px;">Recibimos tu pedido {{ $short }}</h1>
-        <p>Reservamos el stock de tus productos. El pedido se confirma cuando verifiquemos tu pago.</p>
+        <h1 style="font-size:20px;margin:0 0 12px;">Completa el pago de tu compra {{ $short }}</h1>
+        <p>Tu compra se convierte en pedido cuando confirmamos el pago. Los productos no quedan reservados: se asignan a quien pague primero.</p>
         @if($order['expiresAt'])
-            <p>La reserva vence el <strong>{{ \Illuminate\Support\Carbon::parse($order['expiresAt'])->setTimezone('America/Lima')->format('d/m/Y H:i') }}</strong>; si el pago no se confirma antes, el pedido se cancela.</p>
+            <p>Paga antes del <strong>{{ \Illuminate\Support\Carbon::parse($order['expiresAt'])->setTimezone('America/Lima')->format('d/m/Y H:i') }}</strong>; después la compra vence.</p>
         @endif
         @if($instructions !== '')
             <p style="margin-bottom:4px;"><strong>Cómo pagar</strong></p>

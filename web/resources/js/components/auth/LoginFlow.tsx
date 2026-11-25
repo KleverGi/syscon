@@ -8,6 +8,7 @@ import { ErrorBox } from '../../ui';
 import { AccountCreated } from './AccountCreated';
 import { AuthFooter } from './AuthLayout';
 import { GoogleButton, googleClientId } from './GoogleButton';
+import { HelpPanel } from './HelpPanel';
 import { Recaptcha, recaptchaSiteKey } from './Recaptcha';
 import { takeExpiredNotice } from '../IdleSession';
 import '../../../css/auth.css';
@@ -56,6 +57,7 @@ export function LoginFlow({
   // Every check is single-use: coming back to this step shows a clear box.
   const [captchaKey, setCaptchaKey] = useState(0);
   const needsCaptcha = Boolean(recaptchaSiteKey());
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
     if (captchaReset) setStep('login');
@@ -101,7 +103,9 @@ export function LoginFlow({
             <h1>{title}</h1>
             {!created && (
               <nav className="login-help" aria-label="Ayuda con tu cuenta">
-                <Link to="/contacto">Necesito ayuda</Link>
+                <button type="button" aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
+                  Necesito ayuda
+                </button>
               </nav>
             )}
           </div>
@@ -226,6 +230,13 @@ export function LoginFlow({
         </div>
       </PageMain>
       <AuthFooter />
+      {/* The help follows the step: how to sign in, or what to do without the password. */}
+      {helpOpen && (
+        <HelpPanel
+          topic={step === 'password' ? 'password' : 'login'}
+          onClose={() => setHelpOpen(false)}
+        />
+      )}
     </div>
   );
 }

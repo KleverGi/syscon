@@ -1724,3 +1724,23 @@
   max-width: 240px;
   margin-left: auto;
 }
+
+/* Pagos: screenshot of a transfer/Yape/Plin payment sent by the customer. */
+.payment-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.payment-proof img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 8px;
+  background: #f6f8fb;
+}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/backoffice/PageHeader';
 import { PaymentList } from '../../components/backoffice/PaymentList';
@@ -11,8 +11,10 @@ import { useShop } from '../../state';
 import type { Payment } from '../../types';
 import { useData, Empty, ErrorBox, Loading } from '../../ui';
 
+/** Transfer/Yape/Plin proofs waiting to be checked come first. */
 const paymentTabs = [
-  { value: 'PENDING', label: 'Pendientes' },
+  { value: 'IN_REVIEW', label: 'En verificación' },
+  { value: 'PENDING', label: 'Sin comprobante' },
   { value: 'APPROVED', label: 'Confirmados' },
   { value: 'REJECTED', label: 'Rechazados' },
   { value: 'REFUND_REQUIRED', label: 'Por devolver' },
@@ -23,6 +25,13 @@ function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void })
   const { user } = useShop();
   const { data, loading, error, reload } = useData<Payment>(() => api.payment(id), [id]);
   const [reference, setReference] = useState('');
+  const [reason, setReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+  // The operation number the customer sent is the reference to verify.
+  const sentOperation = data?.operationNumber ?? '';
+  useEffect(() => {
+    if (sentOperation) setReference((current) => current || sentOperation);
+  }, [sentOperation]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
@@ -48,18 +57,54 @@ function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void })
     }
   };
 
+  const reject = async (event: FormEvent) => {
+    event.preventDefault();
+    if (reason.trim().length < 5) {
+      setActionError('Escribe el motivo para el cliente (al menos 5 caracteres).');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    setActionError('');
+    try {
+      await api.rejectPayment(id, reason.trim());
+      setMessage('Pago rechazado. Se liberó el stock apartado y el cliente verá el motivo.');
+      setRejecting(false);
+      setReason('');
+      reload();
+      onChanged();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading) return <Loading />;
   if (error || !data) return <ErrorBox message={error || 'Pago no encontrado.'} retry={reload} />;
   const confirmable =
-    data.status === 'PENDING' &&
+    (data.status === 'PENDING' || data.status === 'IN_REVIEW') &&
     data.provider === 'MANUAL' &&
     can(user, permissions.paymentsConfirm);
+  const reviewing = data.status === 'IN_REVIEW';
 
   return (
     <div className="bo-detail-grid">
       <section className="bo-card" aria-labelledby="payment-title">
         <h2 id="payment-title">Solicitud de pago</h2>
         <PaymentDetails payment={{ ...data, instructions: null }} />
+        {reviewing && data.hasProof && (
+          <a
+            className="payment-proof"
+            href={api.paymentProofUrl(data.id)}
+            target="_blank"
+            rel="noreferrer"
+            title="Abrir la captura en otra pestaña"
+          >
+            <img src={api.paymentProofUrl(data.id)} alt="Captura del pago enviada por el cliente" />
+            <span>Abrir captura completa</span>
+          </a>
+        )}
         {can(user, permissions.ordersManage) && (
           <Link className="link-button" to={`/admin/pedidos?id=${data.orderId}`}>
             Ver pedido {shortId(data.orderId)}
@@ -73,11 +118,35 @@ function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void })
             {message}
           </p>
         )}
-        {confirmable ? (
+        {confirmable && rejecting ? (
+          <form className="form-stack" onSubmit={reject} noValidate>
+            <p className="muted">
+              El stock apartado se libera y la compra vuelve a esperar pago. El cliente verá este
+              motivo y podrá enviar su comprobante otra vez.
+            </p>
+            <label className="field">
+              Motivo del rechazo
+              <input
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={255}
+                placeholder="Ej.: No encontramos el pago en Yape con ese número de operación"
+              />
+            </label>
+            {actionError && <ErrorBox message={actionError} />}
+            <button type="submit" className="button button-danger" disabled={busy}>
+              {busy ? 'Rechazando…' : 'Rechazar pago'}
+            </button>
+            <button type="button" className="link-button" onClick={() => setRejecting(false)}>
+              Volver
+            </button>
+          </form>
+        ) : confirmable ? (
           <form className="form-stack" onSubmit={confirm} noValidate>
             <p className="muted">
-              Confirma solo después de verificar el pago fuera de este sistema (por ejemplo, en el
-              estado de cuenta bancario).
+              {reviewing
+                ? `Busca en el banco o la app un ${data.method === 'TRANSFER' ? 'abono' : 'pago'} de ${data.amount} con el número de operación ${data.operationNumber}. Confirma solo si lo encuentras.`
+                : 'Confirma solo después de verificar el pago fuera de este sistema (por ejemplo, en el estado de cuenta bancario).'}
             </p>
             <label className="field">
               Referencia verificada
@@ -92,6 +161,18 @@ function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void })
             <button type="submit" className="button button-primary" disabled={busy}>
               {busy ? 'Confirmando…' : 'Confirmar pago'}
             </button>
+            {reviewing && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setActionError('');
+                  setRejecting(true);
+                }}
+              >
+                No encuentro el pago: rechazar
+              </button>
+            )}
           </form>
         ) : (
           <p className="muted">
@@ -113,7 +194,7 @@ export function PaymentsAdmin() {
   const methods = useData(api.paymentMethods);
   const [params, setParams] = useSearchParams();
   const id = params.get('id') ?? '';
-  const status = params.get('estado') || 'PENDING';
+  const status = params.get('estado') || 'IN_REVIEW';
   const q = params.get('q') ?? '';
   const page = Number(params.get('pagina') || 1);
   const [search, setSearch] = useState(q);
@@ -141,7 +222,7 @@ export function PaymentsAdmin() {
     <>
       <PageHeader
         title="Pagos"
-        description="Consulta pagos y confirma los abonos manuales después de verificarlos en el banco."
+        description="Verifica los comprobantes de transferencia, Yape y Plin en el banco o la app y confírmalos o recházalos."
       />
       {methods.error ? (
         <ErrorBox
@@ -153,7 +234,7 @@ export function PaymentsAdmin() {
           <summary>Medios de pago habilitados</summary>
           <p className="notice">
             {methods.data.manual &&
-              'Pago manual habilitado: requiere revisión del abono por el personal. '}
+              'Transferencia, Yape y Plin habilitados: el cliente envía número de operación y captura, y el personal lo verifica. '}
             {methods.data.gateways.includes('MERCADOPAGO')
               ? 'Mercado Pago está habilitado para este entorno; sus pagos se confirman consultando al proveedor.'
               : 'Mercado Pago no está habilitado en este entorno.'}
@@ -175,7 +256,7 @@ export function PaymentsAdmin() {
               key={tab.value}
               type="button"
               aria-pressed={status === tab.value}
-              onClick={() => update({ estado: tab.value === 'PENDING' ? '' : tab.value })}
+              onClick={() => update({ estado: tab.value === 'IN_REVIEW' ? '' : tab.value })}
             >
               {tab.label}
             </button>
@@ -186,7 +267,7 @@ export function PaymentsAdmin() {
           <select
             value={status}
             onChange={(event) =>
-              update({ estado: event.target.value === 'PENDING' ? '' : event.target.value })
+              update({ estado: event.target.value === 'IN_REVIEW' ? '' : event.target.value })
             }
           >
             {paymentTabs.map((tab) => (
@@ -232,8 +313,8 @@ export function PaymentsAdmin() {
                 <Empty
                   title="Sin pagos"
                   text={
-                    status === 'PENDING'
-                      ? 'No hay pagos pendientes de verificar.'
+                    status === 'IN_REVIEW'
+                      ? 'No hay comprobantes por verificar.'
                       : 'No hay pagos que coincidan con los filtros.'
                   }
                 />

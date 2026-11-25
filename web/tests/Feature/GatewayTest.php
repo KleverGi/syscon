@@ -117,7 +117,10 @@ class GatewayTest extends TestCase
         $this->postJson('/web-api/register', ['email' => 'ana@mail.com', 'password' => 'very-long-password'])->assertUnprocessable();
         $this->postJson('/web-api/register', ['phone' => '12345'] + $profile)->assertUnprocessable();
         $this->postJson('/web-api/register', ['termsAccepted' => false] + $profile)->assertUnprocessable();
+        $this->postJson('/web-api/register', array_diff_key($profile, ['firstName' => true]))->assertUnprocessable();
         $this->postJson('/web-api/register', $profile)->assertStatus(201);
+        // The form only asks for one "Nombre" field: no surname is still a valid sign-up.
+        $this->postJson('/web-api/register', array_diff_key($profile, ['lastName' => true]))->assertStatus(201);
         Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/auth/register' && $request['contactConsent'] === true && $request['termsAccepted'] === true);
     }
 
@@ -549,5 +552,103 @@ class GatewayTest extends TestCase
         $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'x'])->assertUnprocessable();
         $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'Equipo de oficina'])->assertCreated();
         $this->assertNull(Cache::get('catalog.products'));
+    }
+
+    public function test_product_questions_and_reviews_are_public_but_writing_needs_a_session(): void
+    {
+        $id = '11111111-2222-3333-4444-555555555555';
+        Http::fake([
+            "java.test/api/catalog/products/$id/questions" => Http::response(['success' => true, 'data' => []], 200),
+            "java.test/api/catalog/products/$id/reviews" => Http::response(['success' => true, 'data' => ['count' => 0]], 200),
+            "java.test/api/catalog/products/$id/review" => Http::response(['success' => true, 'data' => ['rating' => 5]], 200),
+            'java.test/api/me/*' => Http::response(['success' => true, 'data' => []], 200),
+        ]);
+        $this->getJson("/web-api/product/$id/questions")->assertOk();
+        $this->getJson("/web-api/product/$id/reviews")->assertOk()->assertJsonPath('data.count', 0);
+
+        // Without a session nothing personal reaches the platform.
+        $this->postJson("/web-api/product/$id/questions", ['question' => '¿Trae fuente?'])->assertUnauthorized();
+        $this->getJson('/web-api/me/history')->assertUnauthorized();
+        $this->postJson("/web-api/me/history/$id")->assertUnauthorized();
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/me/'));
+
+        $customer = ['syscon.access' => $this->token(), 'syscon.refresh' => 'r'];
+        $this->withSession($customer)->postJson("/web-api/product/$id/questions", ['question' => 'no'])->assertUnprocessable();
+        $this->withSession($customer)->putJson("/web-api/product/$id/review", ['rating' => 0])->assertUnprocessable();
+        $this->withSession($customer)->putJson("/web-api/product/$id/review", ['rating' => 5, 'comment' => 'Muy bueno'])->assertOk();
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request->url() === "http://java.test/api/catalog/products/$id/review" && $request['rating'] === 5);
+        $this->withSession($customer)->postJson("/web-api/me/history/$id")->assertOk();
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->url() === "http://java.test/api/me/history/$id");
+        $this->withSession($customer)->deleteJson('/web-api/me/history')->assertOk();
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE' && $request->url() === 'http://java.test/api/me/history');
+        $this->withSession($customer)->getJson('/web-api/me/reviews')->assertOk();
+    }
+
+    public function test_answering_questions_and_hiding_reviews_needs_catalog_write(): void
+    {
+        $id = '11111111-2222-3333-4444-555555555555';
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            'java.test/api/admin/*' => Http::response(['success' => true, 'data' => []], 200),
+        ]);
+        $customer = ['syscon.access' => $this->token(), 'syscon.refresh' => 'r'];
+        $this->withSession($customer)->getJson('/web-api/admin/questions')->assertForbidden();
+        $this->withSession($customer)->postJson("/web-api/admin/reviews/$id/visibility", ['hidden' => true])->assertForbidden();
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/admin/'));
+
+        $staff = ['syscon.access' => $this->token(['ROLE_ADMIN', 'catalog:write']), 'syscon.refresh' => 'r'];
+        $this->withSession($staff)->getJson('/web-api/admin/questions?status=PENDING')->assertOk();
+        Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/questions?status=PENDING');
+        $this->withSession($staff)->postJson("/web-api/admin/questions/$id/answer", ['answer' => ''])->assertUnprocessable();
+        $this->withSession($staff)->postJson("/web-api/admin/questions/$id/answer", ['answer' => 'Sí, incluye la fuente.'])->assertOk();
+        $this->withSession($staff)->postJson("/web-api/admin/questions/$id/hide")->assertOk();
+        $this->withSession($staff)->postJson("/web-api/admin/reviews/$id/visibility", ['hidden' => true])->assertOk();
+        Http::assertSent(fn ($request) => $request->url() === "http://java.test/api/admin/reviews/$id/visibility" && $request['hidden'] === true);
+    }
+
+    public function test_saving_the_profile_renews_the_token_so_the_header_shows_the_new_name(): void
+    {
+        $renamed = $this->token(['ROLE_CUSTOMER'], ['given_name' => 'Ana María']);
+        Http::fake([
+            'java.test/api/auth/profile' => Http::response(['success' => true, 'data' => ['firstName' => 'Ana María']], 200),
+            'java.test/api/auth/refresh' => Http::response(['success' => true, 'data' => ['accessToken' => $renamed, 'refreshToken' => 'new-refresh']], 200),
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+        ]);
+        $this->putJson('/web-api/profile', ['firstName' => 'Ana María'])->assertUnauthorized();
+
+        $customer = ['syscon.access' => $this->token(), 'syscon.refresh' => 'old-refresh'];
+        $this->withSession($customer)->putJson('/web-api/profile', ['firstName' => ''])->assertUnprocessable();
+        $this->withSession($customer)->putJson('/web-api/profile', ['firstName' => 'Ana', 'documentType' => 'RUC', 'documentNumber' => '20123456786'])->assertUnprocessable();
+        $this->withSession($customer)->putJson('/web-api/profile', ['firstName' => 'Ana María', 'phone' => '912345678'])->assertOk();
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && $request->url() === 'http://java.test/api/auth/profile' && $request['firstName'] === 'Ana María');
+        Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/auth/refresh' && $request['refreshToken'] === 'old-refresh');
+        $this->assertSame('new-refresh', session('syscon.refresh'));
+        $this->getJson('/web-api/me')->assertOk()->assertJsonPath('data.firstName', 'Ana María');
+    }
+
+    public function test_payment_proofs_go_to_the_platform_and_only_staff_reject_them(): void
+    {
+        $id = '11111111-2222-3333-4444-555555555555';
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            "java.test/api/payments/$id/proof" => Http::response(['success' => true, 'data' => ['status' => 'IN_REVIEW']], 200),
+            "java.test/api/payments/$id/reject" => Http::response(['success' => true, 'data' => ['status' => 'PENDING']], 200),
+        ]);
+        // A real 1x1 PNG (fake()->image() needs the GD extension).
+        $png = \Illuminate\Http\UploadedFile::fake()->createWithContent('yape.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+        $this->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertUnauthorized();
+
+        $customer = ['syscon.access' => $this->token(), 'syscon.refresh' => 'r'];
+        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'EFECTIVO', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertUnprocessable();
+        $text = \Illuminate\Http\UploadedFile::fake()->create('nota.txt', 1, 'text/plain');
+        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $text], ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertOk();
+        Http::assertSent(fn ($request) => $request->url() === "http://java.test/api/payments/$id/proof" && $request['method'] === 'YAPE'
+            && base64_decode($request['proof']['data']) === file_get_contents($png->getRealPath()));
+
+        $this->withSession($customer)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertForbidden();
+        $staff = ['syscon.access' => $this->token(['ROLE_ADMIN', 'payments:confirm']), 'syscon.refresh' => 'r'];
+        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'no'])->assertUnprocessable();
+        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertOk();
     }
 }

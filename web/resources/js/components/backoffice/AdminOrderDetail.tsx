@@ -78,7 +78,7 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
           rows={[
             { label: 'Registrado', value: formatDateTime(data.createdAt ?? null) },
             ...(data.expiresAt
-              ? [{ label: 'Reserva vence', value: formatDateTime(data.expiresAt) }]
+              ? [{ label: 'Vence si no se paga', value: formatDateTime(data.expiresAt) }]
               : []),
             {
               label: 'Cliente',

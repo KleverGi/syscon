@@ -1,5 +1,6 @@
 import { formatDateTime, paymentStatusLabels } from '../../lib/orders';
 import { paymentMethodLabel } from '../../lib/sales';
+import { api } from '../../services/api';
 import { money } from '../../state';
 import type { Payment } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
@@ -16,7 +17,7 @@ export function PaymentDetails({ payment }: { payment: Payment }) {
         </div>
         <div>
           <dt>Método</dt>
-          <dd>{paymentMethodLabel(payment.provider)}</dd>
+          <dd>{paymentMethodLabel(payment.method ?? payment.provider)}</dd>
         </div>
         <div>
           <dt>Estado</dt>
@@ -28,10 +29,33 @@ export function PaymentDetails({ payment }: { payment: Payment }) {
           <dt>Monto</dt>
           <dd>{money(Number(payment.amount))}</dd>
         </div>
-        {payment.externalReference && (
+        {payment.operationNumber ? (
           <div>
-            <dt>Referencia</dt>
-            <dd>{payment.externalReference}</dd>
+            <dt>N.º de operación</dt>
+            <dd>{payment.operationNumber}</dd>
+          </div>
+        ) : (
+          payment.externalReference && (
+            <div>
+              <dt>Referencia</dt>
+              <dd>{payment.externalReference}</dd>
+            </div>
+          )
+        )}
+        {payment.submittedAt && (
+          <div>
+            <dt>Comprobante enviado</dt>
+            <dd>
+              {formatDateTime(payment.submittedAt)}
+              {payment.hasProof && (
+                <>
+                  {' · '}
+                  <a href={api.paymentProofUrl(payment.id)} target="_blank" rel="noreferrer">
+                    Ver captura
+                  </a>
+                </>
+              )}
+            </dd>
           </div>
         )}
         {payment.confirmedAt && (

@@ -14,6 +14,14 @@ export function addToCart(lines: CartLine[], product: Product, quantity = 1): Ca
   return [...lines, { product, quantity: Math.min(product.stock, units) }];
 }
 
+/**
+ * The cart a visitor built before signing in, added to the account's saved cart: same product
+ * adds up (never above the stock), new products are appended.
+ */
+export function mergeCarts(account: CartLine[], guest: CartLine[]): CartLine[] {
+  return guest.reduce((lines, line) => addToCart(lines, line.product, line.quantity), account);
+}
+
 /** Sets the quantity of a line; zero or less removes it. */
 export function setCartQuantity(lines: CartLine[], id: string, quantity: number): CartLine[] {
   return lines.flatMap((line) =>

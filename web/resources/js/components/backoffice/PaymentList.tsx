@@ -60,7 +60,7 @@ export function PaymentList({
                 </td>
                 <td>
                   {payment.customerEmail}
-                  <small>{paymentMethodLabel(payment.provider)}</small>
+                  <small>{paymentMethodLabel(payment.method ?? payment.provider)}</small>
                 </td>
                 <td className="num">{money(Number(payment.amount))}</td>
                 <td>
@@ -102,7 +102,7 @@ export function PaymentList({
               </div>
               <div>
                 <dt>Medio</dt>
-                <dd>{paymentMethodLabel(payment.provider)}</dd>
+                <dd>{paymentMethodLabel(payment.method ?? payment.provider)}</dd>
               </div>
               <div>
                 <dt>Pedido</dt>

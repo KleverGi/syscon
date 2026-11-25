@@ -47,8 +47,15 @@ export const accountHome = (user: User | null) =>
     ? '/admin'
     : '/cuenta';
 
-export const loginDestination = (user: User, requested?: unknown) =>
-  safeRedirect(requested, accountHome(user));
+/**
+ * Where signing in leads (any method: e-mail, phone or Google): customers go to the store's
+ * home page and staff to administration. A page the visitor was sent away from (a protected
+ * page such as the checkout, or an expired session) still wins, so nothing is lost.
+ */
+export const loginDestination = (user: User, requested?: unknown) => {
+  const home = accountHome(user);
+  return safeRedirect(requested, home === '/admin' ? home : '/');
+};
 
 /** Only same-site paths are accepted as post-login destinations. */
 export const safeRedirect = (value: unknown, fallback = '/cuenta') =>
@@ -120,4 +127,27 @@ export function suggestPassword(length = 16) {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join('');
+}
+
+type PasswordCredentialConstructor = new (data: {
+  id: string;
+  password: string;
+  name?: string;
+}) => Credential;
+
+/**
+ * Asks the browser's password manager to save a new account's e-mail and password.
+ * The form already carries the autocomplete hints, but the sign-up page replaces the form
+ * with a confirmation instead of navigating, which Chrome does not always read as a
+ * submission. Browsers without the Credential Management API (Firefox, Safari) skip it.
+ */
+export async function offerToSavePassword(email: string, password: string, name?: string) {
+  const Credential = (window as { PasswordCredential?: PasswordCredentialConstructor })
+    .PasswordCredential;
+  if (!Credential || !navigator.credentials?.store) return;
+  try {
+    await navigator.credentials.store(new Credential({ id: email, password, name }));
+  } catch {
+    // Saving is a convenience: a refusal or an unsupported context never blocks sign-up.
+  }
 }

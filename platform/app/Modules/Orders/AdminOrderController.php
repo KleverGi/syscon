@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminOrderController
 {
-    public const STATUSES = ['PAYMENT_PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'EXPIRED'];
+    public const STATUSES = ['PAYMENT_PENDING', 'PAYMENT_REVIEW', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'EXPIRED'];
 
     public function __construct(private OrderService $orders) {}
 
@@ -81,7 +81,7 @@ class AdminOrderController
     /** Bandeja de pagos: por defecto los pendientes de verificar, los más antiguos primero. */
     public function payments(Request $r)
     {
-        $data = $r->validate(['status' => 'nullable|in:PENDING,APPROVED,CANCELLED,REJECTED,REFUND_REQUIRED', 'q' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100']);
+        $data = $r->validate(['status' => 'nullable|in:PENDING,IN_REVIEW,APPROVED,CANCELLED,REJECTED,REFUND_REQUIRED', 'q' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100']);
         $status = $data['status'] ?? 'PENDING';
         $base = DB::table('payments')->join('orders', 'orders.id', '=', 'payments.order_id')->join('users', 'users.id', '=', 'payments.customer_id')
             ->where('payments.status', $status);
@@ -96,7 +96,7 @@ class AdminOrderController
         $page = (int) ($data['page'] ?? 1);
         $total = (clone $base)->count();
         $rows = $base->select('payments.*', 'orders.status as order_status', 'orders.expires_at as order_expires_at', 'users.email as customer_email')
-            ->orderBy($status === 'PENDING' ? 'payments.created_at' : 'payments.updated_at', $status === 'PENDING' ? 'asc' : 'desc')->orderBy('payments.id')->forPage($page, $perPage)->get();
+            ->orderBy(match ($status) { 'PENDING' => 'payments.created_at', 'IN_REVIEW' => 'payments.submitted_at', default => 'payments.updated_at' }, in_array($status, ['PENDING', 'IN_REVIEW'], true) ? 'asc' : 'desc')->orderBy('payments.id')->forPage($page, $perPage)->get();
 
         return Api::ok('Pagos', [
             'items' => $rows->map(fn ($p) => PaymentController::view($p) + ['customerEmail' => $p->customer_email, 'orderStatus' => $p->order_status, 'orderExpiresAt' => $p->order_status === 'PAYMENT_PENDING' ? OrderService::iso($p->order_expires_at) : null])->all(),

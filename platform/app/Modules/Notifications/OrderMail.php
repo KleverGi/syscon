@@ -18,7 +18,7 @@ class OrderMail extends Mailable
         $short = strtoupper(substr($this->order['id'], 0, 8));
 
         return new Envelope(subject: match ($this->kind) {
-            'ORDER_CREATED' => "Recibimos tu pedido $short",
+            'ORDER_CREATED' => "Completa el pago de tu compra $short",
             'PAYMENT_CONFIRMED' => "Pago confirmado del pedido $short",
             default => InvoiceFiles::TITLES[$this->invoice->type].' '.$this->invoice->serial_number." · pedido $short",
         });
@@ -32,7 +32,8 @@ class OrderMail extends Mailable
             'kind' => $this->kind, 'order' => $this->order, 'invoice' => $this->invoice,
             'title' => $this->invoice ? InvoiceFiles::TITLES[$this->invoice->type] : null,
             'warning' => $this->invoice ? InvoiceFiles::warning($this->invoice) : null,
-            'instructions' => $this->order['status'] === 'PAYMENT_PENDING' ? trim((string) config('commerce.payments.manual_instructions')) : '',
+            // Instrucciones de pago manual solo si ese medio está habilitado en la tienda.
+            'instructions' => $this->order['status'] === 'PAYMENT_PENDING' && config('commerce.payments.manual') ? trim((string) config('commerce.payments.manual_instructions')) : '',
             'link' => $web !== '' ? $web.'/pedido/'.$this->order['id'] : null,
         ]);
     }

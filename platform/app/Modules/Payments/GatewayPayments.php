@@ -81,6 +81,12 @@ class GatewayPayments
             } elseif ($order->status !== 'PAYMENT_PENDING') {
                 DB::table('payments')->where('id', $p->id)->update(['status' => 'REFUND_REQUIRED', 'external_reference' => $event['transactionId'], 'confirmed_at' => now(), 'updated_at' => now()]);
                 $this->orders->record($order->id, null, 'PAYMENT_REFUND_REQUIRED', null, null, $event['transactionId']);
+            } elseif ($this->orders->shortages($order->id) !== []) {
+                // Cobró la pasarela pero otro cliente pagó antes las últimas unidades: no hay producto
+                // que entregar. El pedido se cancela y el cobro queda marcado para devolverlo.
+                $this->orders->transition($order->id, 'CANCELLED', null, 'Sin stock al confirmar el pago');
+                DB::table('payments')->where('id', $p->id)->update(['status' => 'REFUND_REQUIRED', 'external_reference' => $event['transactionId'], 'confirmed_at' => now(), 'updated_at' => now()]);
+                $this->orders->record($order->id, null, 'PAYMENT_REFUND_REQUIRED', null, null, $event['transactionId']);
             } else {
                 $this->orders->transition($order->id, 'PAID', null, $event['transactionId']);
                 DB::table('payments')->where('id', $p->id)->update(['status' => 'APPROVED', 'external_reference' => $event['transactionId'], 'confirmed_at' => now(), 'updated_at' => now()]);

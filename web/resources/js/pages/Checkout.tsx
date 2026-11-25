@@ -6,7 +6,7 @@ import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { PageHero, PageSection } from '../components/layout/PageHero';
 import { useCartReview } from '../hooks/useCartReview';
 import { displayName } from '../lib/auth';
-import { onlineGateway, type OnlineGateway } from '../lib/sales';
+import { onlineGateway } from '../lib/sales';
 import {
   billingFromProfile,
   billingPayload,
@@ -36,7 +36,11 @@ export function Checkout() {
   const [error, setError] = useState('');
   const methods = useData(api.paymentMethods);
   const gateway = onlineGateway(methods.data?.gateways);
-  const [provider, setProvider] = useState<'MANUAL' | OnlineGateway>('MANUAL');
+  // Online (Mercado Pago) or transfer/Yape/Plin checked by SYSCON; never in person on the web.
+  const manual = Boolean(methods.data?.manual);
+  const [choice, setChoice] = useState<'GATEWAY' | 'MANUAL'>('GATEWAY');
+  const provider =
+    choice === 'MANUAL' && manual ? 'MANUAL' : (gateway?.provider ?? (manual ? 'MANUAL' : null));
   const [forms, setForms] = useState(() => initialForms(user));
   const [type, setType] = useState<BillingForm['type']>('03');
   const [delivery, setDelivery] = useState<DeliveryForm>(() =>
@@ -88,7 +92,7 @@ export function Checkout() {
   };
 
   const submit = async () => {
-    if (busy || blocked) return;
+    if (busy || blocked || !provider) return;
     if (invalid) {
       setValidationAttempt((attempt) => attempt + 1);
       return;
@@ -108,7 +112,7 @@ export function Checkout() {
       });
       forgetCheckoutAttempt();
       clear();
-      // The manual payment request is idempotent; if it fails the order page offers a retry.
+      // If opening the payment fails, the purchase page offers to pay again.
       let payment: Payment | null = null;
       try {
         payment = await api.createPayment(order.id, provider);
@@ -133,14 +137,16 @@ export function Checkout() {
     shipping === null ||
     !options ||
     deliveryOptions.loading ||
-    Boolean(deliveryOptions.error);
+    Boolean(deliveryOptions.error) ||
+    methods.loading ||
+    !provider;
 
   return (
     <>
       <PageHero
         eyebrow="CHECKOUT SEGURO"
         title="Finaliza tu compra"
-        text="Elige la entrega y el comprobante, revisa los productos y confirma tu pedido."
+        text="Elige la entrega y el comprobante, revisa los productos y paga tu compra."
       />
       <div className="container checkout-layout" ref={checkoutRef}>
         <PageSection title="Datos de compra">
@@ -151,7 +157,8 @@ export function Checkout() {
             ]}
           />
           <p className="flow-note">
-            El pedido quedará vinculado a tu cuenta y podrás seguirlo desde “Mis pedidos”.
+            Tu compra se convierte en pedido cuando se confirma el pago; desde ahí la sigues en “Mis
+            pedidos”. Los productos no se reservan: se asignan a quien paga primero.
           </p>
           <h3 className="flow-subtitle">Entrega</h3>
           {deliveryOptions.error ? (
@@ -202,40 +209,49 @@ export function Checkout() {
             Editar carrito
           </Link>
           <h3 className="flow-subtitle">Método de pago</h3>
-          <label className="payment-option">
-            <input
-              type="radio"
-              name="payment"
-              checked={provider === 'MANUAL'}
-              onChange={() => setProvider('MANUAL')}
-            />
-            <span>
-              <strong>Transferencia o pago con asesor</strong>
-              Crea el pedido y coordina el pago con SYSCON. El personal verificará el abono.
-            </span>
-          </label>
           {gateway && (
             <label className="payment-option">
               <input
                 type="radio"
                 name="payment"
                 checked={provider === gateway.provider}
-                onChange={() => setProvider(gateway.provider)}
+                onChange={() => setChoice('GATEWAY')}
               />
               <span>
-                <strong>{gateway.label}</strong>Después de registrar el pedido te llevaremos a la
-                página de pago.
+                <strong>{gateway.label}</strong>Te llevaremos a la página de pago; tu pedido se
+                confirma al aprobarse el pago.
               </span>
             </label>
           )}
-          {methods.error && (
-            <p className="flow-note">
-              No pudimos consultar el pago en línea. Puedes registrar el pedido con pago manual.
+          {manual && (
+            <label className="payment-option">
+              <input
+                type="radio"
+                name="payment"
+                checked={provider === 'MANUAL'}
+                onChange={() => setChoice('MANUAL')}
+              />
+              <span>
+                <strong>Transferencia, Yape o Plin</strong>Pagas desde tu banco o app y nos envías
+                el número de operación y la captura. Tus productos se apartan al recibirlo y tu
+                pedido se confirma cuando verificamos el pago.
+              </span>
+            </label>
+          )}
+          {provider ? null : methods.loading ? (
+            <p className="flow-note">Consultando el pago en línea…</p>
+          ) : (
+            <p className="notice error" role="alert">
+              No hay medios de pago disponibles en este momento. Intenta en unos minutos o{' '}
+              <Link to="/contacto">consulta con SYSCON</Link>.{' '}
+              <button type="button" className="link-button" onClick={methods.reload}>
+                Reintentar
+              </button>
             </p>
           )}
           {error && <ErrorBox message={error} />}
         </PageSection>
-        <PageSection title="Resumen del pedido" soft>
+        <PageSection title="Resumen de la compra" soft>
           <OrderSummary lines={cart} totalLabel="Total a pagar" shipping={shipping}>
             {options && !deliveryOptions.loading && !deliveryOptions.error && shipping === null && (
               <div className="notice" role="status">
@@ -258,18 +274,20 @@ export function Checkout() {
               onClick={submit}
             >
               {busy
-                ? 'Creando pedido…'
+                ? 'Procesando…'
                 : deliveryOptions.error
                   ? 'Entrega no disponible: reintenta la consulta'
                   : checking || deliveryOptions.loading || !options
                     ? 'Verificando disponibilidad…'
                     : shipping === null
                       ? 'Elige una entrega con tarifa disponible'
-                      : provider === 'MANUAL'
-                        ? 'Crear pedido con pago manual'
-                        : provider === 'MERCADOPAGO'
-                          ? 'Continuar a Mercado Pago'
-                          : 'Continuar al pago de prueba'}
+                      : !provider
+                        ? 'Pago no disponible'
+                        : provider === 'MANUAL'
+                          ? 'Comprar y pagar con transferencia, Yape o Plin'
+                          : provider === 'MERCADOPAGO'
+                            ? 'Continuar a Mercado Pago'
+                            : 'Continuar al pago de prueba'}
             </button>
           </OrderSummary>
         </PageSection>

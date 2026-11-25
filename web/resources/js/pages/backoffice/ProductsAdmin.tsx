@@ -69,7 +69,7 @@ export function ProductsAdmin() {
       <CatalogToolsNav />
       <PageHeader
         title="Productos"
-        description="Administra productos activos e inactivos. El stock disponible descuenta las reservas."
+        description="Administra productos activos e inactivos. El stock se descuenta al confirmarse cada pago."
         actions={
           !formOpen && (
             <button

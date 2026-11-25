@@ -8,8 +8,8 @@ export const fullName = (user: User) =>
   [user.firstName, user.lastName].filter((part) => part?.trim()).join(' ') || displayName(user);
 
 /**
- * Signed-in visitor in the store header: initials and first name that open a menu with the
- * account, purchases, help and "Salir".
+ * Signed-in visitor in the store header: initials and first name that open a menu with
+ * Mi perfil, Compras, Historial, Preguntas, Opiniones and "Salir".
  */
 export function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
@@ -67,8 +67,8 @@ export function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => 
       </button>
       {open && (
         <div className="account-menu-panel" id="account-menu-panel">
-          {/* The identity block itself opens the account page. */}
-          <Link to="/cuenta" className="account-menu-head" title="Ir a mi cuenta">
+          {/* The identity block itself opens "Mi perfil". */}
+          <Link to="/cuenta/perfil" className="account-menu-head" title="Ir a mi perfil">
             <span className="account-avatar is-large" aria-hidden="true">
               {initials(user)}
             </span>
@@ -80,9 +80,11 @@ export function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => 
           </Link>
           <nav aria-label="Tu cuenta">
             <div className="account-menu-group">
+              <Link to="/cuenta/perfil">Mi perfil</Link>
               <Link to="/cuenta/pedidos">Compras</Link>
-              <Link to="/contacto#preguntas">Preguntas</Link>
-              <Link to="/contacto">Ayuda</Link>
+              <Link to="/cuenta/historial">Historial</Link>
+              <Link to="/cuenta/preguntas">Preguntas</Link>
+              <Link to="/cuenta/opiniones">Opiniones</Link>
             </div>
             {/* Staff only: their way back to the backoffice from the store. */}
             {staff && (

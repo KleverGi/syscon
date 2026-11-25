@@ -1,5 +1,12 @@
 import type {
   AdminOrder,
+  ProfileInput,
+  HistoryEntry,
+  MyReviews,
+  ProductQuestion,
+  ProductReview,
+  PublicQuestion,
+  ReviewSummary,
   AdminProduct,
   AdminOrderList,
   AdminPage,
@@ -63,7 +70,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options,
       headers: {
         Accept: 'application/json',
-        'Content-Type': 'application/json',
+        // A file upload (FormData) sets its own multipart type.
+        ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         'X-CSRF-TOKEN': csrf,
         ...options.headers,
       },
@@ -143,6 +151,8 @@ export const api = {
   orderInvoices: (id: string) =>
     request<OrderInvoice[]>(`/orders/${encodeURIComponent(id)}/invoices`),
   profile: () => request<Profile>('/profile'),
+  updateProfile: (profile: ProfileInput) =>
+    request<Profile>('/profile', { method: 'PUT', body: json(profile) }),
   deliveryOptions: () => request<DeliveryOptions>('/delivery-options'),
   /** Retrying with the same idempotencyKey returns the order already created. */
   createOrder: (order: {
@@ -198,6 +208,23 @@ export const api = {
       method: 'PATCH',
       body: json({ status }),
     }),
+  submitProof: (id: string, proof: { method: string; operationNumber: string; proof: File }) => {
+    const form = new FormData();
+    form.append('method', proof.method);
+    form.append('operationNumber', proof.operationNumber);
+    form.append('proof', proof.proof);
+    return request<Payment>(`/payments/${encodeURIComponent(id)}/proof`, {
+      method: 'POST',
+      body: form,
+    });
+  },
+  /** The screenshot or PDF of a transfer/Yape/Plin payment, opened in a new tab. */
+  paymentProofUrl: (id: string) => `/web-api/payments/${encodeURIComponent(id)}/proof`,
+  rejectPayment: (id: string, reason: string) =>
+    request<Payment>(`/admin/payments/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
+      body: json({ reason }),
+    }),
   confirmPayment: (id: string, reference: string) =>
     request<Payment>(`/admin/payments/${encodeURIComponent(id)}/confirm`, {
       method: 'POST',
@@ -211,6 +238,44 @@ export const api = {
     request<Complaint>(`/admin/complaints/${encodeURIComponent(id)}/respond`, {
       method: 'POST',
       body: json({ response }),
+    }),
+  // Historial, Preguntas y Opiniones
+  history: () => request<HistoryEntry[]>('/me/history'),
+  recordView: (productId: string) =>
+    request<null>(`/me/history/${encodeURIComponent(productId)}`, { method: 'POST' }),
+  forgetView: (productId: string) =>
+    request<null>(`/me/history/${encodeURIComponent(productId)}`, { method: 'DELETE' }),
+  clearHistory: () => request<null>('/me/history', { method: 'DELETE' }),
+  productQuestions: (productId: string) =>
+    request<PublicQuestion[]>(`/product/${encodeURIComponent(productId)}/questions`),
+  askQuestion: (productId: string, question: string) =>
+    request<ProductQuestion>(`/product/${encodeURIComponent(productId)}/questions`, {
+      method: 'POST',
+      body: json({ question }),
+    }),
+  myQuestions: () => request<ProductQuestion[]>('/me/questions'),
+  productReviews: (productId: string) =>
+    request<ReviewSummary>(`/product/${encodeURIComponent(productId)}/reviews`),
+  saveReview: (productId: string, review: { rating: number; comment: string }) =>
+    request<ProductReview>(`/product/${encodeURIComponent(productId)}/review`, {
+      method: 'PUT',
+      body: json(review),
+    }),
+  myReviews: () => request<MyReviews>('/me/reviews'),
+  adminQuestions: (status?: ProductQuestion['status']) =>
+    request<ProductQuestion[]>(`/admin/questions${query({ status })}`),
+  answerQuestion: (id: string, answer: string) =>
+    request<ProductQuestion>(`/admin/questions/${encodeURIComponent(id)}/answer`, {
+      method: 'POST',
+      body: json({ answer }),
+    }),
+  hideQuestion: (id: string) =>
+    request<ProductQuestion>(`/admin/questions/${encodeURIComponent(id)}/hide`, { method: 'POST' }),
+  adminReviews: () => request<ProductReview[]>('/admin/reviews'),
+  setReviewHidden: (id: string, hidden: boolean) =>
+    request<ProductReview>(`/admin/reviews/${encodeURIComponent(id)}/visibility`, {
+      method: 'POST',
+      body: json({ hidden }),
     }),
   priceSuggestions: () => request<PriceSuggestion[]>('/admin/pricing/suggestions'),
   approvePrice: (productId: string, price: string) =>

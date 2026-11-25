@@ -4,6 +4,7 @@ use App\Http\Controllers\Gateway\AuthGatewayController;
 use App\Http\Controllers\Gateway\CashGatewayController;
 use App\Http\Controllers\Gateway\CatalogGatewayController;
 use App\Http\Controllers\Gateway\ComplaintGatewayController;
+use App\Http\Controllers\Gateway\EngagementGatewayController;
 use App\Http\Controllers\Gateway\InventoryGatewayController;
 use App\Http\Controllers\Gateway\InvoiceGatewayController;
 use App\Http\Controllers\Gateway\OrderGatewayController;
@@ -19,6 +20,22 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function () {
     Route::get('/catalog/{kind}', [CatalogGatewayController::class, 'catalog'])->whereIn('kind', ['products', 'categories', 'brands']);
     Route::get('/product/{id}', [CatalogGatewayController::class, 'product'])->whereUuid('id');
+    // Historial, Preguntas y Opiniones (menú de la cuenta y página de producto).
+    Route::controller(EngagementGatewayController::class)->group(function () {
+        Route::get('/product/{id}/questions', 'productQuestions')->whereUuid('id');
+        Route::get('/product/{id}/reviews', 'productReviews')->whereUuid('id');
+        Route::post('/product/{id}/questions', 'ask')->middleware('throttle:10,1')->whereUuid('id');
+        Route::put('/product/{id}/review', 'review')->middleware('throttle:20,1')->whereUuid('id');
+        Route::match(['get', 'delete'], '/me/history', 'history');
+        Route::match(['post', 'delete'], '/me/history/{id}', 'historyItem')->middleware('throttle:120,1')->whereUuid('id');
+        Route::get('/me/questions', 'myQuestions');
+        Route::get('/me/reviews', 'myReviews');
+        Route::get('/admin/questions', 'adminQuestions');
+        Route::post('/admin/questions/{id}/answer', 'answer')->whereUuid('id');
+        Route::post('/admin/questions/{id}/hide', 'hideQuestion')->whereUuid('id');
+        Route::get('/admin/reviews', 'adminReviews');
+        Route::post('/admin/reviews/{id}/visibility', 'reviewVisibility')->whereUuid('id');
+    });
     Route::post('/register', [AuthGatewayController::class, 'register']);
     Route::post('/session/ping', [AuthGatewayController::class, 'ping'])->middleware('throttle:30,1');
     Route::post('/captcha', [AuthGatewayController::class, 'captcha'])->middleware('throttle:20,1');
@@ -27,6 +44,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/logout', [AuthGatewayController::class, 'logout']);
     Route::get('/me', [AuthGatewayController::class, 'me']);
     Route::get('/profile', [AuthGatewayController::class, 'profile']);
+    Route::put('/profile', [AuthGatewayController::class, 'updateProfile'])->middleware('throttle:20,1');
     Route::post('/password', [AuthGatewayController::class, 'password'])->middleware('throttle:10,1');
     Route::post('/complaints', [ComplaintGatewayController::class, 'store'])->middleware('throttle:5,1');
     Route::get('/admin/complaints', [ComplaintGatewayController::class, 'index']);
@@ -48,6 +66,9 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::patch('/admin/orders/{id}/status', [OrderGatewayController::class, 'orderStatus'])->whereUuid('id');
     Route::post('/admin/notifications/{id}/resend', [OrderGatewayController::class, 'resendNotification'])->whereUuid('id');
     Route::post('/admin/payments/{id}/confirm', [PaymentGatewayController::class, 'confirmPayment'])->whereUuid('id');
+    Route::post('/admin/payments/{id}/reject', [PaymentGatewayController::class, 'rejectPayment'])->whereUuid('id');
+    Route::post('/payments/{id}/proof', [PaymentGatewayController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::get('/payments/{id}/proof', [PaymentGatewayController::class, 'proof'])->whereUuid('id');
     Route::post('/admin/invoices', [InvoiceGatewayController::class, 'create']);
     Route::match(['get', 'post'], '/admin/invoice-series', [InvoiceGatewayController::class, 'series']);
     Route::patch('/admin/invoice-series/{id}', [InvoiceGatewayController::class, 'updateSeries'])->whereNumber('id');

@@ -41,8 +41,8 @@ describe('login destination by role', () => {
   const admin = { ...user(['orders:manage']), roles: ['ROLE_ADMIN'] };
   const superadmin = { ...user(['users:manage']), roles: ['ROLE_SUPERADMIN'] };
 
-  it('sends customers to their account and staff to administration', () => {
-    expect(loginDestination(customer)).toBe('/cuenta');
+  it('sends customers to the home page and staff to administration', () => {
+    expect(loginDestination(customer)).toBe('/');
     expect(loginDestination(admin)).toBe('/admin');
     expect(loginDestination(superadmin)).toBe('/admin');
     expect(accountHome(null)).toBe('/cuenta');
@@ -58,7 +58,7 @@ describe('login destination by role', () => {
 
   it('rejects external redirects using the destination appropriate to the role', () => {
     expect(loginDestination(admin, '//other.example')).toBe('/admin');
-    expect(loginDestination(customer, 'https://other.example')).toBe('/cuenta');
+    expect(loginDestination(customer, 'https://other.example')).toBe('/');
   });
 
   it('keeps new staff headed to administration after the password gate', () => {

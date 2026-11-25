@@ -4,6 +4,7 @@ import { ActivityAdmin } from './ActivityAdmin';
 import { BillingAdmin } from './BillingAdmin';
 import { CashRegister } from './CashRegister';
 import { ComplaintsAdmin } from './ComplaintsAdmin';
+import { ProductFeedbackAdmin } from './ProductFeedbackAdmin';
 import { Dashboard } from './Dashboard';
 import { DirectSale } from './DirectSale';
 import { InternalUseAdmin } from './InternalUseAdmin';
@@ -65,6 +66,14 @@ export const sections: Section[] = [
     group: 'Catálogo',
     permission: permissions.catalogWrite,
     element: <TaxonomyAdmin />,
+  },
+  {
+    path: 'preguntas-opiniones',
+    description: 'Responder las preguntas de los clientes y moderar las opiniones de los productos.',
+    label: 'Preguntas y opiniones',
+    group: 'Catálogo',
+    permission: permissions.catalogWrite,
+    element: <ProductFeedbackAdmin />,
   },
   {
     path: 'precios',

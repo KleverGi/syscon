@@ -130,7 +130,7 @@ Schedule::call(fn () => Artisan::call('integrations:send'))
     ->withoutOverlapping();
 Schedule::call(fn () => Artisan::call('orders:expire'))
     ->name('orders-expire')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->withoutOverlapping();
 // Run in the current PHP process: shared hosting may disable proc_open.
 Schedule::call(fn () => Artisan::call('suppliers:sync'))

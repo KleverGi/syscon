@@ -170,8 +170,8 @@ function AddToCartDialog({ request, onClose }: { request: Request; onClose: () =
             <ShieldIcon size={14} /> Consulta las condiciones de garantía del producto
           </li>
           <li>
-            <TruckIcon size={14} /> Retiro en tienda o envío a domicilio · el precio y la
-            disponibilidad se confirman al crear el pedido
+            <TruckIcon size={14} /> Retiro en tienda o envío a domicilio · el stock se asegura al
+            pagar
           </li>
         </ul>
 

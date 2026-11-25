@@ -9,6 +9,8 @@ import { PageSection } from '../components/layout/PageHero';
 import { QuantityStepper } from '../components/shared/QuantityStepper';
 import { DeliveryPreview } from '../components/product/DeliveryPreview';
 import { ProductComparison } from '../components/product/ProductComparison';
+import { ProductQuestions } from '../components/product/ProductQuestions';
+import { ProductReviews } from '../components/product/ProductReviews';
 import { CartIcon, HeadsetIcon, ReceiptIcon, ShieldIcon, TruckIcon } from '../components/icons';
 import {
   lengthVariants,
@@ -38,7 +40,7 @@ export function ProductPage() {
   const { id = '' } = useParams();
   const { data, loading, error, reload } = useData(() => api.product(id), [id]);
   const catalog = useData(api.products);
-  const { cart, add } = useShop();
+  const { cart, add, user } = useShop();
   const navigate = useNavigate();
   const confirmAdd = useConfirmAdd();
   const [quantity, setQuantity] = useState(1);
@@ -48,6 +50,13 @@ export function ProductPage() {
   useEffect(() => {
     setQuantity(1);
   }, [id]);
+
+  // "Historial": a signed-in visitor's view is remembered in their account. It is a
+  // convenience, so a failure is not shown.
+  const viewedId = user && data?.active ? data.id : null;
+  useEffect(() => {
+    if (viewedId) api.recordView(viewedId).catch(() => undefined);
+  }, [viewedId]);
 
   const related = useMemo(
     () => (data && catalog.data ? relatedProducts(data, catalog.data) : []),
@@ -316,8 +325,16 @@ export function ProductPage() {
             { label: 'SKU', value: data.sku },
           ]}
         />
-        <p className="flow-note">El precio y la disponibilidad se confirman al crear el pedido.</p>
+        <p className="flow-note">
+          El precio queda fijo al confirmar tu compra; el stock se asegura cuando pagas.
+        </p>
       </PageSection>
+      {!plan && (
+        <>
+          <ProductReviews productId={data.id} />
+          <ProductQuestions productId={data.id} />
+        </>
+      )}
       {related.length > 0 && (
         <PageSection title={data.category ? `Más en ${data.category}` : `Más de ${data.brand}`}>
           <ProductComparison product={data} alternatives={related} />

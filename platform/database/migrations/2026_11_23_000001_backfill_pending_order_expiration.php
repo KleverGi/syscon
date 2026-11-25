@@ -15,7 +15,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $hours = (int) config('commerce.orders.reservation_hours');
+        // Migración ya aplicada; hoy el plazo se configura en minutos (ORDER_PAYMENT_MINUTES).
+        $hours = intdiv((int) config('commerce.orders.payment_minutes'), 60);
         if ($hours <= 0) {
             return;
         }

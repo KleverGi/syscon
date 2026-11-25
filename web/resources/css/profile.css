@@ -1,0 +1,130 @@
+/* "Mi perfil": identity header, reminder, option cards and the subpages. */
+.profile-home {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1100px;
+}
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0b1a3314;
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--syscon-brand-primary);
+}
+.profile-identity h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  line-height: 30px;
+  color: var(--syscon-text-primary);
+}
+.profile-identity p {
+  margin: 0;
+  font-size: 16px;
+  color: var(--syscon-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.profile-reminder {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 12px 14px 12px 18px;
+  border-left: 4px solid #f08c28;
+  border-radius: var(--syscon-radius-sm);
+  background: #fff;
+  box-shadow: 0 1px 4px #0b1a331f;
+  color: var(--syscon-text-primary);
+}
+.profile-reminder > svg {
+  flex: none;
+  color: var(--syscon-text-secondary);
+}
+.profile-reminder p {
+  margin: 0;
+  font-size: 15px;
+}
+.profile-reminder .button {
+  flex: none;
+}
+.profile-reminder-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--syscon-text-secondary);
+  cursor: pointer;
+}
+.profile-reminder-close:hover {
+  background: #f0f3f8;
+  color: var(--syscon-text-primary);
+}
+
+/* Subpages */
+.profile-data {
+  max-width: 760px;
+}
+.profile-section-text {
+  margin: 4px 0 0;
+  color: var(--syscon-text-secondary);
+}
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.profile-form h3 {
+  margin: 8px 0 0;
+  font-size: 16px;
+}
+.profile-form > .button {
+  align-self: flex-start;
+}
+.profile-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.profile-form .field small {
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.profile-form input:disabled,
+.profile-form select:disabled {
+  background: #f4f6f9;
+  color: var(--syscon-text-secondary);
+}
+@media (max-width: 600px) {
+  .profile-identity {
+    gap: 16px;
+  }
+  .profile-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 24px;
+  }
+  .profile-form-row {
+    grid-template-columns: 1fr;
+  }
+  .profile-reminder {
+    flex-wrap: wrap;
+  }
+}

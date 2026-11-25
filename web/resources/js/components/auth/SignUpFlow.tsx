@@ -113,8 +113,8 @@ export function SignUpFlow({
   const [suggestion, setSuggestion] = useState('');
   const [copied, setCopied] = useState(false);
   const applySuggestion = () => {
+    // Stays hidden like any password: the eye button in the field reveals it.
     setForm((current) => ({ ...current, password: suggestion }));
-    setShowPassword(true); // so the visitor sees what they are about to save
     setCopied(false);
   };
   const copySuggestion = () =>
@@ -124,14 +124,13 @@ export function SignUpFlow({
       .catch(() => setCopied(false));
   const [form, setForm] = useState<SignUp>({
     firstName: '',
-    lastName: '',
     phone: '',
     email: '',
     password: '',
     contactConsent: true,
     termsAccepted: true,
   });
-  const field = (name: 'firstName' | 'lastName' | 'phone' | 'email' | 'password') => ({
+  const field = (name: 'firstName' | 'phone' | 'email' | 'password') => ({
     value: form[name],
     onChange: (event: { target: { value: string } }) =>
       setForm((current) => ({ ...current, [name]: event.target.value })),
@@ -146,11 +145,12 @@ export function SignUpFlow({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!expanded) return setExpanded(true);
+    // Back to a password field: browsers only offer to save values sent from one.
+    setShowPassword(false);
     onSubmit({
       ...form,
       email: form.email.trim(),
       firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
       termsAccepted: true,
     });
   };
@@ -233,14 +233,9 @@ export function SignUpFlow({
                 />
               </span>
             </Field>
-            <div className="signup-row">
-              <Field label="Nombres">
-                <input {...field('firstName')} required maxLength={80} autoComplete="given-name" />
-              </Field>
-              <Field label="Apellidos">
-                <input {...field('lastName')} required maxLength={80} autoComplete="family-name" />
-              </Field>
-            </div>
+            <Field label="Nombre">
+              <input {...field('firstName')} required maxLength={80} autoComplete="name" />
+            </Field>
             <Field label="Contraseña">
               <span className="signup-password">
                 <input
@@ -283,7 +278,10 @@ export function SignUpFlow({
                   <>
                     <p>
                       <strong>Contraseña segura sugerida</strong>
-                      <code>{suggestion}</code>
+                      {/* Masked until the eye button in the password field is pressed. */}
+                      <code aria-label={showPassword ? undefined : 'Contraseña oculta'}>
+                        {showPassword ? suggestion : '•'.repeat(suggestion.length)}
+                      </code>
                     </p>
                     <button type="button" onClick={applySuggestion}>
                       Usar
@@ -325,12 +323,6 @@ export function SignUpFlow({
             <button className="auth-submit" disabled={busy}>
               {busy ? 'Creando cuenta…' : 'Continuar'}
             </button>
-            <p className="signup-switch">
-              ¿Ya tienes cuenta?{' '}
-              <Link to="/ingresar" state={location.state}>
-                Inicia sesión
-              </Link>
-            </p>
           </>
         )}
       </form>

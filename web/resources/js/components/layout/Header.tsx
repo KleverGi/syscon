@@ -197,9 +197,11 @@ export function Header() {
                     <small>{user.email}</small>
                   </span>
                 </span>
+                <NavLink to="/cuenta/perfil">Mi perfil</NavLink>
                 <NavLink to="/cuenta/pedidos">Compras</NavLink>
-                <Link to="/contacto#preguntas">Preguntas</Link>
-                <NavLink to="/contacto">Ayuda</NavLink>
+                <NavLink to="/cuenta/historial">Historial</NavLink>
+                <NavLink to="/cuenta/preguntas">Preguntas</NavLink>
+                <NavLink to="/cuenta/opiniones">Opiniones</NavLink>
                 {staff && <NavLink to="/admin">Panel de administración</NavLink>}
                 <button type="button" onClick={() => void signOut()}>
                   Salir

@@ -15,8 +15,9 @@ class AuthGatewayController extends GatewayController
         $data = $request->validate([
             'email' => 'required|email|max:255',
             'password' => 'required|string|min:12|max:128',
+            // The sign-up form asks for one "Nombre" field; surnames stay optional.
             'firstName' => 'required|string|max:80',
-            'lastName' => 'required|string|max:80',
+            'lastName' => 'nullable|string|max:80',
             'phone' => ['required', 'regex:/^9\d{8}$/'],
             'contactConsent' => 'boolean',
             // The form says "Al continuar, acepto los Términos…", so the request must carry that acceptance.
@@ -128,6 +129,22 @@ class AuthGatewayController extends GatewayController
     {
         if ($error = $this->requireLogin()) return $error;
         return $this->reply($this->api->authenticated('GET', '/api/auth/profile'));
+    }
+
+    /** "Mi perfil": saves name, mobile and document; a fresh token then carries the new name. */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        $data = $request->validate([
+            'firstName' => 'required|string|max:80',
+            'lastName' => 'nullable|string|max:80',
+            'phone' => ['nullable', 'regex:/^9\d{8}$/'],
+            'documentType' => 'nullable|required_with:documentNumber|in:DNI,CE,PASAPORTE',
+            'documentNumber' => 'nullable|required_with:documentType|string|max:15',
+        ], [], ['firstName' => 'nombre', 'lastName' => 'apellidos', 'phone' => 'celular', 'documentType' => 'tipo de documento', 'documentNumber' => 'número de documento']);
+        $result = $this->api->authenticated('PUT', '/api/auth/profile', $data);
+        if ($result['status'] === 200) $this->api->renew();
+        return $this->reply($result);
     }
 
     public function me(): JsonResponse

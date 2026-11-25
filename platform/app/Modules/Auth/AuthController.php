@@ -161,9 +161,35 @@ class AuthController
     /** Datos del perfil para precargar formularios (p. ej. la facturación del checkout). */
     public function profile(Request $r)
     {
-        $u = $r->user();
+        return Api::ok('Perfil', self::profileView($r->user()));
+    }
 
-        return Api::ok('Perfil', ['email' => $u->email, 'firstName' => $u->first_name, 'lastName' => $u->last_name, 'documentType' => $u->document_type, 'documentNumber' => $u->document_number, 'phone' => $u->phone]);
+    /**
+     * "Información de tu perfil": the customer edits their name, mobile and identity document.
+     * The e-mail is the account's identity and does not change here.
+     */
+    public function updateProfile(Request $r)
+    {
+        $data = $r->validate([
+            'firstName' => 'required|string|max:80', 'lastName' => 'nullable|string|max:80',
+            'phone' => ['nullable', 'regex:/^9\d{8}$/'],
+            'documentType' => 'nullable|required_with:documentNumber|in:DNI,CE,PASAPORTE',
+            'documentNumber' => ['nullable', 'required_with:documentType', 'string', 'max:15', 'regex:/^[A-Za-z0-9]{6,15}$/'],
+        ], [], ['firstName' => 'nombre', 'lastName' => 'apellidos', 'phone' => 'celular', 'documentType' => 'tipo de documento', 'documentNumber' => 'número de documento']);
+        if (($data['documentType'] ?? null) === 'DNI') {
+            abort_unless(preg_match('/^\d{8}$/', $data['documentNumber']), 422, 'El DNI debe tener 8 dígitos');
+        }
+        $r->user()->update(['first_name' => trim($data['firstName']), 'last_name' => trim((string) ($data['lastName'] ?? '')) ?: null,
+            'phone' => $data['phone'] ?? null, 'document_type' => $data['documentType'] ?? null,
+            'document_number' => isset($data['documentNumber']) ? strtoupper(trim($data['documentNumber'])) : null]);
+
+        return Api::ok('Perfil actualizado', self::profileView($r->user()->fresh()));
+    }
+
+    private static function profileView(User $u): array
+    {
+        return ['email' => $u->email, 'firstName' => $u->first_name, 'lastName' => $u->last_name, 'documentType' => $u->document_type,
+            'documentNumber' => $u->document_number, 'phone' => $u->phone];
     }
 
     private function issue(User $user): array

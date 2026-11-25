@@ -36,7 +36,7 @@ export const infoPages: Record<string, Info> = {
       {
         title: 'Precios y disponibilidad',
         paragraphs: [
-          'Los precios están en soles e incluyen IGV, salvo que se indique otra cosa. El precio y la disponibilidad se confirman al crear el pedido; un pedido sin pagar reserva los productos por un tiempo limitado.',
+          'Los precios están en soles e incluyen IGV, salvo que se indique otra cosa. El precio queda fijo al confirmar la compra. Los productos no se reservan: el stock se descuenta cuando se confirma el pago, y un pedido sin pagar vence después de un tiempo limitado.',
         ],
       },
       {

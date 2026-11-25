@@ -3,6 +3,7 @@
 use App\Modules\Auth\AuthController;
 use App\Modules\Catalog\CatalogController;
 use App\Modules\Complaints\ComplaintController;
+use App\Modules\Engagement\EngagementController;
 use App\Modules\Inventory\InventoryController;
 use App\Modules\Invoices\InvoiceController;
 use App\Modules\Lookup\LookupController;
@@ -28,6 +29,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::post('logout', 'logout')->middleware('throttle:30,1');
     Route::get('me', 'me')->middleware('jwt');
     Route::get('profile', 'profile')->middleware('jwt');
+    Route::put('profile', 'updateProfile')->middleware(['jwt', 'throttle:20,1']);
     Route::post('password', 'password')->middleware(['jwt', 'throttle:10,1']);
 });
 Route::prefix('catalog')->controller(CatalogController::class)->group(function () {
@@ -39,6 +41,9 @@ Route::prefix('catalog')->controller(CatalogController::class)->group(function (
     Route::post('products', 'store')->middleware(['jwt', 'permission:catalog:write']);
     Route::post('internal/products', 'store')->middleware('internal');
 });
+// Preguntas respondidas y opiniones visibles: públicas en la página del producto.
+Route::get('catalog/products/{id}/questions', [EngagementController::class, 'productQuestions'])->whereUuid('id');
+Route::get('catalog/products/{id}/reviews', [EngagementController::class, 'productReviews'])->whereUuid('id');
 // Libro de Reclamaciones: público para registrar. El límite por visitante lo aplica la web.
 Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:60,1');
 Route::get('orders/delivery-options', [OrderController::class, 'deliveryOptions']);
@@ -50,6 +55,17 @@ Route::post('payments/webhooks/mercadopago', [MercadoPagoController::class, 'web
 Route::get('orders/internal/{id}', [OrderController::class, 'internalShow'])->middleware('internal')->whereUuid('id');
 Route::post('orders/internal/{id}/paid', [OrderController::class, 'paid'])->middleware('internal')->whereUuid('id');
 Route::middleware('jwt')->group(function () {
+    // Historial, Preguntas y Opiniones del cliente (menú de la cuenta).
+    Route::controller(EngagementController::class)->group(function () {
+        Route::get('me/history', 'history');
+        Route::post('me/history/{id}', 'recordView')->middleware('throttle:120,1')->whereUuid('id');
+        Route::delete('me/history/{id}', 'forget')->whereUuid('id');
+        Route::delete('me/history', 'clearHistory');
+        Route::get('me/questions', 'myQuestions');
+        Route::get('me/reviews', 'myReviews');
+        Route::post('catalog/products/{id}/questions', 'ask')->middleware('throttle:10,1')->whereUuid('id');
+        Route::put('catalog/products/{id}/review', 'review')->middleware('throttle:20,1')->whereUuid('id');
+    });
     Route::get('lookup/ruc/{ruc}', [LookupController::class, 'ruc'])->middleware('throttle:30,1')->where('ruc', '[0-9]{11}');
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
@@ -112,10 +128,22 @@ Route::middleware('jwt')->group(function () {
             Route::get('{id}', 'show')->whereUuid('id');
             Route::post('{id}/respond', 'respond')->whereUuid('id');
         });
+        // Preguntas y opiniones de los productos: contenido del catálogo.
+        Route::middleware('permission:catalog:write')->controller(EngagementController::class)->group(function () {
+            Route::get('questions', 'adminQuestions');
+            Route::post('questions/{id}/answer', 'answer')->whereUuid('id');
+            Route::post('questions/{id}/hide', 'hideQuestion')->whereUuid('id');
+            Route::get('reviews', 'adminReviews');
+            Route::post('reviews/{id}/visibility', 'reviewVisibility')->whereUuid('id');
+        });
     });
     Route::post('payments', [PaymentController::class, 'store']);
     Route::get('payments/{id}', [PaymentController::class, 'show'])->whereUuid('id');
     Route::post('payments/{id}/confirm', [PaymentController::class, 'confirm'])->middleware('permission:payments:confirm')->whereUuid('id');
+    // Transferencia, Yape o Plin: el cliente envía su comprobante; quien verifica lo ve y lo aprueba o rechaza.
+    Route::post('payments/{id}/proof', [PaymentController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::get('payments/{id}/proof', [PaymentController::class, 'proof'])->whereUuid('id');
+    Route::post('payments/{id}/reject', [PaymentController::class, 'reject'])->middleware('permission:payments:confirm')->whereUuid('id');
     Route::prefix('suppliers')->middleware('permission:suppliers:manage')->controller(SupplierController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');

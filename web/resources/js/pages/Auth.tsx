@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LoginFlow } from '../components/auth/LoginFlow';
 import { SignUpFlow } from '../components/auth/SignUpFlow';
-import { loginDestination } from '../lib/auth';
+import { loginDestination, offerToSavePassword } from '../lib/auth';
 import { api, ApiError } from '../services/api';
 import { useShop } from '../state';
 import type { SignUp } from '../types';
@@ -67,6 +67,8 @@ export function Auth({ register = false }: { register?: boolean }) {
         throw e;
       }
       await api.login(profile.email, profile.password);
+      // Not awaited: Chrome's "save password?" bubble must not hold up the confirmation.
+      void offerToSavePassword(profile.email, profile.password, profile.firstName);
       await finish(true);
     });
   // A new account always lands on the home page after the confirmation.

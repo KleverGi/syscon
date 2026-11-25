@@ -38,7 +38,7 @@ function Summary({ data }: { data: SalesSummary }) {
           hint={`${plural(data.pendingPayments.orders, 'pedido', 'pedidos')} · ${data.pendingPayments.expiringIn24h} vencen en 24 h`}
         />
         <StatCard
-          label="Stock reservado (ahora)"
+          label="En pedidos sin pagar (ahora)"
           value={`${data.reservations.units} u.`}
           hint={`${data.reservations.products} productos · ${money(Number(data.reservations.value))}`}
         />

@@ -279,6 +279,11 @@ export const ClockIcon = ({ size }: { size?: number }) => (
     <path d="M12 7.5V12l3 2" />
   </Icon>
 );
+export const StarIcon = ({ size }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" />
+  </Icon>
+);
 export const AlertIcon = ({ size }: { size?: number }) => (
   <Icon size={size}>
     <path d="M12 4 2.5 20h19zM12 10v4.5M12 17.5v.01" />

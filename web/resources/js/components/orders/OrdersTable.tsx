@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { orderStatusLabels, shortId } from '../../lib/orders';
+import { formatOrderDate, orderStatusLabels, shortId } from '../../lib/orders';
 import { money } from '../../state';
 import type { Order } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
@@ -15,6 +15,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
         <thead>
           <tr>
             <th>Pedido</th>
+            <th>Fecha</th>
             <th>Ítems</th>
             <th>Monto total</th>
             <th>Estado</th>
@@ -27,6 +28,13 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
             return (
               <tr key={order.id}>
                 <td className="portal-code">#{shortId(order.id)}</td>
+                <td>
+                  {order.createdAt ? (
+                    <time dateTime={order.createdAt}>{formatOrderDate(order.createdAt)}</time>
+                  ) : (
+                    '—'
+                  )}
+                </td>
                 <td>
                   {count} {count === 1 ? 'unidad' : 'unidades'}
                 </td>

@@ -16,7 +16,7 @@ Complementa la [guía de Hostinger](HOSTINGER.md). Revisado el 14 de octubre de 
 | `RUC_LOOKUP_DRIVER`, `RUC_LOOKUP_TOKEN` | Consulta de RUC: `migo` (proveedor real), `fake` (datos de prueba) o `none`. Con `migo` sin token queda desactivada. | `migo` con el token de api.migo.pe/tokens; nunca `fake`. |
 | `PAYMENT_SANDBOX`, `PAYMENT_SANDBOX_SECRET` | Pasarela simulada. | `false`: nunca habilitarla. |
 | `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` | Mercado Pago Checkout Pro. Sin token no se ofrece. Webhook: `{APP_URL}/api/payments/webhooks/mercadopago` (evento "Pagos"). | Credenciales de producción `APP_USR-…` y la clave secreta de Webhooks; `APP_URL` con HTTPS. |
-| `ORDER_RESERVATION_HOURS`, `MANUAL_PAYMENT_INSTRUCTIONS`, `DELIVERY_FEE`, `PICKUP_*` | Reserva de stock, instrucciones de pago manual y entrega. | Según la operación. |
+| `ORDER_PAYMENT_MINUTES`, `MANUAL_PAYMENT_INSTRUCTIONS`, `DELIVERY_FEE`, `PICKUP_*` | Minutos para pagar una compra (luego vence; no reserva stock), instrucciones de pago manual y entrega. | Según la operación (60 por defecto). |
 
 Para el entorno de prueba, `php artisan sunat:test-certificate` genera un certificado autofirmado e imprime las variables del servicio beta (RUC 20000000001, usuario MODDATOS).
 

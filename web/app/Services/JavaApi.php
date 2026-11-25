@@ -54,8 +54,11 @@ class JavaApi
         return $result;
     }
 
-    /** Exchanges the refresh token for a new pair; false (and logged out) when it is no longer valid. */
-    private function renew(): bool
+    /**
+     * Exchanges the refresh token for a new pair; false (and logged out) when it is no longer valid.
+     * Also used after a profile change, so the new token carries the new name.
+     */
+    public function renew(): bool
     {
         if (! session('syscon.refresh')) return false;
         $renewed = $this->request('POST', '/api/auth/refresh', ['refreshToken' => session('syscon.refresh')]);

@@ -249,14 +249,23 @@
 .portal-store:hover {
   background: #dee8ff;
 }
-.portal-dot {
+/* Number of products in the cart, on the top bar's cart icon. */
+.portal-count {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #b42318;
+  top: -2px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #0d3b82;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
 }
 .portal-logo {
   display: none;

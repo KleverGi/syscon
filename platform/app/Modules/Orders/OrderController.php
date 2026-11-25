@@ -38,9 +38,16 @@ class OrderController
         return Api::ok('Opciones de entrega', DeliveryData::options());
     }
 
+    /**
+     * "Mis pedidos": solo compras. Un intento sin pagar no es un pedido; aparece si el pago se
+     * confirmó o si hubo un cobro que se debe devolver (el cliente tiene que verlo).
+     */
     public function index(Request $r)
     {
-        return Api::ok('Pedidos', DB::table('orders')->where('customer_id', $r->user()->id)->orderByDesc('created_at')->pluck('id')->map(fn ($id) => $this->orders->get($id)));
+        return Api::ok('Pedidos', DB::table('orders')->where('customer_id', $r->user()->id)
+            ->where(fn ($q) => $q->whereIn('status', ['PAYMENT_REVIEW', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'])
+                ->orWhereExists(fn ($p) => $p->from('payments')->whereColumn('payments.order_id', 'orders.id')->whereIn('payments.status', ['APPROVED', 'REFUND_REQUIRED'])))
+            ->orderByDesc('created_at')->pluck('id')->map(fn ($id) => $this->orders->get($id)));
     }
 
     public function show(Request $r, string $id)

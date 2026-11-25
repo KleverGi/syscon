@@ -50,6 +50,10 @@ export type DeliveryOptions = {
   delivery: { enabled: boolean; cost: string | null; areas: string | null };
 };
 export type Order = {
+  /** Transfer/Yape/Plin request of the purchase, if the customer chose it. */
+  manualPayment?: Payment | null;
+  /** Unpaid purchase: products that no longer have enough stock (do not pay for them). */
+  unavailable?: string[];
   id: string;
   status: string;
   /** Decimal string from the platform, e.g. "159.70". */
@@ -96,6 +100,13 @@ export type Payment = {
   confirmedAt?: string | null;
   /** Backoffice only: e-mail of whoever confirmed it. */
   confirmedBy?: string | null;
+  /** Transfer, Yape or Plin: how it was paid and the proof the customer sent. */
+  method?: 'TRANSFER' | 'YAPE' | 'PLIN' | null;
+  operationNumber?: string | null;
+  hasProof?: boolean;
+  submittedAt?: string | null;
+  /** Why the last proof was rejected, shown to the customer. */
+  reviewNote?: string | null;
 };
 /** Row of the backoffice payments inbox (GET /admin/payments). */
 export type AdminPayment = Payment & {
@@ -125,6 +136,7 @@ export type SalesSummary = {
     oldestCreatedAt: string | null;
     expiringIn24h: number;
   };
+  /** Units in unpaid orders; they do not hold stock (it is taken when the payment is confirmed). */
   reservations: { units: number; products: number; value: string };
   invoices: { type: string; byStatus: Record<string, number>; acceptedTotal: string }[];
   reconciliation: {
@@ -348,9 +360,18 @@ export type Profile = {
   documentNumber: string | null;
   phone: string | null;
 };
-export type SignUp = {
+/** What the customer can edit in "Información de tu perfil". */
+export type ProfileInput = {
   firstName: string;
   lastName: string;
+  phone: string | null;
+  documentType: 'DNI' | 'CE' | 'PASAPORTE' | null;
+  documentNumber: string | null;
+};
+export type SignUp = {
+  /** The whole name typed in the single "Nombre" field; sign-up does not ask for surnames. */
+  firstName: string;
+  lastName?: string;
   phone: string;
   email: string;
   password: string;
@@ -545,4 +566,58 @@ export type InvoiceCustomer = {
   customerDocumentType: string;
   customerDocumentNumber: string;
   customerName: string;
+};
+
+/** "Historial": a product the customer opened and when they last saw it. */
+export type HistoryEntry = { viewedAt: string; product: Product };
+/** Product reference shown next to a question or review. */
+export type ProductRef = { id: string; name: string; imageUrl: string | null };
+export type QuestionStatus = 'PENDING' | 'ANSWERED' | 'HIDDEN';
+/** A question as its author (and the staff) sees it. */
+export type ProductQuestion = {
+  id: string;
+  question: string;
+  status: QuestionStatus;
+  answer: string | null;
+  askedAt: string;
+  answeredAt: string | null;
+  product: ProductRef;
+  /** Staff only. */
+  customer?: { email: string; name: string | null };
+};
+/** An answered question on the public product page. */
+export type PublicQuestion = Pick<ProductQuestion, 'id' | 'question' | 'answer' | 'askedAt'> & {
+  answeredAt: string;
+};
+export type PublicReview = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  /** First given name only. */
+  author: string;
+  createdAt: string;
+  edited: boolean;
+};
+export type ReviewSummary = {
+  average: number | null;
+  count: number;
+  /** Reviews per number of stars, keys "5" to "1". */
+  distribution: Record<'1' | '2' | '3' | '4' | '5', number>;
+  reviews: PublicReview[];
+};
+/** A review as its author (and the staff) sees it. */
+export type ProductReview = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  hidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+  product: ProductRef;
+  customer?: { email: string; name: string | null };
+};
+/** "Opiniones": products bought and not reviewed yet, and the customer's reviews. */
+export type MyReviews = {
+  pending: { purchasedAt: string; product: Product }[];
+  reviews: ProductReview[];
 };
