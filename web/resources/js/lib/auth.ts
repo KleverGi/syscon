@@ -12,6 +12,7 @@ export const accountStatusLabels: Record<string, string> = {
   ACTIVE: 'Activa',
   PENDING: 'Pendiente de validación',
   SUSPENDED: 'Suspendida',
+  DELETED: 'Eliminada',
 };
 
 export const roleLabel = (role: string) => roleLabels[role] ?? role.replace(/^ROLE_/, '');

@@ -28,7 +28,7 @@ export const toProductInput = ({
 /** Mirrors the rules of CatalogGatewayController::saveProduct and CatalogService.ProductInput. */
 export function validateProduct(input: ProductInput): Partial<Record<keyof ProductInput, string>> {
   const errors: Partial<Record<keyof ProductInput, string>> = {};
-  if (!input.sku.trim()) errors.sku = 'El SKU es obligatorio.';
+  if (!input.sku.trim()) errors.sku = 'El código de producto es obligatorio.';
   else if (input.sku.length > 100) errors.sku = 'Máximo 100 caracteres.';
   if (!input.name.trim()) errors.name = 'El nombre es obligatorio.';
   else if (input.name.length > 255) errors.name = 'Máximo 255 caracteres.';

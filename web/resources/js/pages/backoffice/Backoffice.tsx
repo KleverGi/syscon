@@ -36,7 +36,6 @@ import {
   StoreIcon,
   TagIcon,
   TrendIcon,
-  TruckIcon,
   UsersIcon,
   BoltIcon,
 } from '../../components/icons';
@@ -62,7 +61,6 @@ const sectionIcons: Record<string, ReactElement> = {
   precios: <PercentIcon size={18} />,
   proveedores: <BuildingIcon size={18} />,
   existencias: <LayersIcon size={18} />,
-  compras: <TruckIcon size={18} />,
   'uso-interno': <ClipboardIcon size={18} />,
   pedidos: <CartIcon size={18} />,
   'venta-directa': <BoltIcon size={18} />,

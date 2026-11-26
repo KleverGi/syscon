@@ -58,7 +58,7 @@ const homeRails = [
 ];
 
 export function Home() {
-  const { data, loading, error, reload } = useData(api.products);
+  const { data, loading, error, reload } = useData(api.storeProducts);
   const summary = useMemo(
     () =>
       data && {

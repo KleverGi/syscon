@@ -279,25 +279,6 @@
   height: 100%;
   object-fit: contain;
 }
-.portal-context {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 16px;
-  margin-bottom: 20px;
-  border: 1px solid #cbdcf0;
-  border-radius: 8px;
-  background: #eef5fc;
-  color: #15375a;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.portal-context a {
-  font-weight: 600;
-  text-decoration: underline;
-}
 .portal-content {
   flex: 1;
   display: flex;

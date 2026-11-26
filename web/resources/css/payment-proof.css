@@ -21,3 +21,14 @@
   gap: 6px;
   cursor: pointer;
 }
+.proof-method .payment-logo {
+  margin-right: 2px;
+}
+.proof-method .payment-logo.is-transfer {
+  background: #e8eef8;
+  color: #0d3b82;
+}
+.proof-method img.payment-logo {
+  border-radius: 6px;
+  object-fit: contain;
+}

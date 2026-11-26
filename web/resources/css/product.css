@@ -229,8 +229,13 @@
     min-width: 0;
   }
 }
-/* Preserve line breaks in the technical details entered by the catalog team. */
-.product-description {
+/* Description under the product name, visible without a click; keeps the catalog team's line breaks. */
+.product-detail-description {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--store-ink, #111c2d);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -36,7 +36,7 @@ class N8nIntegrationTest extends TestCase
 
         return $this->postJson('/api/orders', ['items' => [['productId' => $product['id'], 'quantity' => 2]],
             'billing' => ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana Quispe'],
-            'delivery' => ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321']], ['Authorization' => 'Bearer '.$token])->assertOk()->json('data');
+            'delivery' => ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321', 'recipientDocument' => '12345678']], ['Authorization' => 'Bearer '.$token])->assertOk()->json('data');
     }
 
     public function test_order_created_and_paid_are_posted_to_n8n_with_the_token(): void

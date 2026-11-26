@@ -108,13 +108,11 @@ function StoreRoutes() {
           <Route path="/contacto" element={<Contact />} />
           <Route path="/libro-de-reclamaciones" element={<Complaints />} />
           <Route path="/ficon" element={<Ficon />} />
-          <Route path="/trabaja-con-nosotros" element={<InfoPage slug="trabaja-con-nosotros" />} />
           <Route
             path="/terminos-y-condiciones"
             element={<InfoPage slug="terminos-y-condiciones" />}
           />
           <Route path="/privacidad" element={<InfoPage slug="privacidad" />} />
-          <Route path="/accesibilidad" element={<InfoPage slug="accesibilidad" />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

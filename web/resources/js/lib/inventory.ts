@@ -35,3 +35,19 @@ export function stockBy(products: Product[], key: 'category' | 'brand'): StockSu
     .map(([name, items]) => ({ name, ...stockTotals(items) }))
     .sort((a, b) => b.saleValue - a.saleValue || a.name.localeCompare(b.name, 'es'));
 }
+
+/** Units that can still be taken for internal use: reserved units are already committed to orders. */
+export function internalUseError(
+  quantity: string,
+  available: number,
+  reason: string,
+): string | null {
+  if (!/^\d+$/.test(quantity.trim()) || Number(quantity) < 1)
+    return 'La cantidad debe ser un número entero mayor que cero.';
+  if (Number(quantity) > available)
+    return available > 0
+      ? `Solo hay ${available} unidades disponibles.`
+      : 'El producto no tiene unidades disponibles.';
+  if (reason.trim().length < 3) return 'Indica el motivo del retiro.';
+  return null;
+}

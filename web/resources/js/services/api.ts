@@ -1,3 +1,4 @@
+import { inStore } from '../lib/catalog';
 import type {
   AdminOrder,
   ProfileInput,
@@ -14,8 +15,8 @@ import type {
   AuditEntry,
   InternalUse,
   IssuedPassword,
+  AccountRole,
   NewAdmin,
-  Purchase,
   StaffAccount,
   Billing,
   Delivery,
@@ -122,6 +123,9 @@ export type OrderFilters = {
 export type PaymentFilters = { status?: string; q?: string; page?: number };
 export const api = {
   products: () => request<Product[]>('/catalog/products'),
+  /** The storefront's catalog: products without available units are left out (see inStore). */
+  storeProducts: () =>
+    request<Product[]>('/catalog/products').then((products) => products.filter(inStore)),
   adminProducts: () => request<AdminProduct[]>('/admin/products'),
   categories: () => request<string[]>('/catalog/categories'),
   brands: () => request<string[]>('/catalog/brands'),
@@ -153,6 +157,10 @@ export const api = {
   profile: () => request<Profile>('/profile'),
   updateProfile: (profile: ProfileInput) =>
     request<Profile>('/profile', { method: 'PUT', body: json(profile) }),
+  /** "Eliminar mi cuenta": a request the superadmin approves or rejects. */
+  requestAccountDeletion: (reason: string) =>
+    request<Profile>('/account-deletion', { method: 'POST', body: json({ reason }) }),
+  cancelAccountDeletion: () => request<Profile>('/account-deletion', { method: 'DELETE' }),
   deliveryOptions: () => request<DeliveryOptions>('/delivery-options'),
   /** Retrying with the same idempotencyKey returns the order already created. */
   createOrder: (order: {
@@ -166,6 +174,12 @@ export const api = {
     request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
   paymentMethods: () => request<{ manual: boolean; gateways: string[] }>('/payment-methods'),
   payment: (id: string) => request<Payment>(`/payments/${encodeURIComponent(id)}`),
+  /** Uploads a product photo (JPG, PNG or WebP up to 3 MB) and returns its public URL. */
+  uploadProductImage: (image: File) => {
+    const form = new FormData();
+    form.append('image', image);
+    return request<{ url: string }>('/admin/product-images', { method: 'POST', body: form });
+  },
   saveProduct: (product: Omit<Product, 'id'>) =>
     request<Product>('/admin/products', { method: 'POST', body: json(product) }),
   adminOrders: (filters: OrderFilters) => request<AdminOrderList>(`/admin/orders${query(filters)}`),
@@ -325,8 +339,13 @@ export const api = {
   supplierJobs: () => request<SupplierJob[]>('/admin/supplier-jobs'),
   supplierHistory: (jobId: string) =>
     request<SupplierHistory[]>(`/admin/supplier-jobs/${encodeURIComponent(jobId)}/history`),
-  users: (filters: { role?: string; status?: string; q?: string; page?: number }) =>
-    request<AdminPage<StaffAccount>>(`/admin/users${query(filters)}`),
+  users: (filters: {
+    role?: string;
+    status?: string;
+    deletion?: 'requested' | '';
+    q?: string;
+    page?: number;
+  }) => request<AdminPage<StaffAccount>>(`/admin/users${query(filters)}`),
   createAdmin: (admin: NewAdmin) =>
     request<IssuedPassword>('/admin/users', { method: 'POST', body: json(admin) }),
   validateUser: (id: string) =>
@@ -335,10 +354,11 @@ export const api = {
     request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/suspend`, { method: 'POST' }),
   reactivateUser: (id: string) =>
     request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/reactivate`, { method: 'POST' }),
-  changeUserRole: (id: string, role: 'ADMIN' | 'CUSTOMER') =>
+  /** `permissions` only for an admin; null keeps the standard modules. */
+  changeUserRole: (id: string, role: AccountRole, permissions: string[] | null = null) =>
     request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/role`, {
       method: 'POST',
-      body: json({ role }),
+      body: json(role === 'ADMIN' && permissions ? { role, permissions } : { role }),
     }),
   /** `null` goes back to the standard admin permissions. */
   setUserPermissions: (id: string, permissions: string[] | null) =>
@@ -346,23 +366,34 @@ export const api = {
       method: 'PUT',
       body: json(permissions === null ? { default: true } : { permissions }),
     }),
+  approveDeletion: (id: string) =>
+    request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/approve-deletion`, {
+      method: 'POST',
+    }),
+  rejectDeletion: (id: string) =>
+    request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/reject-deletion`, {
+      method: 'POST',
+    }),
   resetUserPassword: (id: string) =>
     request<IssuedPassword>(`/admin/users/${encodeURIComponent(id)}/reset-password`, {
       method: 'POST',
     }),
   audit: (filters: { userId?: string; role?: string; from?: string; to?: string; page?: number }) =>
     request<AdminPage<AuditEntry>>(`/admin/audit${query(filters)}`),
-  purchases: (page: number) => request<AdminPage<Purchase>>(`/admin/purchases${query({ page })}`),
-  createPurchase: (purchase: {
-    supplierName: string;
-    documentRef: string | null;
-    notes: string | null;
-    items: { productId: string; quantity: number; unitCost: string }[];
-  }) => request<Purchase>('/admin/purchases', { method: 'POST', body: json(purchase) }),
   internalUses: (page: number) =>
     request<AdminPage<InternalUse>>(`/admin/internal-uses${query({ page })}`),
   createInternalUse: (use: { productId: string; quantity: number; reason: string }) =>
     request<InternalUse>('/admin/internal-uses', { method: 'POST', body: json(use) }),
+  /** A list of products withdrawn together with one reason: all of them or none. */
+  createInternalUses: (use: {
+    reason: string;
+    /** `unpublish`: the product also leaves the store ("Sacar del catálogo"). */
+    items: { productId: string; quantity: number; unpublish?: boolean }[];
+  }) =>
+    request<{ items: InternalUse[] }>('/admin/internal-uses', { method: 'POST', body: json(use) }),
+  /** A supply for internal use (tape, paper…): never published; the same name adds stock. */
+  createInternalSupply: (supply: { name: string; quantity: number }) =>
+    request<AdminProduct>('/admin/internal-supplies', { method: 'POST', body: json(supply) }),
   /** The platform assigns series and number; asking again for the order's document returns it. */
   createInvoice: (
     invoice: InvoiceCustomer & {

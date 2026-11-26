@@ -147,6 +147,20 @@ class AuthGatewayController extends GatewayController
         return $this->reply($result);
     }
 
+    /** "Eliminar mi cuenta": a request the superadmin reviews; the account keeps working meanwhile. */
+    public function requestDeletion(Request $request): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        $data = $request->validate(['reason' => 'nullable|string|max:500']);
+        return $this->reply($this->api->authenticated('POST', '/api/auth/account-deletion', $data));
+    }
+
+    public function cancelDeletion(): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        return $this->reply($this->api->authenticated('DELETE', '/api/auth/account-deletion'));
+    }
+
     public function me(): JsonResponse
     {
         if ($error = $this->requireIdentityConfig()) return $error;

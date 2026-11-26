@@ -47,6 +47,39 @@ class GatewayTest extends TestCase
             ->getJson('/web-api/admin/products')->assertOk()->assertJsonPath('data.0.physicalStock', 10)->assertJsonPath('data.0.reservedStock', 3)->assertJsonPath('data.0.active', false);
     }
 
+    public function test_product_image_proxy_only_serves_platform_images_to_catalog_admins(): void
+    {
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            'java.test/images/products/r1.png' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png']),
+            'java.test/images/products/page.png' => Http::response('<html>', 200, ['Content-Type' => 'text/html']),
+        ]);
+        $this->get('/web-api/admin/product-image?path=/images/products/r1.png')->assertUnauthorized();
+        $admin = ['syscon' => ['access' => $this->token(['ROLE_ADMIN', 'catalog:write']), 'refresh' => 'refresh-secret']];
+        $this->withSession($admin)->get('/web-api/admin/product-image?path=/images/products/r1.png')
+            ->assertOk()->assertHeader('Content-Type', 'image/png')->assertSee('PNGDATA');
+        foreach (['/images/../.env', 'http://evil.test/x.png', '/api/auth/me', '/images/a.php'] as $path) {
+            $this->withSession($admin)->get('/web-api/admin/product-image?path='.urlencode($path))->assertStatus(422);
+        }
+        $this->withSession($admin)->get('/web-api/admin/product-image?path=/images/products/page.png')->assertNotFound();
+    }
+
+    public function test_product_photo_upload_is_forwarded_as_base64_for_catalog_admins(): void
+    {
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            'java.test/api/catalog/product-images' => Http::response(['success' => true, 'data' => ['url' => 'http://java.test/images/products/uploads/a.png']], 200),
+        ]);
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('foto.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='));
+        $this->post('/web-api/admin/product-images', ['image' => $file], ['Accept' => 'application/json'])->assertUnauthorized();
+        $admin = ['syscon' => ['access' => $this->token(['ROLE_ADMIN', 'catalog:write']), 'refresh' => 'refresh-secret']];
+        $this->withSession($admin)->post('/web-api/admin/product-images', ['image' => $file], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.url', 'http://java.test/images/products/uploads/a.png');
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/catalog/product-images') && base64_decode($request['image']['data'], true) !== false);
+        $this->withSession($admin)->post('/web-api/admin/product-images', ['image' => \Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertUnprocessable();
+    }
+
     public function test_login_keeps_tokens_on_server_and_me_returns_identity(): void
     {
         $token = $this->token();
@@ -225,7 +258,7 @@ class GatewayTest extends TestCase
         $session = ['syscon' => ['access' => $this->token(), 'refresh' => 'refresh-secret']];
         $items = [['productId' => '00000000-0000-0000-0000-0000000000aa', 'quantity' => 1]];
         $billing = ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana Quispe', 'address' => null];
-        $delivery = ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321'];
+        $delivery = ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321', 'recipientDocument' => '12345678'];
         $key = '7b0f2c9e-1d3a-4c5b-8e6f-0a1b2c3d4e5f';
         $order = ['items' => $items, 'billing' => $billing, 'delivery' => $delivery, 'idempotencyKey' => $key];
         $this->withSession($session)->postJson('/web-api/orders', ['items' => $items])->assertUnprocessable();
@@ -533,22 +566,19 @@ class GatewayTest extends TestCase
         $this->withSession($super)->getJson('/web-api/admin/audit?from=19/10/2026')->assertUnprocessable();
     }
 
-    public function test_purchases_and_internal_use_require_inventory_permission_and_clear_the_catalog(): void
+    public function test_internal_use_requires_inventory_permission_and_clears_the_catalog_and_purchases_are_gone(): void
     {
         $product = '00000000-0000-0000-0000-0000000000cc';
         Cache::put('catalog.products', ['status' => 200, 'body' => ['success' => true, 'data' => []]], 60);
         Http::fake([
             'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
-            'java.test/api/admin/purchases*' => Http::response(['success' => true, 'data' => ['id' => 'p1']], 201),
             'java.test/api/admin/internal-uses*' => Http::response(['success' => true, 'data' => ['id' => 'u1']], 201),
         ]);
         $this->withSession(['syscon' => ['access' => $this->token(['ROLE_ADMIN', 'catalog:write']), 'refresh' => 'r']])
-            ->getJson('/web-api/admin/purchases')->assertForbidden();
+            ->getJson('/web-api/admin/internal-uses')->assertForbidden();
         $super = ['syscon' => ['access' => $this->token(['ROLE_SUPERADMIN', 'inventory:manage']), 'refresh' => 'r']];
-        $this->withSession($super)->postJson('/web-api/admin/purchases', ['supplierName' => 'Mayorista', 'items' => [['productId' => $product, 'quantity' => 2, 'unitCost' => '1.999']]])->assertUnprocessable();
-        $this->withSession($super)->postJson('/web-api/admin/purchases', ['supplierName' => 'Mayorista', 'items' => [['productId' => $product, 'quantity' => 2, 'unitCost' => '80.50']]])->assertCreated();
-        $this->assertNull(Cache::get('catalog.products'));
-        Cache::put('catalog.products', ['status' => 200, 'body' => ['success' => true, 'data' => []]], 60);
+        // Wholesale purchases were removed from the back office.
+        $this->withSession($super)->getJson('/web-api/admin/purchases')->assertNotFound();
         $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'x'])->assertUnprocessable();
         $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'Equipo de oficina'])->assertCreated();
         $this->assertNull(Cache::get('catalog.products'));

@@ -1,8 +1,8 @@
 import { can, permissions } from '../../lib/auth';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ExportButtons } from '../../components/backoffice/ExportButtons';
 import { PageHeader } from '../../components/backoffice/PageHeader';
-import { downloadCsv, toCsv } from '../../lib/csv';
 import { stockBy, type StockSummary } from '../../lib/inventory';
 import { api } from '../../services/api';
 import { money, useShop } from '../../state';
@@ -78,20 +78,18 @@ export function ReportsAdmin() {
   const label = dimensions.find((item) => item.value === dimension)!.label;
   const rows = data ? stockBy(data, dimension) : [];
 
-  const exportCsv = () =>
-    downloadCsv(
-      `reporte-stock-por-${dimension === 'category' ? 'categoria' : 'marca'}.csv`,
-      toCsv(
-        [label, 'Productos', 'Sin stock', 'Unidades disponibles', 'Valor a precio de venta'],
-        rows.map((row) => [
-          row.name,
-          row.products,
-          row.outOfStock,
-          row.units,
-          row.saleValue.toFixed(2),
-        ]),
-      ),
-    );
+  const reportTable = () => ({
+    title: `Stock por ${label.toLowerCase()}`,
+    headers: [label, 'Productos', 'Sin stock', 'Unidades disponibles', 'Valor a precio de venta'],
+    numericColumns: [1, 2, 3, 4],
+    rows: rows.map((row) => [
+      row.name,
+      row.products,
+      row.outOfStock,
+      row.units,
+      Number(row.saleValue.toFixed(2)),
+    ]),
+  });
 
   return (
     <>
@@ -106,9 +104,10 @@ export function ReportsAdmin() {
               </Link>
             )}
             {rows.length > 0 && (
-              <button type="button" className="button button-secondary" onClick={exportCsv}>
-                Exportar CSV
-              </button>
+              <ExportButtons
+                basename={`reporte-stock-por-${dimension === 'category' ? 'categoria' : 'marca'}`}
+                table={reportTable}
+              />
             )}
           </>
         }

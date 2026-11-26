@@ -1,4 +1,4 @@
-/* Confirmation window shown before a product is added to the order. */
+/* Window shown after "Agregar al carrito" on a product page: what was added, next steps and related products. */
 .add-dialog {
   width: min(520px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
@@ -84,23 +84,11 @@
   height: 100%;
   object-fit: contain;
 }
-.add-dialog-cat {
-  margin: 0 0 4px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #0d3b82;
-}
 .add-dialog-product h3 {
   margin: 0 0 6px;
   font-size: 16px;
   line-height: 1.3;
   color: #111827;
-}
-.add-dialog-product code {
-  font: 500 12px 'JetBrains Mono', monospace;
-  color: #5f6b85;
 }
 .add-dialog-stock {
   display: flex;
@@ -111,64 +99,8 @@
   font-weight: 600;
   color: #1f8a5b;
 }
-.add-dialog-stock i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
 .add-dialog-stock.is-out {
   color: #b4473a;
-}
-.add-dialog-summary {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-}
-.add-dialog-summary > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-}
-.add-dialog-summary dt {
-  color: #5f6b85;
-}
-.add-dialog-summary dd {
-  margin: 0;
-  font-weight: 700;
-}
-.add-dialog-summary .is-total {
-  padding-top: 12px;
-  border-top: 1px solid #e5e8ef;
-}
-.add-dialog-summary .is-total dd {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: #00265d;
-}
-.add-dialog-card > .notice {
-  margin: 0;
-}
-.add-dialog-notes {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: #5f6b85;
-}
-.add-dialog-notes li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.add-dialog-notes svg {
-  flex: none;
-  color: #0d3b82;
 }
 .add-dialog-actions {
   display: flex;
@@ -206,6 +138,99 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.add-dialog-added {
+  margin: 0;
+  font-size: 14px;
+  color: #5f6b85;
+}
+.add-dialog-added strong {
+  color: #00265d;
+}
+
+/* Related products: a short row to keep buying without leaving the window. */
+.add-dialog-related {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e8ef;
+}
+/* The next steps stay at the bottom of the side panel, under the related products. */
+.add-dialog .add-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 4px;
+}
+.add-dialog-related h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #00265d;
+}
+.add-dialog-related ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.add-dialog-related li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.add-dialog-related-media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: #f0f3ff;
+  overflow: hidden;
+}
+.add-dialog-related-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6px;
+}
+.add-dialog-related-media .image-fallback small {
+  display: none;
+}
+.add-dialog-related-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #111827;
+}
+.add-dialog-related strong {
+  font-size: 14px;
+  color: #00265d;
+}
+.add-dialog-related-add {
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0f3ff;
+  font-size: 12px;
+  font-weight: 800;
+  color: #00265d;
+}
+.add-dialog-related-add:hover:not(:disabled) {
+  background: #e1e8fb;
+}
+.add-dialog-related-add.is-added {
+  background: #e3f4ea;
+  color: #1f6e48;
+}
+.add-dialog-related-add:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @media (max-width: 520px) {
   .add-dialog-card {
     padding: 18px 16px 20px;

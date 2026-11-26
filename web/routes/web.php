@@ -45,6 +45,8 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::get('/me', [AuthGatewayController::class, 'me']);
     Route::get('/profile', [AuthGatewayController::class, 'profile']);
     Route::put('/profile', [AuthGatewayController::class, 'updateProfile'])->middleware('throttle:20,1');
+    Route::post('/account-deletion', [AuthGatewayController::class, 'requestDeletion'])->middleware('throttle:10,1');
+    Route::delete('/account-deletion', [AuthGatewayController::class, 'cancelDeletion'])->middleware('throttle:10,1');
     Route::post('/password', [AuthGatewayController::class, 'password'])->middleware('throttle:10,1');
     Route::post('/complaints', [ComplaintGatewayController::class, 'store'])->middleware('throttle:5,1');
     Route::get('/admin/complaints', [ComplaintGatewayController::class, 'index']);
@@ -60,6 +62,8 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::get('/payments/{id}', [PaymentGatewayController::class, 'payment'])->whereUuid('id');
     Route::post('/admin/products', [CatalogGatewayController::class, 'saveProduct']);
     Route::get('/admin/products', [CatalogGatewayController::class, 'administrative']);
+    Route::get('/admin/product-image', [CatalogGatewayController::class, 'productImage']);
+    Route::post('/admin/product-images', [CatalogGatewayController::class, 'uploadImage'])->middleware('throttle:30,1');
     Route::get('/admin/orders', [OrderGatewayController::class, 'adminOrders']);
     Route::get('/admin/orders/{id}', [OrderGatewayController::class, 'adminOrder'])->whereUuid('id');
     Route::get('/admin/payments', [PaymentGatewayController::class, 'adminPayments']);
@@ -99,10 +103,10 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/admin/suppliers/{id}/run', [SupplierGatewayController::class, 'run'])->whereUuid('id');
     Route::get('/admin/supplier-jobs', [SupplierGatewayController::class, 'jobs']);
     Route::get('/admin/supplier-jobs/{id}/history', [SupplierGatewayController::class, 'history'])->whereUuid('id');
-    Route::match(['get', 'post'], '/admin/purchases', [InventoryGatewayController::class, 'purchases']);
     Route::match(['get', 'post'], '/admin/internal-uses', [InventoryGatewayController::class, 'internalUses']);
+    Route::post('/admin/internal-supplies', [InventoryGatewayController::class, 'internalSupplies']);
     Route::match(['get', 'post'], '/admin/users', [UserGatewayController::class, 'users']);
-    Route::post('/admin/users/{id}/{action}', [UserGatewayController::class, 'action'])->whereUuid('id')->whereIn('action', ['validate', 'suspend', 'reactivate', 'reset-password']);
+    Route::post('/admin/users/{id}/{action}', [UserGatewayController::class, 'action'])->whereUuid('id')->whereIn('action', ['validate', 'suspend', 'reactivate', 'reset-password', 'approve-deletion', 'reject-deletion']);
     Route::post('/admin/users/{id}/role', [UserGatewayController::class, 'role'])->whereUuid('id');
     Route::put('/admin/users/{id}/permissions', [UserGatewayController::class, 'permissions'])->whereUuid('id');
     Route::get('/admin/audit', [UserGatewayController::class, 'audit']);

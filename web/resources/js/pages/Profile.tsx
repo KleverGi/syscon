@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AccountLayout } from '../components/account/AccountLayout';
 import { CloseIcon, UserIcon } from '../components/icons';
 import { initials } from '../lib/auth';
+import { formatDateTime } from '../lib/orders';
 import { documentError, joinSpanish, missingProfileData } from '../lib/profile';
 import { api } from '../services/api';
 import { useShop } from '../state';
@@ -77,9 +78,107 @@ export function ProfileHome() {
             </div>
             <DataForm profile={profile} onSaved={setSaved} />
           </section>
+          <DeleteAccount profile={profile} onChange={setSaved} />
         </div>
       )}
     </AccountLayout>
+  );
+}
+
+/**
+ * "Eliminar mi cuenta": it is a request. The superadmin reviews it (for example, that no order is
+ * on its way) and approves or rejects it; until then the account works and it can be cancelled.
+ */
+function DeleteAccount({
+  profile,
+  onChange,
+}: {
+  profile: Profile;
+  onChange: (profile: Profile) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const requested = profile.deletionRequestedAt;
+  const run = async (action: () => Promise<Profile>) => {
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await action());
+      setOpen(false);
+      setReason('');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="portal-card profile-delete" aria-labelledby="profile-delete-title">
+      <div>
+        <h2 id="profile-delete-title">Eliminar cuenta</h2>
+        <p className="profile-section-text">
+          Tu solicitud la revisa el equipo de SYSCON. Al aprobarla borramos tus datos personales y
+          ya no podrás ingresar. Tus comprobantes electrónicos se conservan, como exige la SUNAT.
+        </p>
+      </div>
+      {error && <ErrorBox message={error} />}
+      {requested ? (
+        <>
+          <p className="notice" role="status">
+            Enviaste tu solicitud el {formatDateTime(requested)}; mientras la revisamos, tu cuenta
+            sigue activa.
+          </p>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={() => void run(api.cancelAccountDeletion)}
+          >
+            {busy ? 'Cancelando…' : 'Cancelar solicitud'}
+          </button>
+        </>
+      ) : open ? (
+        <form
+          className="profile-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void run(() => api.requestAccountDeletion(reason.trim()));
+          }}
+        >
+          <label className="field">
+            <span>
+              ¿Por qué quieres eliminarla? <small>(opcional)</small>
+            </span>
+            <textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={500}
+              rows={3}
+            />
+          </label>
+          <div className="profile-delete-actions">
+            <button type="submit" className="button button-danger" disabled={busy}>
+              {busy ? 'Enviando…' : 'Enviar solicitud'}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              No, mantener mi cuenta
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className="button button-danger" onClick={() => setOpen(true)}>
+          Solicitar eliminación de mi cuenta
+        </button>
+      )}
+    </section>
   );
 }
 

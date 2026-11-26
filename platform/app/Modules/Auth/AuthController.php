@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class AuthController
@@ -155,6 +156,7 @@ class AuthController
     {
         abort_if($user->status === 'PENDING', 403, 'Tu cuenta aún no ha sido validada por el superadministrador');
         abort_if($user->status === 'SUSPENDED', 403, 'Tu cuenta está suspendida. Contacta al superadministrador');
+        abort_if($user->status === 'DELETED', 403, 'Esta cuenta fue eliminada');
         abort_if($user->role === 'WALK_IN', 403, 'Esta cuenta no puede iniciar sesión');
     }
 
@@ -186,10 +188,41 @@ class AuthController
         return Api::ok('Perfil actualizado', self::profileView($r->user()->fresh()));
     }
 
+    /**
+     * "Eliminar mi cuenta": queda como solicitud para el superadministrador, que la aprueba o la
+     * rechaza en Usuarios. Mientras tanto la cuenta sigue funcionando y se puede cancelar.
+     */
+    public function requestDeletion(Request $r)
+    {
+        $data = $r->validate(['reason' => 'nullable|string|max:500'], [], ['reason' => 'motivo']);
+        $user = $r->user();
+        abort_if($user->role === 'SUPERADMIN', 403, 'Una cuenta de superadministrador no se elimina desde aquí');
+        abort_if($user->deletion_requested_at !== null, 409, 'Ya enviaste una solicitud para eliminar tu cuenta');
+        $reason = trim((string) ($data['reason'] ?? ''));
+        $user->forceFill(['deletion_requested_at' => now(), 'deletion_reason' => $reason === '' ? null : $reason])->save();
+
+        return Api::ok('Solicitud enviada', self::profileView($user->fresh()));
+    }
+
+    public function cancelDeletion(Request $r)
+    {
+        $user = $r->user();
+        abort_if($user->deletion_requested_at === null, 409, 'No tienes una solicitud para eliminar tu cuenta');
+        $user->forceFill(['deletion_requested_at' => null, 'deletion_reason' => null])->save();
+
+        return Api::ok('Solicitud cancelada', self::profileView($user->fresh()));
+    }
+
     private static function profileView(User $u): array
     {
         return ['email' => $u->email, 'firstName' => $u->first_name, 'lastName' => $u->last_name, 'documentType' => $u->document_type,
-            'documentNumber' => $u->document_number, 'phone' => $u->phone];
+            'documentNumber' => $u->document_number, 'phone' => $u->phone,
+            // Últimos datos de boleta ("03") y factura ("01") usados al comprar; el checkout los precarga.
+            'billing' => $u->billing_defaults ?: null,
+            // Quién retiró o recogió la última compra: nombre, celular y DNI.
+            'pickupContact' => $u->pickup_contact ?: null,
+            // Solicitud de eliminación pendiente de revisión del superadministrador.
+            'deletionRequestedAt' => $u->deletion_requested_at ? Carbon::parse($u->deletion_requested_at)->toIso8601String() : null];
     }
 
     private function issue(User $user): array

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../types';
 import { toCsv } from './csv';
-import { stockBy, stockTotals } from './inventory';
+import { internalUseError, stockBy, stockTotals } from './inventory';
 
 const product = (id: string, patch: Partial<Product>): Product => ({
   id,
@@ -33,5 +33,15 @@ describe('inventory figures', () => {
   });
   it('quotes CSV cells that contain separators or quotes', () => {
     expect(toCsv(['a', 'b'], [['x;y', 'di "hola"']])).toBe('a;b\r\n"x;y";"di ""hola"""');
+  });
+});
+
+describe('internal use', () => {
+  it('only takes available units and needs a reason', () => {
+    expect(internalUseError('3', 3, 'Oficina')).toBeNull();
+    expect(internalUseError('4', 3, 'Oficina')).toBe('Solo hay 3 unidades disponibles.');
+    expect(internalUseError('1', 0, 'Oficina')).toBe('El producto no tiene unidades disponibles.');
+    expect(internalUseError('1', 3, ' a ')).toMatch(/motivo/);
+    expect(internalUseError('x', 3, 'Oficina')).toMatch(/entero/);
   });
 });

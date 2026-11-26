@@ -299,7 +299,7 @@ export function InvoiceForm({
                         <tr key={item.productId}>
                           <td>
                             <strong>{item.name}</strong>
-                            <small>SKU {item.sku}</small>
+                            <small>Código {item.sku}</small>
                           </td>
                           <td className="num">{item.quantity}</td>
                           <td className="num">{money(Number(item.unitPrice))}</td>

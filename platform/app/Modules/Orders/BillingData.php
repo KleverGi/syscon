@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders;
 
+use App\Models\User;
 use Illuminate\Validation\Validator;
 
 /**
@@ -76,6 +77,21 @@ class BillingData
         $digit = (11 - $sum % 11) % 10;
 
         return $digit === (int) $ruc[10];
+    }
+
+    /**
+     * Guarda los datos usados como predeterminados del cliente, uno por tipo de comprobante, para
+     * precargarlos en su próxima compra. Una boleta sin documento no reemplaza datos reales.
+     */
+    public static function remember(User $user, array $billing): void
+    {
+        if (($billing['documentType'] ?? null) === '0') {
+            return;
+        }
+        $defaults = $user->billing_defaults ?: [];
+        $defaults[$billing['type']] = ['type' => $billing['type'], 'documentType' => $billing['documentType'],
+            'documentNumber' => $billing['documentNumber'], 'name' => $billing['name'], 'address' => $billing['address'] ?? null];
+        $user->forceFill(['billing_defaults' => $defaults])->saveQuietly();
     }
 
     /** Normaliza lo recibido antes de validar: sin espacios y documento en mayúsculas. */

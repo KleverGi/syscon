@@ -33,21 +33,36 @@ export type RucVerification = {
 };
 /** GET /lookup/ruc/{ruc}. */
 export type RucInfo = RucVerification & { ruc: string; address?: string | null; active?: boolean };
-export type DeliveryMethod = 'PICKUP' | 'DELIVERY';
+/** AGENCY: shipped to the provinces through a transport agency, freight paid at destination. */
+export type DeliveryMethod = 'PICKUP' | 'DELIVERY' | 'AGENCY';
 /** Delivery chosen at checkout; the cost is always set by the platform. */
 export type Delivery = {
   method: DeliveryMethod;
   cost?: string;
   contactName: string;
   contactPhone: string;
+  /** Home address, or the destination branch of the agency. */
   address?: string | null;
   district?: string | null;
   reference?: string | null;
+  agency?: string | null;
+  department?: string | null;
+  city?: string | null;
+  /** DNI of whoever picks the parcel up at the agency. */
+  recipientDocument?: string | null;
 };
 /** GET /orders/delivery-options: what the checkout can offer and what each option costs. */
 export type DeliveryOptions = {
   pickup: { enabled: boolean; cost: string; address: string | null; hours: string | null };
   delivery: { enabled: boolean; cost: string | null; areas: string | null };
+  /** Optional while the platform is older than agency shipping. */
+  agency?: {
+    enabled: boolean;
+    cost: string;
+    paysAtDestination: boolean;
+    agencies: string[];
+    departments: string[];
+  };
 };
 export type Order = {
   /** Transfer/Yape/Plin request of the purchase, if the customer chose it. */
@@ -297,8 +312,17 @@ export type StaffAccount = {
   permissions?: string[];
   /** True when the superadmin chose this admin's permissions instead of the standard set. */
   customPermissions?: boolean;
+  /** Pending "Eliminar mi cuenta" request, waiting for the superadmin. */
+  deletionRequestedAt?: string | null;
+  deletionReason?: string | null;
 };
+/** Roles the superadmin can give from the panel. */
+export type AccountRole = 'CUSTOMER' | 'ADMIN' | 'SUPERADMIN';
 export type NewAdmin = {
+  /** Who is being registered: a customer, an admin (with chosen modules) or a superadmin. */
+  role: AccountRole;
+  /** Only for an admin; null keeps the standard modules. */
+  permissions: string[] | null;
   email: string;
   firstName: string;
   lastName: string;
@@ -322,23 +346,6 @@ export type AuditEntry = {
   ip: string | null;
   at: string | null;
 };
-export type Purchase = {
-  id: string;
-  supplierName: string;
-  documentRef: string | null;
-  notes: string | null;
-  total: string;
-  createdBy: string | null;
-  createdAt: string | null;
-  items: {
-    productId: string;
-    sku: string;
-    name: string;
-    quantity: number;
-    unitCost: string;
-    subtotal: string;
-  }[];
-};
 export type InternalUse = {
   id: string;
   productId: string;
@@ -359,6 +366,16 @@ export type Profile = {
   documentType: DocumentType | null;
   documentNumber: string | null;
   phone: string | null;
+  /** Last boleta ("03") and factura ("01") data used to buy: the checkout's defaults. */
+  billing?: Partial<Record<'01' | '03', Billing>> | null;
+  /** Who picked up the last purchase: the checkout's default for "Quién retira". */
+  pickupContact?: {
+    contactName: string;
+    contactPhone: string;
+    recipientDocument: string | null;
+  } | null;
+  /** When the customer asked to delete the account; the superadmin still has to approve it. */
+  deletionRequestedAt?: string | null;
 };
 /** What the customer can edit in "Información de tu perfil". */
 export type ProfileInput = {

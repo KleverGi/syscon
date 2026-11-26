@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Catalog\ProductImageController;
 use App\Modules\Payments\MercadoPagoController;
 use App\Modules\Payments\SandboxController;
 use Illuminate\Support\Facades\Route;
@@ -11,3 +12,7 @@ Route::get('/sandbox/checkout/{id}', [SandboxController::class, 'checkout'])->wh
 Route::get('/sandbox/checkout/{id}/{decision}', [SandboxController::class, 'decide'])->whereUuid('id')->whereIn('decision', ['approve', 'reject'])->middleware('throttle:30,1');
 // Retorno del cliente desde Mercado Pago: concilia el pago y redirige a su pedido en la tienda.
 Route::get('/payments/mercadopago/return', [MercadoPagoController::class, 'back'])->middleware('throttle:30,1');
+
+// Fotos de productos subidas desde el panel (guardadas en storage/app/private/product-images).
+Route::get('/images/products/uploads/{file}', [ProductImageController::class, 'show'])
+    ->where('file', '[0-9a-f-]{36}\.(jpg|png|webp)');

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminProduct } from '../types';
 import { parseCsv } from './csv';
-import { MAX_IMPORT_ROWS, previewProductImport, productsToCsv } from './productCsv';
+import {
+  MAX_IMPORT_ROWS,
+  previewProductImport as previewTable,
+  productsTable,
+  productTemplate,
+} from './productCsv';
+
+const previewProductImport = (csv: string, skus: string[]) => previewTable(parseCsv(csv), skus);
 
 const header = 'sku;name;price;stock;imageUrl;brand;category;active';
 
@@ -39,7 +46,7 @@ describe('product import preview', () => {
     const csv = `${header}\nA1;Router;1.234,50;2.5;ftp://x;;;tal vez\nA1;;10;1;;;;`;
     const [first, second] = previewProductImport(csv, []).rows;
     expect(first.errors.join(' ')).toMatch(/Precio.*Stock.*Imagen.*Activo/);
-    expect(second.errors.join(' ')).toMatch(/Nombre.*SKU repetido.*línea 2/);
+    expect(second.errors.join(' ')).toMatch(/Nombre.*Código repetido.*línea 2/);
   });
   it('rejects files without required columns or over the row limit', () => {
     expect(previewProductImport('sku;name\nA;B', []).fileErrors[0]).toMatch(/price, stock/);
@@ -63,7 +70,12 @@ describe('product import preview', () => {
       brand: null,
       active: true,
     };
-    const { rows } = previewProductImport(productsToCsv([product]), ['X;1']);
+    const exported = productsTable([product]);
+    const sheet = [
+      exported.headers,
+      ...exported.rows.map((row) => row.map((cell) => String(cell ?? ''))),
+    ];
+    const { rows } = previewTable(sheet, ['X;1']);
     expect(rows[0]).toMatchObject({ action: 'update', errors: [] });
     expect(rows[0].input).toMatchObject({
       sku: 'X;1',
@@ -73,5 +85,33 @@ describe('product import preview', () => {
       description: 'Cable para redes',
       specifications: 'Categoría: 6\nLargo: 1 m',
     });
+  });
+  it('offers a template that passes its own validation', () => {
+    const template = productTemplate();
+    const sheet = [
+      template.headers,
+      ...template.rows.map((row) => row.map((cell) => String(cell ?? ''))),
+    ];
+    const { fileErrors, rows } = previewTable(sheet, []);
+    expect(fileErrors).toEqual([]);
+    expect(rows[0]).toMatchObject({ action: 'create', errors: [] });
+  });
+});
+
+describe('product codes in the import', () => {
+  it('generates missing codes without clashing with existing or later rows', () => {
+    const csv = [
+      'código de producto;name;price;stock;brand;category',
+      ';Cámara IP Full HD para interiores;10;1;Demo Vistra;Cámaras IP',
+      'CAM-FHI-002;Cámara IP Full HD para interiores (blanca);10;1;Demo Vistra;Cámaras IP',
+      ';Router;10;1;;Routers',
+    ].join('\n');
+    const { fileErrors, rows } = previewProductImport(csv, ['CAM-FHI-001']);
+    expect(fileErrors).toEqual([]);
+    expect(rows.map((row) => [row.input.sku, row.generatedSku ?? false, row.errors])).toEqual([
+      ['CAM-FHI-003', true, []],
+      ['CAM-FHI-002', false, []],
+      ['RTR-ROU-001', true, []],
+    ]);
   });
 });

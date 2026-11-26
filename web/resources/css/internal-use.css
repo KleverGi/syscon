@@ -1,0 +1,255 @@
+/* Retiros para uso interno: every product on the left, the withdrawal list (running count) on the right. */
+.iu-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  align-items: start;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.iu-picker,
+.iu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.iu-picker-head h2,
+.iu-list-head h2 {
+  margin: 0;
+}
+.iu-picker-head p {
+  margin: 4px 0 0;
+}
+.iu-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.iu-products {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iu-products li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 96px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #e6ebf2;
+  border-radius: 10px;
+  background: #fff;
+}
+.iu-products li.is-out {
+  background: #f7f8fa;
+}
+.iu-thumb {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f2f4f9;
+}
+.iu-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.iu-thumb .image-fallback small {
+  display: none;
+}
+.iu-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.iu-name strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.iu-name small {
+  font-size: 12px;
+  color: #6b7380;
+}
+.iu-stock {
+  display: grid;
+  justify-items: end;
+  font-size: 12px;
+  color: #59616e;
+}
+.iu-stock strong {
+  font-size: 16px;
+  color: #1f6e48;
+}
+.iu-stock.is-out strong {
+  color: #b4473a;
+}
+.iu-stock small {
+  color: #0d6fd1;
+  font-weight: 600;
+}
+.iu-add {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 210px;
+  font-size: 13px;
+}
+.iu-add .button {
+  min-height: 38px;
+  padding: 6px 14px;
+}
+
+/* Withdrawal list */
+.iu-list {
+  position: sticky;
+  top: calc(var(--bo-header-height, 64px) + 12px);
+}
+.iu-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.iu-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iu-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eef0f3;
+}
+.iu-lines li .iu-name {
+  grid-column: 1 / -1;
+}
+.iu-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.iu-totals div {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f5f9ff;
+}
+.iu-totals dt {
+  font-size: 12px;
+  color: #59616e;
+}
+.iu-totals dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #00265d;
+}
+.iu-submit {
+  width: 100%;
+  justify-content: center;
+}
+.iu-empty {
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .iu-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iu-list {
+    position: static;
+  }
+}
+@media (max-width: 720px) {
+  .iu-products li {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .iu-stock,
+  .iu-add {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    justify-items: start;
+    min-width: 0;
+  }
+  .iu-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Supplies for internal use, created here */
+.iu-left {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.iu-supply {
+  display: grid;
+  gap: 12px;
+}
+.iu-supply h2 {
+  margin: 0;
+}
+.iu-supply p {
+  margin: 4px 0 0;
+}
+.iu-suggested {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.iu-suggested button {
+  padding: 5px 12px;
+  border: 1px solid #c9d5e6;
+  border-radius: 999px;
+  background: #f5f9ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #00265d;
+}
+.iu-suggested button:hover {
+  border-color: #0d6fd1;
+  background: #eef3fb;
+}
+.iu-supply-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 12px;
+}
+.iu-supply-row .button {
+  min-height: 42px;
+}
+.iu-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff4e5;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  color: #8a4b00;
+}
+.iu-unpublish {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #45505f;
+}
+@media (max-width: 720px) {
+  .iu-supply-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

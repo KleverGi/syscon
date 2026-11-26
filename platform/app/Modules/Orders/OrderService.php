@@ -78,6 +78,8 @@ class OrderService
                 'delivery_method' => $delivery['method'] ?? null, 'delivery_cost' => $deliveryCost,
                 'contact_name' => $delivery['contactName'] ?? null, 'contact_phone' => $delivery['contactPhone'] ?? null,
                 'delivery_address' => $delivery['address'] ?? null, 'delivery_district' => $delivery['district'] ?? null,
+                'delivery_agency' => $delivery['agency'] ?? null, 'delivery_department' => $delivery['department'] ?? null,
+                'delivery_city' => $delivery['city'] ?? null, 'recipient_document' => $delivery['recipientDocument'] ?? null,
                 'delivery_reference' => $delivery['reference'] ?? null,
                 'idempotency_key' => $idempotencyKey, 'request_hash' => $idempotencyKey ? $hash : null,
                 'channel' => $seller ? 'STORE' : 'WEB', 'seller_id' => $seller,
@@ -179,7 +181,9 @@ class OrderService
             'verification' => $o->billing_verification ? json_decode($o->billing_verification, true) : null];
 
         $deliveryCost = bcadd((string) ($o->delivery_cost ?? '0'), '0', 2);
-        $delivery = $o->delivery_method === null ? null : ['method' => $o->delivery_method, 'cost' => $deliveryCost, 'contactName' => $o->contact_name, 'contactPhone' => $o->contact_phone, 'address' => $o->delivery_address, 'district' => $o->delivery_district, 'reference' => $o->delivery_reference];
+        $delivery = $o->delivery_method === null ? null : ['method' => $o->delivery_method, 'cost' => $deliveryCost, 'contactName' => $o->contact_name, 'contactPhone' => $o->contact_phone, 'address' => $o->delivery_address, 'district' => $o->delivery_district, 'reference' => $o->delivery_reference,
+            'agency' => $o->delivery_agency ?? null, 'department' => $o->delivery_department ?? null, 'city' => $o->delivery_city ?? null,
+            'recipientDocument' => $o->recipient_document ?? null];
 
         return ['id' => $o->id, 'customerId' => $o->customer_id, 'status' => $o->status, 'channel' => $o->channel ?? 'WEB', 'subtotal' => bcsub((string) $o->total, $deliveryCost, 2), 'total' => bcadd((string) $o->total, '0', 2),
             // Antes de pagar por transferencia, Yape o Plin, el cliente ve si algo ya se agotó.

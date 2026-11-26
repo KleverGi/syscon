@@ -2,6 +2,7 @@
 
 use App\Modules\Auth\AuthController;
 use App\Modules\Catalog\CatalogController;
+use App\Modules\Catalog\ProductImageController;
 use App\Modules\Complaints\ComplaintController;
 use App\Modules\Engagement\EngagementController;
 use App\Modules\Inventory\InventoryController;
@@ -30,15 +31,19 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::get('me', 'me')->middleware('jwt');
     Route::get('profile', 'profile')->middleware('jwt');
     Route::put('profile', 'updateProfile')->middleware(['jwt', 'throttle:20,1']);
+    Route::post('account-deletion', 'requestDeletion')->middleware(['jwt', 'throttle:10,1']);
+    Route::delete('account-deletion', 'cancelDeletion')->middleware(['jwt', 'throttle:10,1']);
     Route::post('password', 'password')->middleware(['jwt', 'throttle:10,1']);
 });
 Route::prefix('catalog')->controller(CatalogController::class)->group(function () {
     Route::get('products', 'index');
-    Route::get('admin/products', 'administrative')->middleware(['jwt', 'permission:catalog:write']);
+    // Uso interno también lee la lista (stock incluido), sin poder editar el catálogo.
+    Route::get('admin/products', 'administrative')->middleware(['jwt', 'permission:catalog:write,inventory:manage']);
     Route::get('products/{id}', 'show')->whereUuid('id');
     Route::get('categories', 'categories');
     Route::get('brands', 'brands');
     Route::post('products', 'store')->middleware(['jwt', 'permission:catalog:write']);
+    Route::post('product-images', [ProductImageController::class, 'store'])->middleware(['jwt', 'permission:catalog:write', 'throttle:60,1']);
     Route::post('internal/products', 'store')->middleware('internal');
 });
 // Preguntas respondidas y opiniones visibles: públicas en la página del producto.
@@ -96,6 +101,7 @@ Route::middleware('jwt')->group(function () {
             Route::post('purchases', 'storePurchase');
             Route::get('internal-uses', 'internalUses');
             Route::post('internal-uses', 'storeInternalUse');
+            Route::post('internal-supplies', 'storeInternalSupply');
         });
         Route::prefix('users')->middleware('permission:users:manage')->controller(UserController::class)->group(function () {
             Route::get('/', 'index');
@@ -106,6 +112,8 @@ Route::middleware('jwt')->group(function () {
             Route::post('{id}/reset-password', 'resetPassword')->whereUuid('id');
             Route::post('{id}/role', 'role')->whereUuid('id');
             Route::put('{id}/permissions', 'permissions')->whereUuid('id');
+            Route::post('{id}/approve-deletion', 'approveDeletion')->whereUuid('id');
+            Route::post('{id}/reject-deletion', 'rejectDeletion')->whereUuid('id');
         });
         Route::get('audit', [AuditController::class, 'index'])->middleware('permission:audit:view');
         Route::prefix('pricing')->middleware('permission:catalog:write')->controller(PricingController::class)->group(function () {

@@ -14,10 +14,8 @@ import { PaymentsAdmin } from './PaymentsAdmin';
 import { PricingAdmin } from './PricingAdmin';
 import { ProductBulkAdmin } from './ProductBulkAdmin';
 import { ProductsAdmin } from './ProductsAdmin';
-import { PurchasesAdmin } from './PurchasesAdmin';
 import { ReportsAdmin } from './ReportsAdmin';
 import { SalesReport } from './SalesReport';
-import { SuppliersAdmin } from './SuppliersAdmin';
 import { TaxonomyAdmin } from './TaxonomyAdmin';
 import { UsersAdmin } from './UsersAdmin';
 
@@ -69,7 +67,8 @@ export const sections: Section[] = [
   },
   {
     path: 'preguntas-opiniones',
-    description: 'Responder las preguntas de los clientes y moderar las opiniones de los productos.',
+    description:
+      'Responder las preguntas de los clientes y moderar las opiniones de los productos.',
     label: 'Preguntas y opiniones',
     group: 'Catálogo',
     permission: permissions.catalogWrite,
@@ -83,14 +82,16 @@ export const sections: Section[] = [
     permission: permissions.catalogWrite,
     element: <PricingAdmin />,
   },
-  {
-    path: 'proveedores',
-    description: 'Gestionar proveedores y consultar sus actualizaciones.',
-    label: 'Proveedores',
-    group: 'Catálogo',
-    permission: permissions.suppliersManage,
-    element: <SuppliersAdmin />,
-  },
+  // "Proveedores" (supplier feeds) is hidden for now at the owner's request. Its page,
+  // SuppliersAdmin.tsx, stays in the code: add this entry back to show it again.
+  // {
+  //   path: 'proveedores',
+  //   description: 'Gestionar proveedores y consultar sus actualizaciones.',
+  //   label: 'Proveedores',
+  //   group: 'Catálogo',
+  //   permission: permissions.suppliersManage,
+  //   element: <SuppliersAdmin />,
+  // },
   {
     path: 'existencias',
     description: 'Consultar stock físico, reservado y disponible de los productos.',
@@ -98,14 +99,6 @@ export const sections: Section[] = [
     group: 'Inventario',
     permission: permissions.catalogWrite,
     element: <InventoryAdmin />,
-  },
-  {
-    path: 'compras',
-    description: 'Registrar compras a proveedores y consultar sus productos e importes.',
-    label: 'Compras a proveedores',
-    group: 'Inventario',
-    permission: permissions.inventoryManage,
-    element: <PurchasesAdmin />,
   },
   {
     path: 'uso-interno',
@@ -184,7 +177,7 @@ export const sections: Section[] = [
   {
     path: 'usuarios',
     description:
-      'Consultar cuentas y gestionar el alta, validación, suspensión y recuperación de acceso del personal administrador.',
+      'Registrar usuarios, darles rol (cliente o administrador) y elegir los módulos de cada administrador.',
     label: 'Usuarios',
     group: 'Seguridad',
     permission: permissions.usersManage,

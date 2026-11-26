@@ -8,11 +8,8 @@ import { Brand, company } from './Header';
 
 /** Legal and help links of the footer's bottom bar. */
 const legalLinks = [
-  { to: '/trabaja-con-nosotros', label: 'Trabaja con nosotros' },
   { to: '/terminos-y-condiciones', label: 'Términos y condiciones' },
-  { to: '/privacidad', label: 'Cómo cuidamos tu privacidad' },
   { to: '/libro-de-reclamaciones', label: 'Libro de Reclamaciones' },
-  { to: '/accesibilidad', label: 'Accesibilidad' },
   { to: '/contacto', label: 'Ayuda' },
 ];
 

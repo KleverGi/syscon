@@ -3,15 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { money, useShop } from '../state';
 import { useConfirmAdd } from '../components/cart/AddToCartDialog';
-import { ProductImage } from '../components/ProductImage';
 import { InfoRows } from '../components/cart/OrderSummary';
 import { PageSection } from '../components/layout/PageHero';
 import { QuantityStepper } from '../components/shared/QuantityStepper';
-import { DeliveryPreview } from '../components/product/DeliveryPreview';
+import { ProductShowcase } from '../components/product/ProductShowcase';
 import { ProductComparison } from '../components/product/ProductComparison';
 import { ProductQuestions } from '../components/product/ProductQuestions';
 import { ProductReviews } from '../components/product/ProductReviews';
-import { CartIcon, HeadsetIcon, ReceiptIcon, ShieldIcon, TruckIcon } from '../components/icons';
+import { CartIcon, HeadsetIcon } from '../components/icons';
 import {
   lengthVariants,
   relatedProducts,
@@ -22,25 +21,11 @@ import { isServicePlan, planInquiryUrl } from '../lib/servicePlans';
 import { useData, Loading, Empty, ProductCard } from '../ui';
 import '../../css/storefront.css';
 
-const perks = [
-  { icon: <ReceiptIcon size={18} />, text: 'Boleta o factura electrónica con tu compra' },
-  { icon: <ShieldIcon size={18} />, text: 'Consulta las condiciones de garantía por producto' },
-  { icon: <TruckIcon size={18} />, text: 'Recojo en tienda o envío coordinado' },
-  { icon: <HeadsetIcon size={18} />, text: 'Asesoría técnica antes y después de comprar' },
-];
-
-/** What a Ficon internet plan includes, instead of the delivery details of a product. */
-const planPerks = [
-  { icon: <ShieldIcon size={18} />, text: 'Servicio de Ficon, nuestra empresa aliada' },
-  { icon: <TruckIcon size={18} />, text: 'Instalación coordinada en tu domicilio u oficina' },
-  { icon: <HeadsetIcon size={18} />, text: 'Te ayudamos a revisar la cobertura en tu zona' },
-];
-
 export function ProductPage() {
   const { id = '' } = useParams();
   const { data, loading, error, reload } = useData(() => api.product(id), [id]);
-  const catalog = useData(api.products);
-  const { cart, add, user } = useShop();
+  const catalog = useData(api.storeProducts);
+  const { cart, user } = useShop();
   const navigate = useNavigate();
   const confirmAdd = useConfirmAdd();
   const [quantity, setQuantity] = useState(1);
@@ -106,23 +91,41 @@ export function ProductPage() {
       </div>
     );
 
+  // Out of stock: the product left the store; a saved link explains it instead of offering it.
+  if (data.stock < 1)
+    return (
+      <div className="container page">
+        <Empty
+          title="Producto no disponible por ahora"
+          text={`${data.name} se agotó. Volverá a mostrarse cuando tengamos stock.`}
+          action={
+            <div className="empty-actions">
+              <Link className="button button-secondary" to={productInquiryUrl(data)}>
+                Consultar disponibilidad
+              </Link>
+              <Link className="button button-primary" to="/catalogo">
+                Ver productos disponibles
+              </Link>
+            </div>
+          }
+        />
+      </div>
+    );
+
   const inCart = cart.find((line) => line.product.id === data.id)?.quantity ?? 0;
   const remaining = Math.max(0, data.stock - inCart);
   const units = Math.min(quantity, Math.max(1, remaining));
-  const description = data.description?.trim();
   const specifications = productSpecifications(data.specifications);
   const plan = isServicePlan(data);
   const inquiryUrl = plan ? planInquiryUrl(data) : productInquiryUrl(data);
   const addToCart = () => {
-    confirmAdd(data, units);
+    confirmAdd(data, units, related);
     setQuantity(1);
   };
   // Straight to payment with the chosen quantity; checkout asks to sign in first if needed.
-  const buyNow = () => {
-    add(data, units);
-    setQuantity(1);
-    navigate('/checkout');
-  };
+  // Pays only this product and quantity; whatever is in the cart stays there for later.
+  const buyNow = () =>
+    navigate('/checkout', { state: { buyNow: { product: data, quantity: units } } });
 
   return (
     <div className="product-view">
@@ -142,154 +145,102 @@ export function ProductPage() {
             )}{' '}
             <span aria-hidden="true">/</span> <span aria-current="page">{data.name}</span>
           </nav>
-          <div className="product-detail">
-            <header className="product-detail-heading">
-              <p className="product-detail-eyebrow">{data.category}</p>
-              <h1>{data.name}</h1>
-              <p className="product-detail-sub">
-                {[data.brand, `SKU ${data.sku}`].filter(Boolean).join(' · ')}
-              </p>
-              <a className="product-info-link" href="#product-information">
-                Ver descripción y características
-              </a>
-            </header>
-            <div className="product-detail-media">
-              <ProductImage product={data} loading="eager" />
-            </div>
-            <div className="product-detail-info">
-              <div className="product-price-row">
-                <p className="product-detail-price">
-                  {money(Number(data.price))}
-                  {plan && <small> /mes</small>}
-                </p>
-                {!plan && (
-                  <p className={`product-detail-stock${data.stock < 1 ? ' out' : ''}`}>
-                    <i aria-hidden="true" /> {data.stock < 1 ? 'Agotado' : 'Disponible'}
+          <ProductShowcase
+            product={data}
+            moreInfoHref="#product-information"
+            options={
+              <>
+                {lengths.length > 0 && (
+                  <fieldset className="product-lengths">
+                    <legend>
+                      ¿Cuántos metros necesitas?{' '}
+                      <strong>
+                        {metersLabel(
+                          lengths.find(({ product }) => product.id === data.id)?.meters ?? 0,
+                        )}
+                      </strong>
+                    </legend>
+                    <div className="product-lengths-options">
+                      {lengths.map(({ product, meters }) => (
+                        <Link
+                          key={product.id}
+                          to={`/producto/${product.id}`}
+                          replace
+                          className={`product-length${product.id === data.id ? ' is-current' : ''}${
+                            product.stock < 1 ? ' is-out' : ''
+                          }`}
+                          aria-current={product.id === data.id ? 'true' : undefined}
+                          aria-label={`${metersLabel(meters)}, ${money(Number(product.price))}${
+                            product.stock < 1 ? ', agotado' : ''
+                          }`}
+                        >
+                          <strong>{meters.toLocaleString('es-PE')} m</strong>
+                          <small>{money(Number(product.price))}</small>
+                        </Link>
+                      ))}
+                    </div>
+                    <Link className="product-lengths-other" to={inquiryUrl}>
+                      ¿Necesitas otra medida? Cotízala con un asesor
+                    </Link>
+                  </fieldset>
+                )}
+              </>
+            }
+            buy={
+              <>
+                <div className="product-buy" ref={buyRef}>
+                  {plan ? (
+                    <Link className="flow-button" to={inquiryUrl}>
+                      Consultar cobertura
+                    </Link>
+                  ) : remaining > 0 ? (
+                    <>
+                      <QuantityStepper
+                        label="Cantidad"
+                        value={units}
+                        max={remaining}
+                        onChange={setQuantity}
+                      />
+                      <div className="product-buy-actions">
+                        <button type="button" className="flow-button" onClick={buyNow}>
+                          Comprar ahora
+                        </button>
+                        <button type="button" className="flow-button is-soft" onClick={addToCart}>
+                          <CartIcon /> Agregar al carrito
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="notice">
+                        {data.stock < 1
+                          ? 'Este producto está agotado por ahora.'
+                          : 'Alcanzaste la cantidad máxima disponible para este producto.'}
+                      </p>
+                      {inCart > 0 && (
+                        <Link className="flow-button" to="/checkout">
+                          Ir a pagar
+                        </Link>
+                      )}
+                    </>
+                  )}
+                </div>
+                {inCart > 0 && (
+                  <p className="product-in-cart">
+                    Tienes {inCart} {inCart === 1 ? 'unidad' : 'unidades'} en tu carrito.
                   </p>
                 )}
-              </div>
-              <p className="product-price-note">
-                {plan
-                  ? 'Precio mensual referencial. El servicio lo brinda Ficon, empresa aliada.'
-                  : 'Precio por unidad. La entrega se elige en el checkout.'}
-              </p>
-              {lengths.length > 0 && (
-                <fieldset className="product-lengths">
-                  <legend>
-                    ¿Cuántos metros necesitas?{' '}
-                    <strong>
-                      {metersLabel(
-                        lengths.find(({ product }) => product.id === data.id)?.meters ?? 0,
-                      )}
-                    </strong>
-                  </legend>
-                  <div className="product-lengths-options">
-                    {lengths.map(({ product, meters }) => (
-                      <Link
-                        key={product.id}
-                        to={`/producto/${product.id}`}
-                        replace
-                        className={`product-length${product.id === data.id ? ' is-current' : ''}${
-                          product.stock < 1 ? ' is-out' : ''
-                        }`}
-                        aria-current={product.id === data.id ? 'true' : undefined}
-                        aria-label={`${metersLabel(meters)}, ${money(Number(product.price))}${
-                          product.stock < 1 ? ', agotado' : ''
-                        }`}
-                      >
-                        <strong>{meters.toLocaleString('es-PE')} m</strong>
-                        <small>{money(Number(product.price))}</small>
-                      </Link>
-                    ))}
-                  </div>
-                  <Link className="product-lengths-other" to={inquiryUrl}>
-                    ¿Necesitas otra medida? Cotízala con un asesor
-                  </Link>
-                </fieldset>
-              )}
-              {specifications.length > 0 && (
-                <ul
-                  className="product-highlights"
-                  aria-label="Características publicadas destacadas"
-                >
-                  {specifications.slice(0, 3).map((line, index) => (
-                    <li key={index}>{line.text}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="product-buy" ref={buyRef}>
-                {plan ? (
-                  <Link className="flow-button" to={inquiryUrl}>
-                    Consultar cobertura
-                  </Link>
-                ) : remaining > 0 ? (
-                  <>
-                    <QuantityStepper
-                      label="Cantidad"
-                      value={units}
-                      max={remaining}
-                      onChange={setQuantity}
-                    />
-                    <div className="product-buy-actions">
-                      <button type="button" className="flow-button" onClick={buyNow}>
-                        Comprar ahora
-                      </button>
-                      <button type="button" className="flow-button is-soft" onClick={addToCart}>
-                        <CartIcon /> Agregar al carrito
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="notice">
-                      {data.stock < 1
-                        ? 'Este producto está agotado por ahora.'
-                        : 'Alcanzaste la cantidad máxima disponible para este producto.'}
-                    </p>
-                    {inCart > 0 && (
-                      <Link className="flow-button" to="/checkout">
-                        Ir a pagar
-                      </Link>
-                    )}
-                  </>
-                )}
-              </div>
-              {inCart > 0 && (
-                <p className="product-in-cart">
-                  Tienes {inCart} {inCart === 1 ? 'unidad' : 'unidades'} en tu carrito.
-                </p>
-              )}
-              {plan ? (
-                <ul className="product-perks">
-                  {planPerks.map(({ icon, text }) => (
-                    <li key={text}>
-                      {icon}
-                      {text}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <>
+                {!plan && (
                   <Link className="product-info-link product-consult" to={inquiryUrl}>
                     <HeadsetIcon size={16} /> Consultar este producto
                   </Link>
-                  <DeliveryPreview />
-                  <ul className="product-perks">
-                    {perks.map(({ icon, text }) => (
-                      <li key={text}>
-                        {icon}
-                        {text}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </div>
+                )}
+              </>
+            }
+          />
         </div>
       </section>
       <PageSection id="product-information" title="Información del producto">
-        {description && <p className="product-description">{description}</p>}
         {specifications.length > 0 && (
           <section aria-label="Características técnicas">
             <h3>Características técnicas</h3>
@@ -312,7 +263,7 @@ export function ProductPage() {
             </table>
           </section>
         )}
-        {!description && !specifications.length && (
+        {!specifications.length && (
           <p className="product-information-empty">
             Las características técnicas todavía no están publicadas.{' '}
             <Link to={inquiryUrl}>Consulta con nuestro equipo antes de comprar.</Link>

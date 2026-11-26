@@ -51,7 +51,7 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
             <tr key={line.lineNumber}>
               <td>
                 <strong>{line.description}</strong>
-                {line.sku && <small>SKU {line.sku}</small>}
+                {line.sku && <small>Código {line.sku}</small>}
               </td>
               <td className="num">{line.quantity}</td>
               <td className="num">{money(Number(line.unitPrice))}</td>

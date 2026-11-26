@@ -113,3 +113,71 @@
     position: static;
   }
 }
+
+/* Cart: products on the left, the purchase summary beside them (below on narrow screens). */
+.cart-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.cart-main {
+  flex: 999 1 480px;
+  min-width: 0;
+}
+.cart-aside {
+  position: sticky;
+  top: 24px;
+  flex: 1 1 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--store-line);
+  border-radius: var(--store-radius);
+  background: var(--store-surface);
+}
+.cart-aside h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--store-ink);
+}
+@media (max-width: 860px) {
+  .cart-aside {
+    position: static;
+  }
+}
+
+/* A product taken out: it stays in place, greyed, to be put back. */
+.cart-line.is-removed {
+  background: #f4f6f9;
+}
+.cart-line.is-removed .cart-line-media,
+.cart-line.is-removed .cart-line-name {
+  opacity: 0.55;
+}
+.cart-line-removed {
+  margin: 0;
+  font-size: 14px;
+  color: var(--store-ink-soft);
+}
+/* Compact summary rows in the side column (same as the checkout summary). */
+.cart-aside .order-summary {
+  position: static;
+}
+.cart-aside .info-rows > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+}
+.cart-aside .info-rows dd {
+  text-align: right;
+  white-space: nowrap;
+}
+.cart-aside .flow-button {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+}

@@ -24,9 +24,12 @@ class OrderController
         });
         $data = $validator->validate();
         $key = isset($data['idempotencyKey']) ? strtolower($data['idempotencyKey']) : null;
-        $delivery = array_intersect_key($input['delivery'], array_flip(['method', 'contactName', 'contactPhone', 'address', 'district', 'reference'])) + ['address' => null, 'district' => null, 'reference' => null];
+        $delivery = array_intersect_key($input['delivery'], array_flip(['method', 'contactName', 'contactPhone', 'address', 'district', 'reference', 'agency', 'department', 'city', 'recipientDocument']))
+            + ['address' => null, 'district' => null, 'reference' => null, 'agency' => null, 'department' => null, 'city' => null, 'recipientDocument' => null];
         $order = $this->orders->create($r->user()->id, $data['items'], $data['billing'], $delivery, $key);
         $replayed = (bool) ($order['replayed'] ?? false);
+        BillingData::remember($r->user(), $data['billing']);
+        DeliveryData::rememberContact($r->user(), $delivery);
         unset($order['replayed']);
 
         return Api::ok($replayed ? 'Pedido ya registrado' : 'Pedido creado', $order);
@@ -53,7 +56,8 @@ class OrderController
     public function show(Request $r, string $id)
     {
         $o = $this->orders->get($id);
-        abort_unless($o['customerId'] === $r->user()->id || in_array('orders:manage', $r->user()->permissions(), true), 403, 'Acceso denegado');
+        // El dueño, quien gestiona pedidos o quien emite su comprobante (lo lee para facturarlo).
+        abort_unless($o['customerId'] === $r->user()->id || array_intersect(['orders:manage', 'invoices:submit'], $r->user()->permissions()) !== [], 403, 'Acceso denegado');
 
         return Api::ok('Pedido', $o);
     }

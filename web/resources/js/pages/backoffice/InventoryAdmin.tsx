@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ExportButtons } from '../../components/backoffice/ExportButtons';
 import { PageHeader } from '../../components/backoffice/PageHeader';
+import { ProductCell } from '../../components/backoffice/ProductCell';
 import { StatCard } from '../../components/backoffice/StatCard';
 import { StockBadge } from '../../components/product/StockBadge';
 import { Pagination } from '../../components/shared/Pagination';
 import { matchesQuery, paginate } from '../../lib/catalog';
-import { downloadCsv, toCsv } from '../../lib/csv';
 import { stockTotals } from '../../lib/inventory';
 import { api } from '../../services/api';
 import { money } from '../../state';
@@ -29,46 +30,42 @@ export function InventoryAdmin() {
   const totals = stockTotals(data ?? []);
   const current = paginate(rows, page, PAGE_SIZE);
 
-  const exportCsv = () =>
-    downloadCsv(
-      'existencias-syscon.csv',
-      toCsv(
-        [
-          'SKU',
-          'Producto',
-          'Categoría',
-          'Marca',
-          'Stock físico',
-          'Reservado',
-          'Disponible',
-          'Precio',
-          'Valor disponible a precio de venta',
-        ],
-        rows.map((product) => [
-          product.sku,
-          product.name,
-          product.category ?? '',
-          product.brand ?? '',
-          product.physicalStock,
-          product.reservedStock,
-          product.stock,
-          Number(product.price).toFixed(2),
-          (Math.max(0, product.stock) * Number(product.price)).toFixed(2),
-        ]),
-      ),
-    );
+  const stockTable = () => ({
+    title: 'Existencias',
+    headers: [
+      'Código de producto',
+      'Producto',
+      'Categoría',
+      'Marca',
+      'Stock físico',
+      'Reservado',
+      'Disponible',
+      'Precio',
+      'Valor disponible a precio de venta',
+    ],
+    textColumns: [0],
+    numericColumns: [4, 5, 6, 7, 8],
+    images: rows.map((product) => product.imageUrl),
+    rows: rows.map((product) => [
+      product.sku,
+      product.name,
+      product.category ?? '',
+      product.brand ?? '',
+      product.physicalStock,
+      product.reservedStock,
+      product.stock,
+      Number(Number(product.price).toFixed(2)),
+      Number((Math.max(0, product.stock) * Number(product.price)).toFixed(2)),
+    ]),
+  });
 
   return (
     <>
       <PageHeader
         title="Existencias"
-        description="Stock físico, reservado y disponible de todos los productos. Las compras y los retiros por uso interno se registran en sus secciones."
+        description="Stock físico, reservado y disponible de todos los productos. Para sumar unidades, edita el stock físico del producto; los retiros por uso interno se registran en su sección."
         actions={
-          rows.length > 0 && (
-            <button type="button" className="button button-secondary" onClick={exportCsv}>
-              Exportar CSV
-            </button>
-          )
+          rows.length > 0 && <ExportButtons basename="existencias-syscon" table={stockTable} />
         }
       />
       {loading ? (
@@ -98,7 +95,7 @@ export function InventoryAdmin() {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Nombre, SKU, marca o categoría"
+                  placeholder="Nombre, código, marca o categoría"
                 />
               </label>
               <label className="facet-option">
@@ -142,8 +139,10 @@ export function InventoryAdmin() {
                     {current.items.map((product) => (
                       <tr key={product.id}>
                         <td data-label="Producto">
-                          <strong>{product.name}</strong>
-                          <small>SKU {product.sku}</small>
+                          <ProductCell product={product}>
+                            <strong>{product.name}</strong>
+                            <small>Código {product.sku}</small>
+                          </ProductCell>
                         </td>
                         <td data-label="Categoría">{product.category ?? '—'}</td>
                         <td data-label="Stock" className="num">

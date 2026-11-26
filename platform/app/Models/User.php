@@ -18,6 +18,12 @@ class User extends Authenticatable
     public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN'];
 
     /**
+     * Lo que cada tarea necesita para hacerse completa. Vender en la tienda física (venta directa)
+     * exige la caja abierta y emitir la boleta o factura al cobrar.
+     */
+    public const PERMISSION_REQUIRES = ['sales:create' => ['cash:manage', 'invoices:submit']];
+
+    /**
      * Lo que el superadmin puede dar a un administrador: todo menos gestionar usuarios, para que
      * nadie por debajo pueda darse más permisos a sí mismo.
      */
@@ -30,7 +36,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'permissions' => 'array'];
+        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'permissions' => 'array', 'billing_defaults' => 'array', 'pickup_contact' => 'array'];
     }
 
     public function isStaff(): bool
@@ -60,7 +66,19 @@ class User extends Authenticatable
         }
 
         return is_array($chosen)
-            ? array_values(array_intersect(self::GRANTABLE_PERMISSIONS, $chosen))
+            ? self::withRequirements($chosen)
             : self::ADMIN_PERMISSIONS;
+    }
+
+    /** Los permisos elegidos (solo asignables) más lo que sus tareas necesitan, en orden fijo. */
+    public static function withRequirements(array $chosen): array
+    {
+        foreach (self::PERMISSION_REQUIRES as $task => $needs) {
+            if (in_array($task, $chosen, true)) {
+                $chosen = array_merge($chosen, $needs);
+            }
+        }
+
+        return array_values(array_intersect(self::GRANTABLE_PERMISSIONS, $chosen));
     }
 }

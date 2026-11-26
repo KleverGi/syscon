@@ -11,6 +11,7 @@ import { AccountMenu, fullName } from './AccountMenu';
 import { money, useShop } from '../../state';
 import { CloseIcon, MenuIcon } from '../icons';
 import { CategoryMenu } from './CategoryMenu';
+import { BackToPanel } from './BackToPanel';
 
 /** Company contact data shown in the footer and the contact page. */
 export const company = {
@@ -97,126 +98,135 @@ export function Header() {
   };
 
   return (
-    <header className="store-header">
-      <div className="store-mainbar">
-        <div className="container store-mainbar-row">
-          <Brand clear />
-          <form className="store-search" role="search" onSubmit={search}>
-            <img src={searchIcon} alt="" />
-            <label className="visually-hidden" htmlFor="store-search-input">
-              Buscar productos
-            </label>
-            <input
-              id="store-search-input"
-              type="search"
-              placeholder="Buscar productos, marcas o categorías..."
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <button type="submit">Buscar</button>
-          </form>
-          <div className="store-actions">
-            <nav className="store-account" aria-label="Cuenta">
-              {user ? (
-                <>
-                  <AccountMenu user={user} onSignOut={() => void signOut()} />
-                  <Link to="/cuenta/pedidos">Mis compras</Link>
-                </>
-              ) : (
-                <>
-                  <Link to="/registro">Crea tu cuenta</Link>
-                  <Link to="/ingresar">Ingresa</Link>
-                  <Link to="/cuenta/pedidos">Mis pedidos</Link>
-                </>
-              )}
-            </nav>
-            <Link
-              to="/carrito"
-              className="store-cart"
-              aria-label={
-                count ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}` : 'Carrito'
-              }
-            >
-              <span className="store-cart-icon">
-                <img src={cartIcon} alt="" />
-                {count > 0 && <span className="store-badge">{count}</span>}
-              </span>
-              {count > 0 && (
-                <span className="store-cart-text">
-                  <small>Carrito</small>
-                  <strong>{money(cartTotal(cart))}</strong>
+    <>
+      {staff && user && <BackToPanel user={user} />}
+      <header className="store-header">
+        <div className="store-mainbar">
+          <div className="container store-mainbar-row">
+            <Brand clear />
+            <form className="store-search" role="search" onSubmit={search}>
+              <img src={searchIcon} alt="" />
+              <label className="visually-hidden" htmlFor="store-search-input">
+                Buscar productos
+              </label>
+              <input
+                id="store-search-input"
+                type="search"
+                placeholder="Buscar productos, marcas o categorías..."
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button type="submit">Buscar</button>
+            </form>
+            <div className="store-actions">
+              <nav className="store-account" aria-label="Cuenta">
+                {user ? (
+                  <>
+                    <AccountMenu user={user} onSignOut={() => void signOut()} />
+                    <Link to="/cuenta/pedidos">Mis compras</Link>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/registro">Crea tu cuenta</Link>
+                    <Link to="/ingresar">Ingresa</Link>
+                    <Link to="/cuenta/pedidos">Mis pedidos</Link>
+                  </>
+                )}
+              </nav>
+              <Link
+                to="/carrito"
+                className="store-cart"
+                aria-label={
+                  count
+                    ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}`
+                    : 'Carrito'
+                }
+              >
+                <span className="store-cart-icon">
+                  <img src={cartIcon} alt="" />
+                  {count > 0 && <span className="store-badge">{count}</span>}
                 </span>
-              )}
-            </Link>
-            <button
-              type="button"
-              className="menu-toggle"
-              aria-expanded={open}
-              aria-controls="store-menu"
-              aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
-              onClick={() => setOpen((value) => !value)}
-            >
-              {open ? <CloseIcon /> : <MenuIcon />}
-            </button>
+                {count > 0 && (
+                  <span className="store-cart-text">
+                    <small>Carrito</small>
+                    <strong>{money(cartTotal(cart))}</strong>
+                  </span>
+                )}
+              </Link>
+              <button
+                type="button"
+                className="menu-toggle"
+                aria-expanded={open}
+                aria-controls="store-menu"
+                aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+                onClick={() => setOpen((value) => !value)}
+              >
+                {open ? <CloseIcon /> : <MenuIcon />}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-      <div className="store-navbar">
-        <div className="container store-navbar-row">
-          <nav className="store-nav" aria-label="Navegación principal">
-            {mainLinks.map((link) =>
-              link.to === '/categorias' ? (
-                <CategoryMenu key={link.to} />
-              ) : (
+        <div className="store-navbar">
+          <div className="container store-navbar-row">
+            <nav className="store-nav" aria-label="Navegación principal">
+              {mainLinks.map((link) =>
+                link.to === '/categorias' ? (
+                  <CategoryMenu key={link.to} />
+                ) : (
+                  <NavLink key={link.to} to={link.to}>
+                    {link.label}
+                  </NavLink>
+                ),
+              )}
+            </nav>
+          </div>
+        </div>
+        <div id="store-menu" className="store-menu" hidden={!open}>
+          <nav className="container" aria-label="Menú">
+            <div className="store-menu-main">
+              {mainLinks.map((link) => (
                 <NavLink key={link.to} to={link.to}>
                   {link.label}
                 </NavLink>
-              ),
-            )}
+              ))}
+            </div>
+            <div className="store-menu-account">
+              {user ? (
+                <>
+                  <span className="store-menu-user">
+                    <span className="account-avatar" aria-hidden="true">
+                      {initials(user)}
+                    </span>
+                    <span>
+                      <strong>{fullName(user)}</strong>
+                      <small>{user.email}</small>
+                    </span>
+                  </span>
+                  <NavLink to="/cuenta/perfil">Mi perfil</NavLink>
+                  <NavLink to="/cuenta/pedidos">Compras</NavLink>
+                  <NavLink to="/cuenta/historial">Historial</NavLink>
+                  <NavLink to="/cuenta/preguntas">Preguntas</NavLink>
+                  <NavLink to="/cuenta/opiniones">Opiniones</NavLink>
+                  {staff && (
+                    <NavLink to="/admin" className="store-menu-panel">
+                      Volver a mi panel de trabajo
+                    </NavLink>
+                  )}
+                  <button type="button" onClick={() => void signOut()}>
+                    Salir
+                  </button>
+                </>
+              ) : (
+                <>
+                  <NavLink to="/ingresar">Iniciar sesión</NavLink>
+                  <NavLink to="/registro">Crear cuenta</NavLink>
+                  <NavLink to="/cuenta/pedidos">Mis pedidos</NavLink>
+                </>
+              )}
+            </div>
           </nav>
         </div>
-      </div>
-      <div id="store-menu" className="store-menu" hidden={!open}>
-        <nav className="container" aria-label="Menú">
-          <div className="store-menu-main">
-            {mainLinks.map((link) => (
-              <NavLink key={link.to} to={link.to}>
-                {link.label}
-              </NavLink>
-            ))}
-          </div>
-          <div className="store-menu-account">
-            {user ? (
-              <>
-                <span className="store-menu-user">
-                  <span className="account-avatar" aria-hidden="true">
-                    {initials(user)}
-                  </span>
-                  <span>
-                    <strong>{fullName(user)}</strong>
-                    <small>{user.email}</small>
-                  </span>
-                </span>
-                <NavLink to="/cuenta/perfil">Mi perfil</NavLink>
-                <NavLink to="/cuenta/pedidos">Compras</NavLink>
-                <NavLink to="/cuenta/historial">Historial</NavLink>
-                <NavLink to="/cuenta/preguntas">Preguntas</NavLink>
-                <NavLink to="/cuenta/opiniones">Opiniones</NavLink>
-                {staff && <NavLink to="/admin">Panel de administración</NavLink>}
-                <button type="button" onClick={() => void signOut()}>
-                  Salir
-                </button>
-              </>
-            ) : (
-              <>
-                <NavLink to="/ingresar">Iniciar sesión</NavLink>
-                <NavLink to="/registro">Crear cuenta</NavLink>
-                <NavLink to="/cuenta/pedidos">Mis pedidos</NavLink>
-              </>
-            )}
-          </div>
-        </nav>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

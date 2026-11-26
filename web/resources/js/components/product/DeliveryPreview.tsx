@@ -4,12 +4,17 @@ import { api } from '../../services/api';
 import { money } from '../../state';
 import { useData } from '../../ui';
 
-/** Shows the same published delivery rates as checkout before the customer adds a product. */
+/** Ends a configured text with one period ("6:00 p. m." does not get a second one). */
+const sentence = (text: string) => ` ${text.trim().replace(/\.+$/, '')}.`;
+
+/**
+ * The same two ways to receive an order that the checkout offers: pickup in the store or shipping
+ * to another province through an agency (freight paid at destination). SYSCON does not deliver to homes.
+ */
 export function DeliveryPreview() {
   const { data, loading, error, reload } = useData(api.deliveryOptions);
   const pickup = deliveryCost('PICKUP', data);
-  const delivery = deliveryCost('DELIVERY', data);
-  const price = (value: number) => (value === 0 ? 'Gratis' : money(value));
+  const agencies = data?.agency?.agencies ?? [];
 
   return (
     <section className="product-delivery-preview" aria-label="Entrega y tarifas">
@@ -26,19 +31,21 @@ export function DeliveryPreview() {
       ) : (
         <ul>
           <li>
-            <strong>Retiro en tienda:</strong> {pickup === null ? 'No disponible' : price(pickup)}.
-            {data?.pickup.address && ` ${data.pickup.address}.`}
-            {data?.pickup.hours && ` Horario: ${data.pickup.hours}.`}
+            <strong>Retiro en tienda:</strong>{' '}
+            {pickup === null ? 'No disponible' : pickup === 0 ? 'Gratis' : money(pickup)}.
+            {data?.pickup.address && sentence(data.pickup.address)}
+            {data?.pickup.hours && sentence(`Horario: ${data.pickup.hours}`)}
           </li>
           <li>
-            <strong>Envío a domicilio:</strong>{' '}
-            {delivery === null ? 'Sin tarifa disponible' : price(delivery)}.
-            {data?.delivery.enabled && data.delivery.areas && ` Cobertura: ${data.delivery.areas}.`}
+            <strong>Envío a provincia:</strong>{' '}
+            {data?.agency?.enabled
+              ? `por agencia${agencies.length ? ` (${agencies.join(', ')})` : ''}; pagas el flete al recoger.`
+              : 'No disponible por ahora.'}
           </li>
         </ul>
       )}
       <p>
-        Revisa la modalidad y el total en el checkout. Para otros destinos,{' '}
+        Eliges la modalidad en el checkout. Para otros casos,{' '}
         <Link to="/contacto">consulta antes de comprar</Link>.
       </p>
     </section>

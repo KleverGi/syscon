@@ -11,25 +11,6 @@ import {
 import { api, SESSION_EXPIRED } from '../services/api';
 import { useShop } from '../state';
 
-const EXPIRED_KEY = 'syscon.expired';
-const markExpired = () => {
-  try {
-    sessionStorage.setItem(EXPIRED_KEY, '1');
-  } catch {
-    // The sign-in page also gets the reason through the navigation state.
-  }
-};
-/** True once after an inactivity sign-out, so the sign-in page can say why. */
-export function takeExpiredNotice() {
-  try {
-    const value = sessionStorage.getItem(EXPIRED_KEY) === '1';
-    sessionStorage.removeItem(EXPIRED_KEY);
-    return value;
-  } catch {
-    return false;
-  }
-}
-
 const ACTIVITY_EVENTS = [
   'pointerdown',
   'pointermove',
@@ -43,36 +24,38 @@ const PING_EVERY_MS = 60_000;
 
 /**
  * Signs a visitor out after the idle limit even if the page stays open: warns one minute before,
- * then closes the session and goes to the sign-in page, which returns here after signing in.
+ * then closes the session and goes to the home page, where a notice says why (the visitor stays
+ * there; signing in again is their choice).
  */
 export function IdleSession() {
   const { user, logout, reloadUser } = useShop();
   const navigate = useNavigate();
   const location = useLocation();
   const [state, setState] = useState<IdlePhase>({ phase: 'active', remainingMs: 0 });
+  const [signedOut, setSignedOut] = useState(false);
+  const ok = useRef<HTMLButtonElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const lastPing = useRef(0);
   const closing = useRef(false);
   const userRef = useRef(user);
   userRef.current = user;
-  const here = location.pathname + location.search;
-  const hereRef = useRef(here);
-  hereRef.current = here;
 
-  const toSignIn = () =>
-    navigate('/ingresar', { replace: true, state: { from: hereRef.current, expired: true } });
+  // Leave first: once the user is gone, a private page would send the visitor to /ingresar.
+  const toHome = () => {
+    navigate('/', { replace: true });
+    setSignedOut(true);
+  };
 
   // The server may close the session first (another device clock, a sleeping laptop…).
   useEffect(() => {
     const expired = () => {
-      markExpired();
       // Only a page that was showing the account moves to the sign-in page; a public page
       // opened later simply continues as a guest.
       if (closing.current || !userRef.current) return;
       closing.current = true;
+      toHome();
       void reloadUser().finally(() => {
         closing.current = false;
-        toSignIn();
       });
     };
     window.addEventListener(SESSION_EXPIRED, expired);
@@ -100,12 +83,11 @@ export function IdleSession() {
       setState(next);
       if (next.phase === 'expired' && !closing.current) {
         closing.current = true;
-        markExpired();
+        toHome();
         void logout()
           .catch(() => undefined)
           .finally(() => {
             closing.current = false;
-            toSignIn();
           });
       }
     };
@@ -124,7 +106,52 @@ export function IdleSession() {
   useEffect(() => {
     if (showing) stay.current?.focus();
   }, [showing]);
+  useEffect(() => {
+    if (signedOut) ok.current?.focus();
+  }, [signedOut]);
+  // Any other navigation (a link, signing in again) dismisses the notice.
+  useEffect(() => {
+    if (location.pathname !== '/') setSignedOut(false);
+  }, [location.pathname]);
 
+  if (signedOut && !user)
+    return (
+      <div className="idle-overlay">
+        <div
+          className="idle-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="idle-title"
+          aria-describedby="idle-text"
+        >
+          <h2 id="idle-title">Tu sesión se cerró</h2>
+          <p id="idle-text">
+            Por seguridad cerramos tu sesión por inactividad. Puedes seguir viendo la tienda o
+            volver a ingresar.
+          </p>
+          <div className="idle-actions">
+            <button
+              ref={ok}
+              type="button"
+              className="button button-primary"
+              onClick={() => setSignedOut(false)}
+            >
+              Seguir en la tienda
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                setSignedOut(false);
+                navigate('/ingresar', { state: { expired: true } });
+              }}
+            >
+              Iniciar sesión
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   if (!showing) return null;
   const keep = () => {
     writeActivity(Date.now());

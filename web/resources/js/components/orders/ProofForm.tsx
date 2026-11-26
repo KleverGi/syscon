@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PaymentLogo } from '../checkout/PaymentLogo';
 import { manualMethods, type ManualMethod } from '../../lib/sales';
 import { api } from '../../services/api';
 import type { Payment } from '../../types';
@@ -61,6 +62,7 @@ export function ProofForm({
               checked={method === item.value}
               onChange={() => setMethod(item.value)}
             />
+            <PaymentLogo brand={item.value} size={26} />
             {item.label}
           </label>
         ))}

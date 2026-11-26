@@ -235,7 +235,7 @@ function Suggestions({
                       <td>
                         <strong>{row.name}</strong>
                         <small>
-                          SKU {row.sku} · {row.category ?? 'Sin categoría'}
+                          Código {row.sku} · {row.category ?? 'Sin categoría'}
                           {!row.active && ' · No publicado'}
                         </small>
                       </td>
@@ -535,7 +535,7 @@ function References({ onChange }: { onChange: () => void }) {
                   <tr key={ref.id}>
                     <td>
                       <strong>{ref.product}</strong>
-                      <small>SKU {ref.sku}</small>
+                      <small>Código {ref.sku}</small>
                     </td>
                     <td>
                       <strong>{ref.source}</strong>

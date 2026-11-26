@@ -1,4 +1,5 @@
 import { AccountMenu } from '../layout/AccountMenu';
+import { BackToPanel } from '../layout/BackToPanel';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { catalogSearchQuery } from '../../lib/catalog';
@@ -244,13 +245,11 @@ export function AccountLayout({ title, children }: { title: string; children: Re
           </Link>
         </header>
         <PageMain className="portal-content">
-          {staff && (
-            <aside className="portal-context" aria-label="Área de compras personales">
-              <span>
-                Estás en tu cuenta de compras. Aquí aparecen únicamente tus pedidos personales.
-              </span>
-              <Link to="/admin">Volver al panel de trabajo</Link>
-            </aside>
+          {staff && user && (
+            <BackToPanel
+              user={user}
+              text="Estás en tu cuenta de compras: aquí solo aparecen tus pedidos personales."
+            />
           )}
           {children}
         </PageMain>

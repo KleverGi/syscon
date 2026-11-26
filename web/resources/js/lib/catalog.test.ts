@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../types';
 import {
+  inStore,
+  groupByBrand,
   filterProducts,
   catalogSearchQuery,
   groupProducts,
@@ -198,5 +200,29 @@ describe('related searches', () => {
       'accesorios de red',
       'cablex',
     ]);
+  });
+});
+
+describe('brand grouping', () => {
+  it('keeps products of the same brand together, brands A-Z and unbranded last', () => {
+    const items = [
+      { name: 'Switch', brand: 'NetForge' },
+      { name: 'Cable', brand: null },
+      { name: 'Router', brand: 'Linkora' },
+      { name: 'AP', brand: 'NetForge' },
+    ];
+    expect(groupByBrand(items).map((g) => [g.brand, g.products.map((p) => p.name)])).toEqual([
+      ['Linkora', ['Router']],
+      ['NetForge', ['AP', 'Switch']],
+      [null, ['Cable']],
+    ]);
+  });
+});
+
+describe('store visibility', () => {
+  it('shows only published products with available units', () => {
+    expect(inStore({ active: true, stock: 3 })).toBe(true);
+    expect(inStore({ active: true, stock: 0 })).toBe(false);
+    expect(inStore({ active: false, stock: 5 })).toBe(false);
   });
 });

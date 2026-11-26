@@ -1,0 +1,315 @@
+/*
+ * Top of the product page (marketplace style): image | what it is | buy box. Shared by the store
+ * and the live preview of the backoffice product form, so both look the same.
+ */
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(260px, 310px);
+  align-items: start;
+  gap: 28px;
+  padding: 24px;
+  border-radius: 14px;
+  background: #fff;
+  color: #1f2430;
+}
+.showcase-media {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #f7f8fa;
+  overflow: hidden;
+}
+.showcase-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 16px;
+}
+.showcase-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.showcase-meta {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7380;
+}
+.showcase-meta span::before {
+  content: '|';
+  margin: 0 8px;
+  color: #c4c9d1;
+}
+.showcase-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1f2430;
+  overflow-wrap: anywhere;
+}
+.showcase-brand {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7380;
+}
+.showcase-flag {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #ff7733;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+.showcase-flag.is-out {
+  background: #6b7380;
+}
+.showcase-price {
+  margin: 4px 0 0;
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1;
+  color: #1f2430;
+}
+.showcase-price sup {
+  margin-left: 2px;
+  font-size: 16px;
+  vertical-align: 14px;
+}
+.showcase-price small {
+  font-size: 15px;
+  color: #6b7380;
+}
+.showcase-price-note {
+  margin: 0;
+  font-size: 14px;
+  color: #00a650;
+}
+.showcase-description {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.showcase-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+.showcase-facts h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.showcase-facts ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.showcase-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #3483fa;
+  text-decoration: none;
+  cursor: pointer;
+}
+.showcase-link:hover {
+  text-decoration: underline;
+}
+
+/* Buy box */
+.showcase-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+.showcase-delivery {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.showcase-delivery p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+.showcase-delivery svg {
+  flex: none;
+  margin-top: 2px;
+  color: #6b7380;
+}
+.showcase-delivery span {
+  display: grid;
+  gap: 2px;
+}
+.showcase-delivery small {
+  font-size: 12.5px;
+  color: #6b7380;
+}
+.showcase-delivery .is-free {
+  color: #00a650;
+}
+.showcase-stock {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.showcase-stock.is-few {
+  color: #1f2430;
+}
+.showcase-stock.is-out {
+  color: #b4473a;
+}
+.showcase-buy {
+  display: grid;
+  gap: 10px;
+}
+.showcase-buy .flow-button {
+  width: 100%;
+}
+.showcase-seller {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid #eef0f3;
+  list-style: none;
+  font-size: 13px;
+  color: #6b7380;
+}
+.showcase-seller li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.showcase-seller strong {
+  color: #3483fa;
+  font-weight: 600;
+}
+.showcase-seller svg {
+  flex: none;
+}
+
+@media (max-width: 1100px) {
+  .showcase {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .showcase-box {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 720px) {
+  .showcase {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+  .showcase-media {
+    position: static;
+  }
+}
+
+/* Backoffice preview: the same block, framed and labelled. */
+.showcase-preview {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 2px dashed #b9cdf0;
+  border-radius: 14px;
+  background: #eef3fb;
+}
+.showcase-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.showcase-preview-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #00265d;
+}
+.showcase-preview-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #59616e;
+}
+.showcase-preview-off {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e5;
+  font-size: 13px;
+  font-weight: 600;
+  color: #8a4b00;
+}
+.showcase-preview .showcase-buy button:disabled {
+  cursor: not-allowed;
+}
+
+/* Narrow places (the preview beside the backoffice form): image | info, buy box below in two parts. */
+@container (max-width: 760px) {
+  .showcase {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 14px;
+    padding: 14px;
+  }
+  .showcase-media {
+    position: static;
+  }
+  .showcase-title {
+    font-size: 17px;
+  }
+  .showcase-price {
+    font-size: 28px;
+  }
+  .showcase-price sup {
+    font-size: 13px;
+    vertical-align: 10px;
+  }
+  .showcase-description,
+  .showcase-facts ul {
+    font-size: 13px;
+  }
+  .showcase-facts h3 {
+    font-size: 14px;
+  }
+  .showcase-box {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+    padding: 12px;
+  }
+  .showcase-seller {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    font-size: 12px;
+  }
+  .showcase-delivery,
+  .showcase-stock {
+    font-size: 13px;
+  }
+}

@@ -35,6 +35,9 @@
                 <td style="padding:6px 0;border-bottom:1px solid #e5e8ee;text-align:right;">{{ $money($line['lineTotal'] ?? $line['unitPrice'] * $line['quantity']) }}</td>
             </tr>
         @endforeach
+        @if(($order['delivery']['method'] ?? null) === 'AGENCY')
+            <tr><td style="padding:6px 0;">Envío por {{ $order['delivery']['agency'] }} a {{ $order['delivery']['city'] }}</td><td style="padding:6px 0;text-align:right;">Pago en destino</td></tr>
+        @endif
         @if(($order['delivery']['cost'] ?? '0.00') !== '0.00')
             <tr><td style="padding:6px 0;">Envío</td><td style="padding:6px 0;text-align:right;">{{ $money($order['delivery']['cost']) }}</td></tr>
         @endif

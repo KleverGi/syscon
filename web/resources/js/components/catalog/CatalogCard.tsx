@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import cartIcon from '../../../images/catalog/cart.svg';
 import { money } from '../../state';
-import { useConfirmAdd } from '../cart/AddToCartDialog';
+import { QuickAddButton } from '../cart/QuickAddButton';
 import type { Product } from '../../types';
 import { ProductImage } from '../ProductImage';
 import { isServicePlan, planInquiryUrl, planPriceSuffix } from '../../lib/servicePlans';
@@ -9,7 +9,6 @@ import '../../../css/products.css';
 
 /** Product card of Figma "Client / Productos" (3-column catalog grid). */
 export function CatalogCard({ product }: { product: Product }) {
-  const add = useConfirmAdd();
   const url = `/producto/${product.id}`;
   const out = product.stock < 1;
   const origin = [product.category, product.brand].filter(Boolean).join(' / ');
@@ -43,15 +42,11 @@ export function CatalogCard({ product }: { product: Product }) {
               Consultar
             </Link>
           ) : (
-            <button
-              type="button"
+            <QuickAddButton
+              product={product}
               className="catalog-card-add"
-              onClick={() => add(product)}
-              disabled={out}
-              aria-label={`Agregar ${product.name} al carrito`}
-            >
-              <img src={cartIcon} alt="" /> Agregar
-            </button>
+              icon={<img src={cartIcon} alt="" />}
+            />
           )}
         </div>
       </div>

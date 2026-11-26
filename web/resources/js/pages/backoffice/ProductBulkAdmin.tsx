@@ -4,21 +4,28 @@ import { PageHeader } from '../../components/backoffice/PageHeader';
 import { StatCard } from '../../components/backoffice/StatCard';
 import { Pagination } from '../../components/shared/Pagination';
 import { paginate } from '../../lib/catalog';
-import { downloadCsv } from '../../lib/csv';
+import { ClassificationGuide } from '../../components/backoffice/ClassificationGuide';
+import { ExportButtons } from '../../components/backoffice/ExportButtons';
+import { guideSheets } from '../../lib/productGuide';
+import { ProductCell } from '../../components/backoffice/ProductCell';
+import { parseCsv } from '../../lib/csv';
 import {
   MAX_IMPORT_ROWS,
   previewProductImport,
   productCsvColumns,
-  productCsvTemplate,
-  productsToCsv,
+  productsReport,
+  productsTable,
+  productTemplate,
   type ImportPreview,
   type ImportRow,
 } from '../../lib/productCsv';
+import { downloadExcel, readExcel } from '../../lib/spreadsheet';
 import { api } from '../../services/api';
 import { money } from '../../state';
 import { useData, ErrorBox, Loading } from '../../ui';
 
-const MAX_FILE_BYTES = 1_000_000;
+// Excel files are bigger than CSV: the embedded photos of an exported catalog add weight.
+const MAX_FILE_BYTES = 10_000_000;
 const PAGE_SIZE = 20;
 
 type Outcome = { status: 'ok' } | { status: 'error'; message: string };
@@ -64,11 +71,27 @@ export function ProductBulkAdmin() {
     if (!file) return;
     setFileName(file.name);
     if (file.size > MAX_FILE_BYTES) {
-      setFileError('El archivo supera 1 MB. Divídelo en partes más pequeñas.');
+      setFileError('El archivo supera 10 MB. Divídelo en partes más pequeñas.');
+      return;
+    }
+    const name = file.name.toLowerCase();
+    let table: string[][];
+    try {
+      // CSV is still read so files saved before the change to Excel keep working.
+      if (name.endsWith('.xlsx')) table = await readExcel(file);
+      else if (name.endsWith('.csv')) table = parseCsv(await file.text());
+      else {
+        setFileError('Sube un archivo de Excel (.xlsx). Descarga la plantilla si no tienes uno.');
+        return;
+      }
+    } catch {
+      setFileError(
+        'No se pudo leer el archivo. Verifica que sea un Excel (.xlsx) válido y que no tenga contraseña.',
+      );
       return;
     }
     const published = (catalog.data ?? []).map((product) => product.sku);
-    setPreview(previewProductImport(await file.text(), published));
+    setPreview(previewProductImport(table, published));
   };
 
   const valid = preview?.rows.filter((row) => !row.errors.length) ?? [];
@@ -110,59 +133,66 @@ export function ProductBulkAdmin() {
       <CatalogToolsNav />
       <PageHeader
         title="Importar / exportar productos"
-        description="Importa o descarga productos mediante archivos CSV. Si el SKU ya existe, se actualiza ese producto; el stock del archivo representa unidades físicas."
+        description="Importa productos desde Excel y descarga el catálogo en Excel o PDF. Si el código de producto ya existe, se actualiza ese producto; si lo dejas vacío, se genera solo; el stock del archivo representa unidades físicas."
       />
       <div className="bo-two-columns">
         <section className="bo-card" aria-labelledby="export-title">
           <h2 id="export-title">Exportar</h2>
           <p className="muted">
-            Descarga todos los productos en el formato de importación. La columna stock contiene
-            unidades físicas, antes de descontar reservas.
+            Elige el formato: <strong>Excel</strong> trae todos los productos con su foto en el
+            formato de importación (puedes editarlo y volver a importarlo); <strong>PDF</strong> es
+            un listado con foto para imprimir o compartir. La columna stock contiene unidades
+            físicas, antes de descontar reservas.
           </p>
           {catalog.loading ? (
             <Loading />
           ) : catalog.error ? (
             <ErrorBox message={catalog.error} retry={catalog.reload} />
           ) : (
-            <div className="form-actions">
-              <button
-                type="button"
-                className="button button-primary"
+            <div className="form-stack">
+              <ExportButtons
+                basename="catalogo-syscon"
+                label={`Catálogo (${catalog.data?.length ?? 0}) en`}
+                primary
                 disabled={!catalog.data?.length}
-                onClick={() =>
-                  downloadCsv('catalogo-syscon.csv', productsToCsv(catalog.data ?? []))
+                table={(format) =>
+                  format === 'pdf'
+                    ? productsReport(catalog.data ?? [])
+                    : productsTable(catalog.data ?? [])
                 }
-              >
-                Descargar catálogo ({catalog.data?.length ?? 0})
-              </button>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => downloadCsv('plantilla-productos.csv', productCsvTemplate())}
-              >
-                Descargar plantilla
-              </button>
+              />
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() =>
+                    downloadExcel('plantilla-productos.xlsx', productTemplate(), guideSheets())
+                  }
+                >
+                  Descargar plantilla (Excel)
+                </button>
+              </div>
             </div>
           )}
         </section>
         <section className="bo-card" aria-labelledby="import-title">
           <h2 id="import-title">Importar</h2>
           <p className="muted">
-            CSV en UTF-8 separado por punto y coma o coma, con cabecera. Columnas obligatorias:{' '}
-            <code>sku, name, price, stock</code>; opcionales:{' '}
-            <code>{productCsvColumns.slice(4).join(', ')}</code>. Máximo {MAX_IMPORT_ROWS} filas.
+            <code>name, price, stock</code>; opcionales: <code>sku</code> (código; vacío = se
+            genera), <code>{productCsvColumns.slice(4).join(', ')}</code>. Máximo {MAX_IMPORT_ROWS}{' '}
+            filas. La plantilla trae una guía de clasificación en sus otras hojas.
           </p>
           <label className="field">
-            Archivo CSV
+            Archivo de Excel
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv"
               onChange={readFile}
               disabled={running || catalog.loading}
             />
           </label>
           {catalog.loading && (
-            <p className="muted">Cargando el catálogo para detectar SKU existentes…</p>
+            <p className="muted">Cargando el catálogo para detectar códigos existentes…</p>
           )}
           {fileError && <ErrorBox message={fileError} />}
         </section>
@@ -201,7 +231,7 @@ export function ProductBulkAdmin() {
                       onChange={(event) => setAccepted(event.target.checked)}
                     />
                     <span>
-                      Entiendo que las {updates} filas con SKU existente reemplazarán nombre,
+                      Entiendo que las {updates} filas con código existente reemplazarán nombre,
                       precio, stock, imagen, categoría, marca y estado, y que el stock no genera
                       movimientos de inventario.
                     </span>
@@ -293,16 +323,19 @@ export function ProductBulkAdmin() {
                         <tr key={row.line}>
                           <td className="num">{row.line}</td>
                           <td>
-                            <strong>{row.input.name || '—'}</strong>
-                            <small>
-                              SKU {row.input.sku || '—'}
-                              {!row.input.active && ' · no publicado'}
-                            </small>
-                            {messages.map((message) => (
-                              <small key={message} className="field-error">
-                                {message}
+                            <ProductCell product={{ ...row.input, name: row.input.name || '—' }}>
+                              <strong>{row.input.name || '—'}</strong>
+                              <small>
+                                Código {row.input.sku || '—'}
+                                {row.generatedSku && ' (generado)'}
+                                {!row.input.active && ' · no publicado'}
                               </small>
-                            ))}
+                              {messages.map((message) => (
+                                <small key={message} className="field-error">
+                                  {message}
+                                </small>
+                              ))}
+                            </ProductCell>
                           </td>
                           <td>
                             {row.input.category ?? '—'}
@@ -328,6 +361,7 @@ export function ProductBulkAdmin() {
           )}
         </section>
       )}
+      <ClassificationGuide />
     </>
   );
 }

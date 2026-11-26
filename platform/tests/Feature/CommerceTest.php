@@ -52,7 +52,7 @@ class CommerceTest extends TestCase
     private const BILLING = ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana Quispe'];
 
     /** Retiro en tienda: la entrega más simple que acepta la creación de pedidos. */
-    private const PICKUP = ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321'];
+    private const PICKUP = ['method' => 'PICKUP', 'contactName' => 'Ana Quispe', 'contactPhone' => '987654321', 'recipientDocument' => '12345678'];
 
     /** RUC con dígito verificador válido (módulo 11). */
     private const RUC = '20123456786';
@@ -477,7 +477,7 @@ class CommerceTest extends TestCase
         $h = $this->token();
         $p = $this->product(10);
         $items = [['productId' => $p['id'], 'quantity' => 2]];
-        $home = ['method' => 'DELIVERY', 'contactName' => 'Ana Quispe', 'contactPhone' => '987 654 321', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores', 'reference' => 'Frente al parque', 'cost' => '0.01'];
+        $home = ['method' => 'DELIVERY', 'contactName' => 'Ana Quispe', 'contactPhone' => '987 654 321', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores', 'reference' => 'Frente al parque', 'cost' => '0.01', 'recipientDocument' => '12345678'];
         $this->getJson('/api/orders/delivery-options')->assertOk()->assertJsonPath('data.delivery.enabled', false)->assertJsonPath('data.pickup.address', 'Av. Principal 100, Lima');
         // Sin tarifa configurada el envío no está disponible.
         $this->postJson('/api/orders', ['items' => $items, 'billing' => self::BILLING, 'delivery' => $home], $h)->assertUnprocessable();

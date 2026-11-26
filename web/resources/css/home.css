@@ -737,3 +737,77 @@ input:focus-visible {
     bottom: auto;
   }
 }
+
+/* Staff in the store: a coloured band with a large way back to their work panel. */
+.back-to-panel {
+  background: linear-gradient(90deg, #ff7a18 0%, #ffb100 55%, #ffcf33 100%);
+  color: #2b1700;
+}
+.back-to-panel-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.back-to-panel-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.back-to-panel-text strong {
+  margin-right: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #2b1700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffd25a;
+}
+.back-to-panel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: #00265d;
+  box-shadow: 0 6px 18px rgb(0 38 93 / 0.35);
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.back-to-panel-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgb(0 38 93 / 0.45);
+  color: #fff;
+}
+.back-to-panel-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.store-menu-panel {
+  margin: 8px 0;
+  padding: 14px 16px !important;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ff7a18, #ffb100);
+  font-weight: 800 !important;
+  color: #2b1700 !important;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .back-to-panel-text {
+    font-size: 13px;
+  }
+  .back-to-panel-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

@@ -16,7 +16,7 @@ import { ArrowRightIcon, CartIcon, HeadsetIcon, SearchIcon, ShieldIcon } from '.
 import { catalogParams, groupProducts } from '../lib/catalog';
 import { api } from '../services/api';
 import { money } from '../state';
-import { useConfirmAdd } from '../components/cart/AddToCartDialog';
+import { QuickAddButton } from '../components/cart/QuickAddButton';
 import type { Product } from '../types';
 import { useData, ErrorBox, Loading, Empty } from '../ui';
 import '../../css/categories.css';
@@ -53,7 +53,6 @@ const campaignTags = ['EXPLORA EL CATÁLOGO', 'PARA TU NEGOCIO', 'PRODUCTOS DISP
 
 /** Compact product card of the category rows (SKU, availability, price and actions). */
 function ShowcaseCard({ product }: { product: Product }) {
-  const add = useConfirmAdd();
   const url = `/producto/${product.id}`;
   const available = product.stock > 0;
   return (
@@ -77,14 +76,7 @@ function ShowcaseCard({ product }: { product: Product }) {
         {isServicePlan(product) ? (
           <Link to={planInquiryUrl(product)}>Consultar</Link>
         ) : (
-          <button
-            type="button"
-            onClick={() => add(product)}
-            disabled={!available}
-            aria-label={`Agregar ${product.name} al carrito`}
-          >
-            <CartIcon size={14} /> Agregar
-          </button>
+          <QuickAddButton product={product} icon={<CartIcon size={14} />} />
         )}
       </div>
     </article>
@@ -93,9 +85,12 @@ function ShowcaseCard({ product }: { product: Product }) {
 
 /** Figma "Client / Categorías", fed by the categories, brands and products of the catalog. */
 export function Categories() {
-  const { data, loading, error, reload } = useData(api.products);
+  const { data, loading, error, reload } = useData(api.storeProducts);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  // "Guía de búsqueda": category first, then only the brands that category has.
+  const [guideCategory, setGuideCategory] = useState('');
+  const [guideBrand, setGuideBrand] = useState('');
   const summary = useMemo(() => {
     const products = data ?? [];
     const categories = groupProducts(products, 'category');
@@ -112,6 +107,14 @@ export function Categories() {
           .slice(0, 4),
     };
   }, [data]);
+  const guideBrands = guideCategory ? summary.brandsOf(guideCategory) : summary.brands;
+  const guide = (event: FormEvent) => {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (guideCategory) params.set(catalogParams.category, guideCategory);
+    if (guideBrand) params.set(catalogParams.brand, guideBrand);
+    navigate(params.size ? `/catalogo?${params.toString()}` : '/catalogo');
+  };
   const search = (event: FormEvent) => {
     event.preventDefault();
     const value = query.trim();
@@ -131,7 +134,7 @@ export function Categories() {
           </nav>
           {data && (
             <span className="categories-crumb-tag">
-              <i aria-hidden="true" /> SYSCON // {summary.categories.length} CATEGORÍAS DE CATÁLOGO
+              <i aria-hidden="true" /> SYSCON // CATEGORÍAS DE CATÁLOGO
             </span>
           )}
         </div>
@@ -163,6 +166,48 @@ export function Categories() {
               <img src={searchButtonIcon} alt="" /> Buscar
             </button>
           </form>
+          {summary.categories.length > 0 && (
+            <form
+              className="categories-guide"
+              onSubmit={guide}
+              aria-labelledby="categories-guide-title"
+            >
+              <p id="categories-guide-title">
+                <strong>Guía de búsqueda</strong> Elige una categoría y, si quieres, una marca.
+              </p>
+              <label>
+                <span>1. Categoría</span>
+                <select
+                  value={guideCategory}
+                  onChange={(event) => {
+                    setGuideCategory(event.target.value);
+                    setGuideBrand('');
+                  }}
+                >
+                  <option value="">Todas las categorías</option>
+                  {summary.categories.map((category) => (
+                    <option key={category.name} value={category.name}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>2. Marca</span>
+                <select value={guideBrand} onChange={(event) => setGuideBrand(event.target.value)}>
+                  <option value="">Todas las marcas</option>
+                  {guideBrands.map((brand) => (
+                    <option key={brand.name} value={brand.name}>
+                      {brand.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit">
+                Ver productos <ArrowRightIcon size={16} />
+              </button>
+            </form>
+          )}
           {summary.categories.length > 0 && (
             <div className="categories-quick">
               <span>FILTRO RÁPIDO:</span>
@@ -228,7 +273,7 @@ export function Categories() {
                         </span>
                         <span className="category-tile-tag">
                           <img src={categoryIcon(category.name)} alt="" />
-                          {brands.length} {brands.length === 1 ? 'MARCA' : 'MARCAS'}
+                          CATEGORÍA
                         </span>
                         <strong>{category.name}</strong>
                         <span className="category-tile-text">

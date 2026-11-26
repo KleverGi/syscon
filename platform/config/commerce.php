@@ -13,12 +13,14 @@ return [
     // Cuenta genérica para ventas directas sin cliente registrado (no recibe correos ni inicia sesión).
     'walk_in_email' => env('WALK_IN_EMAIL', 'mostrador@syscon.local'),
     'admin_email' => env('ADMIN_EMAIL'), 'admin_password' => env('ADMIN_PASSWORD'),
-    // Entrega: el retiro en tienda es gratuito; el envío a domicilio solo se ofrece con DELIVERY_FEE.
+    // Entrega: retiro en tienda (gratis) o envío a provincia por agencia de transporte, con el flete
+    // pagado en destino. El envío a domicilio solo existe si se configura DELIVERY_FEE.
     'delivery' => [
         'pickup_address' => env('PICKUP_ADDRESS', ''), 'pickup_hours' => env('PICKUP_HOURS', ''),
         'fee' => env('DELIVERY_FEE', ''), 'areas' => env('DELIVERY_AREAS', ''),
+        'agency' => (bool) env('AGENCY_SHIPPING', true),
+        'agencies' => env('SHIPPING_AGENCIES', 'Shalom,Olva Courier,Marvisur,Cruz del Sur Cargo'),
     ],
-    // Reserva de stock de un pedido impago: al vencer se libera (0 desactiva el vencimiento).
     // Minutos para pagar una compra; luego el intento vence solo. No reserva stock. 0 = sin vencimiento.
     'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 60)],
     // Texto que ve el cliente en su solicitud de pago manual (cuentas, CCI, a quién avisar).

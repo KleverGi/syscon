@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventory;
 
+use App\Modules\Catalog\CatalogService;
 use App\Modules\Orders\OrderService;
 use App\Support\Api;
 use Illuminate\Http\Request;
@@ -18,6 +19,9 @@ use Illuminate\Support\Str;
  */
 class InventoryController
 {
+    /** Categoría de los útiles de uso interno: nunca se publican en la tienda. */
+    public const SUPPLIES = 'Útiles internos';
+
     private const PAGE = ['page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100'];
 
     public function purchases(Request $r)
@@ -74,6 +78,10 @@ class InventoryController
 
     public function storeInternalUse(Request $r)
     {
+        // Varios productos a la vez ("lista de retiro"): se registran todos o ninguno.
+        if ($r->has('items')) {
+            return $this->storeInternalUses($r);
+        }
         $data = $r->validate(['productId' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:100000', 'reason' => 'required|string|min:3|max:255']);
 
         return DB::transaction(function () use ($r, $data) {
@@ -88,6 +96,74 @@ class InventoryController
 
             return Api::ok('Retiro registrado: ya no está disponible para la venta', self::internalUseView($row), 201);
         }, 3);
+    }
+
+    /**
+     * Retiro de una lista de productos con un mismo motivo. Es atómico: si a uno le falta stock
+     * disponible no se retira ninguno, y el mensaje dice cuál.
+     */
+    private function storeInternalUses(Request $r)
+    {
+        $data = $r->validate(['items' => 'required|array|min:1|max:100', 'items.*.productId' => 'required|uuid|distinct',
+            'items.*.quantity' => 'required|integer|min:1|max:100000', 'items.*.unpublish' => 'sometimes|boolean',
+            'reason' => 'required|string|min:3|max:255'],
+            ['items.*.productId.distinct' => 'Un producto aparece dos veces en la lista.']);
+        $items = collect($data['items'])->sortBy('productId')->values();
+
+        $views = DB::transaction(function () use ($r, $data, $items) {
+            $ids = [];
+            // Orden estable al bloquear: dos retiros a la vez no se bloquean entre sí.
+            foreach ($items as $item) {
+                $p = DB::table('products')->where('id', $item['productId'])->lockForUpdate()->first();
+                abort_unless($p, 404, 'Producto no encontrado');
+                $available = max(0, $p->stock - $p->reserved);
+                abort_if($item['quantity'] > $available, 409, "{$p->name}: solo hay $available unidades disponibles (las reservadas por pedidos no se pueden retirar)");
+                $id = (string) Str::uuid();
+                DB::table('internal_uses')->insert(['id' => $id, 'product_id' => $p->id, 'quantity' => $item['quantity'], 'reason' => trim($data['reason']),
+                    'created_by' => $r->user()->id, 'created_at' => now()]);
+                // "Sacar del catálogo": además del retiro, el producto deja de publicarse en la tienda.
+                DB::table('products')->where('id', $p->id)->update(['stock' => $p->stock - $item['quantity'], 'updated_at' => now()]
+                    + (! empty($item['unpublish']) ? ['active' => false] : []));
+                $ids[] = $id;
+            }
+
+            return DB::table('internal_uses')->join('products', 'products.id', '=', 'internal_uses.product_id')->join('users', 'users.id', '=', 'internal_uses.created_by')
+                ->whereIn('internal_uses.id', $ids)->get(['internal_uses.*', 'products.sku', 'products.name', 'products.cost', 'users.email'])
+                ->map(fn ($row) => self::internalUseView($row))->values()->all();
+        }, 3);
+
+        return Api::ok('Retiro registrado: '.count($views).' productos ya no están disponibles para la venta', ['items' => $views], 201);
+    }
+
+    /**
+     * Útiles y otros productos de uso interno (cintas, cintillos, papel…): no se publican ni se
+     * venden, solo se llevan en el inventario para retirarlos. Con un nombre que ya existe se suma
+     * al stock de ese útil en vez de crear otro.
+     */
+    public function storeInternalSupply(Request $r, CatalogService $catalog)
+    {
+        $data = $r->validate(['name' => 'required|string|min:2|max:120', 'quantity' => 'required|integer|min:1|max:100000']);
+        $name = preg_replace('/\s+/u', ' ', trim($data['name']));
+
+        return DB::transaction(function () use ($name, $data, $catalog) {
+            // Compared in PHP: SQLite's LOWER() leaves accented letters (Ú, Ñ…) as they are.
+            $category = DB::table('categories')->get(['id', 'name'])->first(fn ($c) => mb_strtolower($c->name) === mb_strtolower(self::SUPPLIES))?->id;
+            $match = $category ? DB::table('products')->where('category_id', $category)->get(['id', 'name'])
+                ->first(fn ($p) => mb_strtolower($p->name) === mb_strtolower($name)) : null;
+            $existing = $match ? DB::table('products')->where('id', $match->id)->lockForUpdate()->first() : null;
+            if ($existing) {
+                DB::table('products')->where('id', $existing->id)->update(['stock' => $existing->stock + $data['quantity'], 'updated_at' => now()]);
+
+                return Api::ok("Se sumaron {$data['quantity']} a {$existing->name}", $catalog->get($existing->id));
+            }
+            $next = DB::table('products')->where('sku', 'like', 'UTI-%')->count() + 1;
+            do {
+                $sku = sprintf('UTI-%03d', $next++);
+            } while (DB::table('products')->where('sku', $sku)->exists());
+            $product = $catalog->upsert(['sku' => $sku, 'name' => $name, 'price' => 0, 'stock' => $data['quantity'], 'category' => self::SUPPLIES, 'active' => false]);
+
+            return Api::ok("Útil agregado: {$name}", $product, 201);
+        });
     }
 
     private static function purchaseView(object $p): array

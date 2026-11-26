@@ -20,6 +20,14 @@ export function productInquiryUrl(product: Pick<Product, 'name' | 'sku'>) {
   return `/contacto?${new URLSearchParams({ producto: product.name, sku: product.sku })}#formulario`;
 }
 
+/**
+ * What the store shows customers: published products with units available. A product that
+ * runs out leaves the store by itself and comes back when its stock is raised again; the back
+ * office keeps seeing it.
+ */
+export const inStore = (product: Pick<Product, 'active' | 'stock'>) =>
+  product.active && product.stock > 0;
+
 /** Groups the catalog by category or brand, most populated first. */
 export function groupProducts(products: Product[], key: 'category' | 'brand'): CatalogGroup[] {
   const counts = new Map<string, number>();
@@ -269,4 +277,31 @@ export function relatedSearches(products: Product[], query: string, limit = 8): 
   for (const product of nearby) add(product.category);
   for (const product of pool) add(product.brand);
   return [...terms.values()].slice(0, limit);
+}
+
+export type BrandGroup<T> = { brand: string | null; products: T[] };
+
+/** Orders products so those of the same brand sit together: brands A–Z, unbranded last. */
+export function sortByBrand<T extends { brand: string | null; name: string }>(products: T[]) {
+  return [...products].sort((a, b) => {
+    if (a.brand !== b.brand) {
+      if (!a.brand) return 1;
+      if (!b.brand) return -1;
+      return a.brand.localeCompare(b.brand, 'es');
+    }
+    return a.name.localeCompare(b.name, 'es');
+  });
+}
+
+/** Products split by brand, in the order of `sortByBrand`. */
+export function groupByBrand<T extends { brand: string | null; name: string }>(
+  products: T[],
+): BrandGroup<T>[] {
+  const groups: BrandGroup<T>[] = [];
+  for (const product of sortByBrand(products)) {
+    const last = groups.at(-1);
+    if (last && last.brand === product.brand) last.products.push(product);
+    else groups.push({ brand: product.brand, products: [product] });
+  }
+  return groups;
 }

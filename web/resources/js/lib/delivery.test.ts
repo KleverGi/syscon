@@ -4,6 +4,7 @@ import {
   checkoutAttemptKey,
   deliveryCost,
   deliveryFromProfile,
+  splitDeliveryErrors,
   deliveryPayload,
   deliveryRows,
   forgetCheckoutAttempt,
@@ -22,6 +23,11 @@ const pickup: DeliveryForm = {
   address: '',
   district: '',
   reference: '',
+  agency: '',
+  otherAgency: '',
+  department: '',
+  city: '',
+  recipientDocument: '12345678',
 };
 const home: DeliveryForm = {
   ...pickup,
@@ -59,6 +65,10 @@ describe('delivery', () => {
       address: null,
       district: null,
       reference: null,
+      agency: null,
+      department: null,
+      city: null,
+      recipientDocument: '12345678',
     });
     expect(deliveryPayload({ ...home, reference: '  ' }).reference).toBeNull();
   });
@@ -80,14 +90,30 @@ describe('delivery', () => {
       deliveryCost('PICKUP', { ...options, pickup: { ...options.pickup, enabled: false } }),
     ).toBeNull();
   });
-  it('prefills the contact from the profile and describes old orders', () => {
+  it('fills who picks up only from what the account saved, and describes old orders', () => {
+    const typed = deliveryFromProfile({ firstName: 'Ana', lastName: 'Quispe', phone: '987654321' });
+    expect([typed.contactName, typed.contactPhone, typed.recipientDocument]).toEqual(['', '', '']);
     expect(
-      deliveryFromProfile({ firstName: 'Ana', lastName: 'Quispe', phone: '987654321' }),
+      deliveryFromProfile({
+        firstName: 'Rosa',
+        pickupContact: {
+          contactName: 'Ana Quispe',
+          contactPhone: '987654321',
+          recipientDocument: '12345678',
+        },
+      }),
     ).toEqual(pickup);
+    const errors = splitDeliveryErrors({ contactName: 'a', recipientDocument: 'b', agency: 'c' });
+    expect(Object.keys(errors.contact)).toEqual(['contactName', 'recipientDocument']);
+    expect(Object.keys(errors.place)).toEqual(['agency']);
     expect(deliveryRows(null)[0].value).toMatch(/asesor/);
     expect(
       deliveryRows({ ...deliveryPayload(home), cost: '15.00' }).map((row) => row.label),
-    ).toEqual(['Entrega', 'Contacto', 'Dirección']);
+    ).toEqual(['Entrega', 'Contacto', 'Dirección', 'DNI de quien recoge']);
+    expect(deliveryRows({ ...deliveryPayload(pickup), cost: '0.00' }).at(-1)).toEqual({
+      label: 'DNI de quien retira',
+      value: '12345678',
+    });
   });
   it('reuses the idempotency key while the payload is the same', () => {
     const store = memory();
@@ -98,5 +124,89 @@ describe('delivery', () => {
     expect(changed).not.toBe(first);
     forgetCheckoutAttempt(store);
     expect(checkoutAttemptKey({ items: 2 }, store)).not.toBe(changed);
+  });
+});
+
+describe('envío a provincia por agencia', () => {
+  const agencyOptions: DeliveryOptions = {
+    ...options,
+    agency: {
+      enabled: true,
+      cost: '0.00',
+      paysAtDestination: true,
+      agencies: ['Shalom', 'Olva Courier'],
+      departments: ['Arequipa', 'Puno'],
+    },
+  };
+  const agency: DeliveryForm = {
+    ...pickup,
+    method: 'AGENCY',
+    agency: 'Shalom',
+    department: 'Arequipa',
+    city: ' Arequipa ',
+    address: 'Agencia Shalom Av. Parra',
+    recipientDocument: '1234 5678',
+  };
+
+  it('charges nothing here: the freight is paid at destination', () => {
+    expect(deliveryCost('AGENCY', agencyOptions)).toBe(0);
+    expect(deliveryCost('AGENCY', options)).toBeNull();
+  });
+
+  it('asks for the agency, the destination and the DNI of who picks it up', () => {
+    expect(validateDelivery(agency, agencyOptions)).toEqual({});
+    const errors = validateDelivery(
+      { ...pickup, method: 'AGENCY', recipientDocument: '' },
+      agencyOptions,
+    );
+    expect(Object.keys(errors).sort()).toEqual(
+      ['address', 'agency', 'city', 'department', 'recipientDocument'].sort(),
+    );
+    // The store also asks for the DNI of who picks up.
+    expect(
+      validateDelivery({ ...pickup, recipientDocument: '12' }, options).recipientDocument,
+    ).toMatch(/quien retira/);
+    expect(
+      validateDelivery({ ...agency, agency: 'Otra', otherAgency: '' }, agencyOptions).otherAgency,
+    ).toBeTruthy();
+  });
+
+  it('sends the agency data and "Otra" as the written name', () => {
+    expect(
+      deliveryPayload({ ...agency, agency: 'Otra', otherAgency: ' Flores  Hnos ' }),
+    ).toMatchObject({
+      method: 'AGENCY',
+      agency: 'Flores Hnos',
+      department: 'Arequipa',
+      city: 'Arequipa',
+      district: null,
+      recipientDocument: '12345678',
+    });
+    expect(deliveryPayload(pickup)).toMatchObject({
+      agency: null,
+      recipientDocument: '12345678',
+      address: null,
+    });
+  });
+
+  it('shows the agency and destination in the order', () => {
+    const rows = deliveryRows({
+      method: 'AGENCY',
+      contactName: 'Ana',
+      contactPhone: '987654321',
+      agency: 'Shalom',
+      address: 'Agencia Av. Parra',
+      city: 'Arequipa',
+      department: 'Arequipa',
+      recipientDocument: '12345678',
+    });
+    expect(rows.map((row) => row.label)).toEqual([
+      'Entrega',
+      'Contacto',
+      'Agencia',
+      'Destino',
+      'DNI de quien recoge',
+    ]);
+    expect(rows[2].value).toContain('flete pagado en destino');
   });
 });

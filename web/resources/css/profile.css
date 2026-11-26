@@ -128,3 +128,19 @@
     flex-wrap: wrap;
   }
 }
+
+/* "Eliminar cuenta": a request the superadmin reviews. */
+.profile-delete {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.profile-delete .profile-form {
+  align-self: stretch;
+}
+.profile-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

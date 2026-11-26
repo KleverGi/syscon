@@ -148,6 +148,58 @@
   gap: 10px;
   flex-shrink: 0;
 }
+.bo-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.bo-export .field-error {
+  flex-basis: 100%;
+}
+.bo-product-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bo-product-cell > div {
+  min-width: 0;
+}
+.bo-product-cell strong,
+.bo-product-cell small {
+  display: block;
+}
+.bo-product-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 8px;
+  background: #fff;
+}
+.bo-product-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.bo-product-thumb .image-fallback {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.bo-product-thumb .image-fallback img {
+  width: 26px;
+  height: 26px;
+}
+.bo-product-thumb .image-fallback small {
+  font-size: 9px;
+  line-height: 11px;
+}
 .bo-card {
   margin-bottom: var(--syscon-space-6);
   padding: var(--syscon-card-padding);
@@ -1743,4 +1795,622 @@
   border: 1px solid var(--syscon-border-default);
   border-radius: 8px;
   background: #f6f8fb;
+}
+
+/* A customer asked to delete the account: the superadmin has to answer. */
+.users-table .users-deletion {
+  color: #b42318;
+  font-weight: 600;
+}
+
+/* Categorías y marcas: category cards and the chosen category's products by brand. */
+.bo-category-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bo-category-cards button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 0 14px;
+  overflow: hidden;
+  text-align: left;
+  color: var(--syscon-text-primary);
+  background: #fff;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.bo-category-cards button:hover {
+  border-color: #0d6fd1;
+  box-shadow: 0 6px 18px rgb(15 40 80 / 12%);
+  transform: translateY(-2px);
+}
+.bo-category-cards button[aria-pressed='true'] {
+  border-color: #00265d;
+  box-shadow: 0 0 0 2px #00265d;
+}
+.bo-category-cards button:focus-visible {
+  outline: 3px solid #0d6fd1;
+  outline-offset: 2px;
+}
+.bo-category-cards strong,
+.bo-category-cards small {
+  padding: 0 14px;
+}
+.bo-category-cards strong {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.bo-category-cards small {
+  color: var(--syscon-text-secondary);
+  font-size: 13px;
+}
+.bo-category-media {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  overflow: hidden;
+  background: #eef3f9;
+}
+.bo-category-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bo-category-media img.bo-category-icon {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+.bo-scroll-target {
+  scroll-margin-top: 90px;
+}
+.bo-brand-group + .bo-brand-group {
+  margin-top: 24px;
+}
+.bo-brand-group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 12px;
+  padding-bottom: 8px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--syscon-border-default);
+}
+.bo-brand-group h3 small {
+  color: var(--syscon-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.bo-product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bo-product-grid li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 12px;
+}
+.bo-product-grid small {
+  color: var(--syscon-text-secondary);
+  font-size: 12px;
+}
+.bo-product-grid-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 130px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 8px;
+}
+.bo-product-grid-media img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.bo-product-grid-media .image-fallback {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+}
+.bo-product-grid-media .image-fallback img {
+  width: 48px;
+  height: 48px;
+}
+.bo-product-grid-price {
+  font-weight: 700;
+}
+.bo-product-grid .link-button {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+/* Productos: heading before each brand in the list. */
+.data-table .bo-brand-row th {
+  padding: 10px 12px;
+  color: #00265d;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  background: #eef3f9;
+}
+.products-admin-cards .bo-brand-heading {
+  padding: 8px 12px;
+  color: #00265d;
+  font-weight: 700;
+  background: #eef3f9;
+  border: 0;
+}
+
+/* Product code (SKU) input with its Generate button, and the classification guide. */
+.bo-sku-input {
+  display: flex;
+  gap: 8px;
+}
+.bo-sku-input input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.bo-guide summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.bo-guide summary::-webkit-details-marker {
+  display: none;
+}
+.bo-guide summary::before {
+  content: '▸';
+  color: #00265d;
+  transition: transform 0.15s;
+}
+.bo-guide[open] summary::before {
+  transform: rotate(90deg);
+}
+.bo-guide summary h2 {
+  margin: 0;
+}
+.bo-guide-steps {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding-left: 22px;
+}
+.bo-guide-steps li strong {
+  display: block;
+}
+.bo-guide-steps li span {
+  color: var(--syscon-text-secondary);
+  font-size: 14px;
+}
+
+/* Product form: photo preview with upload from the computer or a URL. */
+.bo-image-field {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.bo-image-preview {
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  overflow: hidden;
+  text-align: center;
+  color: var(--syscon-text-secondary);
+  background: #fff;
+  border: 1px dashed var(--syscon-border-default);
+  border-radius: 12px;
+}
+.bo-image-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.bo-image-field .field-label {
+  font-weight: 600;
+}
+.bo-image-field label.button {
+  cursor: pointer;
+}
+.bo-image-field label.button:focus-within {
+  outline: 3px solid #0d6fd1;
+  outline-offset: 2px;
+}
+.bo-image-field label.button.is-disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+@media (max-width: 600px) {
+  .bo-image-field {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Product form, compact: header with switch, a thin strip of rules, data left and image/save right. */
+.bo-product-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
+}
+.bo-product-form .field {
+  gap: 4px;
+}
+.bo-product-form .field label,
+.bo-product-form .field > span:first-child {
+  font-size: 12px;
+}
+.bo-product-form input:not([type='checkbox']):not([type='file']),
+.bo-product-form textarea {
+  min-height: 38px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 14px;
+}
+.bo-product-form small {
+  font-size: 11.5px;
+}
+.bo-product-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.bo-product-eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0d6fd1;
+}
+.bo-product-head h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+  color: #00265d;
+}
+.bo-product-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.bo-product-code {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #eef3fb;
+  font: 600 12px/1 'JetBrains Mono', ui-monospace, monospace;
+  color: #00265d;
+}
+/* "Publicado" switch */
+.bo-product-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: #f1f2f4;
+  font-size: 13px;
+  font-weight: 700;
+  color: #59616e;
+  cursor: pointer;
+}
+.bo-product-switch.is-on {
+  background: #e3f4ea;
+  color: #1f6e48;
+}
+.bo-product-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.bo-product-switch > span {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #b9c0ca;
+  transition: background 0.15s ease;
+}
+.bo-product-switch > span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s ease;
+}
+.bo-product-switch.is-on > span {
+  background: #1f8a5b;
+}
+.bo-product-switch.is-on > span::after {
+  transform: translateX(14px);
+}
+.bo-product-switch:focus-within > span {
+  outline: 2px solid #0d6fd1;
+  outline-offset: 2px;
+}
+.bo-product-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f5f9ff;
+  list-style: none;
+  font-size: 12.5px;
+  color: #45505f;
+}
+.bo-product-rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bo-product-rules svg {
+  flex: none;
+  color: #0d6fd1;
+}
+.bo-product-rules strong {
+  color: #00265d;
+}
+.bo-product-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: start;
+  gap: 18px;
+}
+.bo-product-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bo-product-grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.bo-product-grid4 .is-span3 {
+  grid-column: span 3;
+}
+.bo-product-texts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.bo-product-texts textarea {
+  resize: vertical;
+}
+.bo-product-side {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.bo-product-side .bo-image-preview {
+  width: 100%;
+  height: 150px;
+}
+.bo-product-image-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bo-product-image-actions .button {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.bo-product-note {
+  color: #6b7380;
+}
+.bo-product-save {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #e6ebf2;
+}
+.bo-product-save .button {
+  width: 100%;
+  justify-content: center;
+}
+/* "S/" before the price and "unid." after the stock, inside the field. */
+.bo-affix {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #c9d5e6;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.bo-affix:focus-within {
+  outline: 2px solid #0d6fd1;
+  outline-offset: 1px;
+}
+.bo-affix > span {
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  background: #eef3fb;
+  font-size: 13px;
+  font-weight: 700;
+  color: #00265d;
+}
+.bo-affix input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-weight: 700;
+}
+.bo-affix input[aria-invalid='true'] {
+  background: #fff6f5;
+}
+@media (max-width: 1180px) {
+  .bo-product-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-product-side {
+    grid-template-columns: 150px minmax(0, 1fr);
+    align-items: start;
+  }
+  .bo-product-side .bo-image-preview {
+    grid-row: span 5;
+  }
+}
+@media (max-width: 760px) {
+  .bo-product-grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bo-product-grid4 .is-span3 {
+    grid-column: span 2;
+  }
+  .bo-product-texts,
+  .bo-product-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Product form beside its live preview, to see both in one screen: the form on the left
+ * (image and buttons under the fields) and the preview on the right, fixed while scrolling.
+ */
+.bo-product-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.bo-product-edit {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.bo-product-form .bo-product-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.bo-product-form .bo-product-side {
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 12px;
+  padding: 10px;
+}
+.bo-product-form .bo-product-side .bo-image-preview {
+  grid-row: span 4;
+  width: 96px;
+  height: 96px;
+}
+.bo-product-form .bo-product-save {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.bo-product-form .bo-product-rules {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.bo-product-form .showcase-preview {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  container-type: inline-size;
+  padding: 10px;
+}
+@container (max-width: 560px) {
+  .bo-product-grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bo-product-grid4 .is-span3 {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 1100px) {
+  .bo-product-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bo-product-form .showcase-preview {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* "← Volver a productos" above the product editor. */
+.bo-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 9px 16px 9px 12px;
+  border: 1px solid #c9d5e6;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #00265d;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.bo-back:hover {
+  border-color: #0d6fd1;
+  background: #eef3fb;
+}
+.bo-back:focus-visible {
+  outline: 2px solid #0d6fd1;
+  outline-offset: 2px;
+}
+
+/* Users: role dropdown and, for an admin, the modules it may use. */
+.users-role-picker {
+  display: grid;
+  gap: 12px;
+}
+.users-role-picker > .field {
+  max-width: 360px;
+}
+.users-role-picker .users-permissions-groups > .link-button {
+  justify-self: start;
 }

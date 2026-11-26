@@ -20,7 +20,7 @@ const coverageUrl = `/contacto?${new URLSearchParams({
 
 /** Special page of Ficon, the partner company: its fibre optic internet plans. */
 export function Ficon() {
-  const { data, loading, error, reload } = useData(api.products);
+  const { data, loading, error, reload } = useData(api.storeProducts);
   const plans = (data ?? [])
     .filter((product) => product.brand === FICON_BRAND)
     .sort((a, b) => Number(a.price) - Number(b.price));

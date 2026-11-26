@@ -165,7 +165,7 @@ export function DirectSale() {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Nombre, SKU, marca o categoría"
+                  placeholder="Nombre, código, marca o categoría"
                 />
               </label>
               {matches.length > 0 && (

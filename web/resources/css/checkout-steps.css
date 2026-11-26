@@ -1,4 +1,4 @@
-/* Checkout: products, delivery, payment and billing cards with a sticky purchase summary. */
+/* Checkout: products, then delivery, payment and billing as steps, with a sticky purchase summary. */
 .co-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
@@ -46,7 +46,7 @@
 }
 .co-products li {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr);
   align-items: center;
   gap: 16px;
 }
@@ -185,12 +185,6 @@
   font-size: 14px;
   color: var(--syscon-text-secondary);
 }
-.co-place .co-contact {
-  color: var(--syscon-text-primary);
-}
-.co-place .co-link {
-  margin-top: 4px;
-}
 
 /* Payment methods */
 .co-pay {
@@ -222,6 +216,33 @@
   height: 48px;
   border: 1px solid var(--syscon-border-default);
   border-radius: 999px;
+  background: #fff;
+  color: #0d3b82;
+}
+/* Payment method badges (Mercado Pago, Yape, Plin) and the bank icon for transfers. */
+.payment-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+/* The official Mercado Pago file has wide margins; it is enlarged on screen, not edited. */
+.co-pay-icon {
+  overflow: hidden;
+}
+.payment-logo.is-mercadopago {
+  transform: scale(1.55);
+}
+/* The Yape icon is a rounded square on white: it fills the circle. */
+.payment-logo.is-yape {
+  border-radius: 999px;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+.payment-logo.is-transfer {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #e8eef8;
   color: #0d3b82;
 }
 .co-pay-option > span:last-child {
@@ -255,25 +276,61 @@
   font-size: 16px;
   color: var(--syscon-text-primary);
 }
-.co-missing {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+.co-summary-line small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
   color: var(--syscon-text-secondary);
 }
-.co-missing span {
+
+/* Steps: 1 delivery, 2 payment, 3 billing. Only the current one is open. */
+.co-card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.co-step-number {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
-  background: #e5202e;
-  font-size: 13px;
-  font-weight: 800;
+  background: #3483fa;
+  font-size: 15px;
+  font-weight: 700;
   color: #fff;
+}
+.co-step.is-done .co-step-number {
+  background: #00a650;
+}
+.co-step.is-todo {
+  padding-top: 20px;
+  padding-bottom: 20px;
+  background: #f7f8fa;
+}
+.co-step.is-todo h2 {
+  font-size: 18px;
+  color: var(--syscon-text-secondary);
+}
+.co-step.is-todo .co-step-number {
+  background: #c5cbd3;
+}
+.co-next {
+  align-self: flex-start;
+  min-width: 180px;
+  padding: 13px 28px;
+  border: 0;
+  border-radius: 8px;
+  background: #3483fa;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+.co-next:hover {
+  background: #2968c8;
 }
 
 /* Summary */
@@ -323,16 +380,6 @@
 .co-total strong {
   font-size: 24px;
 }
-.co-total-note {
-  margin: 0;
-  font-size: 13px;
-  line-height: 19px;
-  text-align: right;
-  color: var(--syscon-text-secondary);
-}
-.co-total-note strong {
-  overflow-wrap: anywhere;
-}
 .co-submit {
   margin-top: 6px;
   padding: 16px;
@@ -374,9 +421,6 @@
   }
   .co-products li {
     grid-template-columns: 56px minmax(0, 1fr);
-  }
-  .co-products li > strong {
-    grid-column: 2;
   }
   .co-product-image {
     width: 56px;

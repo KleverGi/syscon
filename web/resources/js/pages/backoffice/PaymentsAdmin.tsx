@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/backoffice/PageHeader';
+import { BackToList } from '../../components/backoffice/BackToList';
 import { PaymentList } from '../../components/backoffice/PaymentList';
 import { PaymentDetails } from '../../components/orders/PaymentDetails';
 import { Pagination } from '../../components/shared/Pagination';
@@ -224,12 +225,12 @@ export function PaymentsAdmin() {
         title="Pagos"
         description="Verifica los comprobantes de transferencia, Yape y Plin en el banco o la app y confírmalos o recházalos."
       />
-      {methods.error ? (
+      {!id && methods.error ? (
         <ErrorBox
           message={`No se pudieron consultar los medios habilitados: ${methods.error}`}
           retry={methods.reload}
         />
-      ) : methods.data ? (
+      ) : !id && methods.data ? (
         <details className="bo-disclosure payment-methods">
           <summary>Medios de pago habilitados</summary>
           <p className="notice">
@@ -243,91 +244,103 @@ export function PaymentsAdmin() {
           </p>
         </details>
       ) : null}
-      {id && <PaymentDetail key={id} id={id} onChanged={reload} />}
-      <section className="bo-card" aria-labelledby="payments-count" aria-busy={refreshing}>
-        {refreshing && (
-          <p role="status" className="visually-hidden">
-            Actualizando pagos…
-          </p>
-        )}
-        <div className="bo-tabs payment-tabs" role="group" aria-label="Estado del pago">
-          {paymentTabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              aria-pressed={status === tab.value}
-              onClick={() => update({ estado: tab.value === 'IN_REVIEW' ? '' : tab.value })}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <label className="field payment-state-select">
-          Estado del pago
-          <select
-            value={status}
-            onChange={(event) =>
-              update({ estado: event.target.value === 'IN_REVIEW' ? '' : event.target.value })
-            }
-          >
-            {paymentTabs.map((tab) => (
-              <option key={tab.value} value={tab.value}>
-                {tab.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <form className="bo-filters bo-filters-compact" onSubmit={submitSearch}>
-          <label className="field">
-            Buscar
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onBlur={() => search.trim() !== q && update({ q: search.trim() })}
-              placeholder="Correo, referencia o ID del pago o pedido"
-              maxLength={120}
-            />
-          </label>
-        </form>
-        {loading ? (
-          <Loading />
-        ) : error ? (
-          <ErrorBox message={error} retry={reload} />
-        ) : (
-          data && (
-            <>
-              <p id="payments-count" className="catalog-count">
-                {data.total} {data.total === 1 ? 'pago' : 'pagos'}
+      {id && (
+        <>
+          <BackToList
+            label="Volver a pagos"
+            onBack={() => update({ id: '', pagina: params.get('pagina') ?? '' })}
+          />
+          <PaymentDetail key={id} id={id} onChanged={reload} />
+        </>
+      )}
+      {!id && (
+        <>
+          <section className="bo-card" aria-labelledby="payments-count" aria-busy={refreshing}>
+            {refreshing && (
+              <p role="status" className="visually-hidden">
+                Actualizando pagos…
               </p>
-              {data.items.length ? (
-                <PaymentList
-                  payments={data.items}
-                  selectedId={id}
-                  onSelect={(payment) => {
-                    update({ id: payment.id, pagina: params.get('pagina') ?? '' });
-                    window.scrollTo({ top: 0 });
-                  }}
+            )}
+            <div className="bo-tabs payment-tabs" role="group" aria-label="Estado del pago">
+              {paymentTabs.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={status === tab.value}
+                  onClick={() => update({ estado: tab.value === 'IN_REVIEW' ? '' : tab.value })}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <label className="field payment-state-select">
+              Estado del pago
+              <select
+                value={status}
+                onChange={(event) =>
+                  update({ estado: event.target.value === 'IN_REVIEW' ? '' : event.target.value })
+                }
+              >
+                {paymentTabs.map((tab) => (
+                  <option key={tab.value} value={tab.value}>
+                    {tab.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <form className="bo-filters bo-filters-compact" onSubmit={submitSearch}>
+              <label className="field">
+                Buscar
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onBlur={() => search.trim() !== q && update({ q: search.trim() })}
+                  placeholder="Correo, referencia o ID del pago o pedido"
+                  maxLength={120}
                 />
-              ) : (
-                <Empty
-                  title="Sin pagos"
-                  text={
-                    status === 'IN_REVIEW'
-                      ? 'No hay comprobantes por verificar.'
-                      : 'No hay pagos que coincidan con los filtros.'
-                  }
-                />
-              )}
-              <Pagination
-                page={data.page}
-                pages={pages}
-                onChange={(target) => update({ pagina: String(target) })}
-              />
-            </>
-          )
-        )}
-      </section>
+              </label>
+            </form>
+            {loading ? (
+              <Loading />
+            ) : error ? (
+              <ErrorBox message={error} retry={reload} />
+            ) : (
+              data && (
+                <>
+                  <p id="payments-count" className="catalog-count">
+                    {data.total} {data.total === 1 ? 'pago' : 'pagos'}
+                  </p>
+                  {data.items.length ? (
+                    <PaymentList
+                      payments={data.items}
+                      selectedId={id}
+                      onSelect={(payment) => {
+                        update({ id: payment.id, pagina: params.get('pagina') ?? '' });
+                        window.scrollTo({ top: 0 });
+                      }}
+                    />
+                  ) : (
+                    <Empty
+                      title="Sin pagos"
+                      text={
+                        status === 'IN_REVIEW'
+                          ? 'No hay comprobantes por verificar.'
+                          : 'No hay pagos que coincidan con los filtros.'
+                      }
+                    />
+                  )}
+                  <Pagination
+                    page={data.page}
+                    pages={pages}
+                    onChange={(target) => update({ pagina: String(target) })}
+                  />
+                </>
+              )
+            )}
+          </section>
+        </>
+      )}
     </>
   );
 }

@@ -31,9 +31,21 @@ Artisan::command('prices:check', function (PricingService $pricing) {
     $counts = $pricing->refreshAll();
     $this->info("Leídos: {$counts['OK']} · Con error: {$counts['ERROR']}");
 })->purpose('Lee los precios de las empresas de referencia');
-Artisan::command('users:superadmin {email}', function (string $email) {
-    // Única vía para crear superadmins: la API solo crea cuentas ADMIN.
+Artisan::command('users:superadmin {email} {--reemplazar : Traspasa el puesto: el superadmin actual pasa a administrador}', function (string $email) {
+    // Hay un solo superadministrador y esta es la única vía para nombrarlo (la API no lo hace).
     $email = strtolower(trim($email));
+    $others = User::where('role', 'SUPERADMIN')->where('email', '!=', $email)->get();
+    if ($others->isNotEmpty() && ! $this->option('reemplazar')) {
+        $this->error('Ya hay un superadministrador: '.$others->pluck('email')->join(', ').'. Usa --reemplazar para traspasarle el puesto a '.$email.'.');
+
+        return 1;
+    }
+    foreach ($others as $other) {
+        // El anterior queda como administrador con los módulos estándar y sin sesiones abiertas.
+        $other->update(['role' => 'ADMIN', 'permissions' => null]);
+        DB::table('refresh_tokens')->where('user_id', $other->id)->update(['revoked' => true]);
+        $this->info("{$other->email} ahora es administrador.");
+    }
     $user = User::where('email', $email)->first();
     if ($user) {
         $user->update(['role' => 'SUPERADMIN', 'status' => 'ACTIVE']);
@@ -46,7 +58,7 @@ Artisan::command('users:superadmin {email}', function (string $email) {
     User::create(['email' => $email, 'password' => $password, 'role' => 'SUPERADMIN', 'status' => 'ACTIVE', 'must_change_password' => true]);
     $this->info("Superadmin $email creado. Contraseña temporal (se pide cambiarla al ingresar):");
     $this->line($password);
-})->purpose('Crea un superadmin o promueve a superadmin una cuenta existente');
+})->purpose('Nombra al único superadmin (crea la cuenta o promueve una existente)');
 Artisan::command('orders:expire', function (OrderService $orders) {
     $this->info('Pedidos vencidos: '.$orders->expireDue());
 })->purpose('Vence los pedidos impagos cuya reserva terminó y libera su stock');
@@ -132,11 +144,14 @@ Schedule::call(fn () => Artisan::call('orders:expire'))
     ->name('orders-expire')
     ->everyMinute()
     ->withoutOverlapping();
-// Run in the current PHP process: shared hosting may disable proc_open.
-Schedule::call(fn () => Artisan::call('suppliers:sync'))
-    ->name('suppliers-sync')
-    ->everyFifteenMinutes()
-    ->withoutOverlapping();
+// Supplier feeds are paused: the "Proveedores" section is hidden in the panel at the owner's
+// request, so nothing changes products or stock behind it. `php artisan suppliers:sync` still
+// runs by hand; to resume it, schedule it again (in the current PHP process, since shared
+// hosting may disable proc_open):
+// Schedule::call(fn () => Artisan::call('suppliers:sync'))
+//     ->name('suppliers-sync')
+//     ->everyFifteenMinutes()
+//     ->withoutOverlapping();
 // Precios de referencia: una lectura diaria antes de abrir; los cambios se aprueban en el panel.
 Schedule::call(fn () => Artisan::call('prices:check'))
     ->name('prices-check')

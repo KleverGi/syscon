@@ -46,6 +46,17 @@ abstract class GatewayController extends Controller
     }
 
     /** Verifies the session with Auth (refreshing the token if needed) and checks one permission. */
+    /** Like requirePermission, for a screen that any of these permissions may open. */
+    protected function requireAnyPermission(array $permissions): ?JsonResponse
+    {
+        if ($error = $this->requireIdentityConfig()) return $error;
+        if ($error = $this->requireLogin()) return $error;
+        $verified = $this->api->authenticated('GET', '/api/auth/me');
+        if ($verified['status'] !== 200) return $this->reply($verified);
+        $claims = $this->identity->claims(session('syscon.access'));
+        return array_intersect($permissions, $claims['authorities'] ?? []) !== [] ? null : response()->json(['success' => false, 'message' => 'Acceso restringido.'], 403);
+    }
+
     protected function requirePermission(string $permission): ?JsonResponse
     {
         if ($error = $this->requireIdentityConfig()) return $error;

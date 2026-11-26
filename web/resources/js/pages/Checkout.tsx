@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BillingFields } from '../components/checkout/BillingFields';
+import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
-import { BuildingIcon, CardIcon, HomeIcon, PhoneIcon, StoreIcon } from '../components/icons';
+import { StoreIcon, TruckIcon } from '../components/icons';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
 import {
@@ -15,17 +16,19 @@ import {
 } from '../lib/billing';
 import { cartTotal, cartUnits, issueMessages } from '../lib/cart';
 import {
+  agencyName,
   checkoutAttemptKey,
   deliveryCost,
   deliveryFromProfile,
   deliveryPayload,
   forgetCheckoutAttempt,
+  splitDeliveryErrors,
   validateDelivery,
   type DeliveryForm,
 } from '../lib/delivery';
 import { api } from '../services/api';
 import { money, useShop } from '../state';
-import type { DeliveryMethod, DeliveryOptions, Payment, Profile } from '../types';
+import type { CartLine, DeliveryMethod, DeliveryOptions, Payment, Profile } from '../types';
 import { ErrorBox, useData } from '../ui';
 import '../../css/checkout-steps.css';
 
@@ -36,47 +39,84 @@ const manualText: Record<ManualMethod, { title: string; text: string; icon: Reac
   YAPE: {
     title: 'Yape',
     text: 'Pagas desde tu app y nos envías el comprobante.',
-    icon: <PhoneIcon size={20} />,
+    icon: <PaymentLogo brand="YAPE" />,
   },
   PLIN: {
     title: 'Plin',
     text: 'Pagas desde tu app y nos envías el comprobante.',
-    icon: <PhoneIcon size={20} />,
+    icon: <PaymentLogo brand="PLIN" />,
   },
   TRANSFER: {
     title: 'Transferencia bancaria',
     text: 'Transfieres desde tu banco y nos envías la constancia.',
-    icon: <BuildingIcon size={20} />,
+    icon: <PaymentLogo brand="TRANSFER" />,
   },
 };
 
 const costText = (cost: number | null) =>
   cost === null ? 'No disponible' : cost === 0 ? 'Gratis' : money(cost);
 
-/** White card of the checkout's left column. */
+/** What the customer sees as the shipping cost of each method. */
+const methodCostText = (method: DeliveryMethod, cost: number | null) =>
+  method === 'AGENCY' && cost !== null ? 'Pago en destino' : costText(cost);
+
+type StepNumber = 1 | 2 | 3 | 4;
+
+/**
+ * One step of the checkout: the current one shows its form, a finished one a summary that can be
+ * reopened, and a later one only its title until the previous steps are done.
+ */
 function Step({
+  number,
+  current,
   title,
-  action,
+  summary,
+  onEdit,
   children,
 }: {
+  number: StepNumber;
+  current: StepNumber;
   title: string;
-  action?: ReactNode;
+  summary?: ReactNode;
+  onEdit: () => void;
   children: ReactNode;
 }) {
+  const state = number === current ? 'active' : number < current ? 'done' : 'todo';
   return (
-    <section className="co-card" aria-label={title}>
+    <section
+      className={`co-card co-step is-${state}`}
+      aria-label={`Paso ${number}: ${title}`}
+      aria-current={state === 'active' ? 'step' : undefined}
+    >
       <div className="co-card-head">
-        <h2>{title}</h2>
-        {action}
+        <h2>
+          <span className="co-step-number" aria-hidden="true">
+            {state === 'done' ? '✓' : number}
+          </span>
+          {title}
+        </h2>
+        {state === 'done' && (
+          <button type="button" className="co-link" onClick={onEdit}>
+            Modificar
+          </button>
+        )}
       </div>
-      {children}
+      {state === 'active' ? children : state === 'done' && summary}
     </section>
   );
 }
 
 export function Checkout() {
-  const { cart, clear, user } = useShop();
-  const { issues, checking } = useCartReview();
+  const { cart: cartLines, clear, user } = useShop();
+  const location = useLocation();
+  // "Comprar ahora" from a product page: only that product, the cart is not touched.
+  const [buyNow] = useState<CartLine | null>(
+    () => (location.state as { buyNow?: CartLine } | null)?.buyNow ?? null,
+  );
+  const [buyNowLines] = useState(() => (buyNow ? [buyNow] : undefined));
+  const review = useCartReview(buyNowLines);
+  const { issues, checking } = review;
+  const cart = buyNowLines ? review.lines : cartLines;
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -89,15 +129,15 @@ export function Checkout() {
     choice === 'GATEWAY' ? (gateway ? 'GATEWAY' : manual ? 'YAPE' : null) : manual ? choice : null;
   const provider = pay === null ? null : pay === 'GATEWAY' ? gateway!.provider : 'MANUAL';
   const [forms, setForms] = useState(() => initialForms(user));
+  // The boleta comes selected; the customer can switch to a factura.
   const [type, setType] = useState<BillingForm['type']>('03');
+  const [step, setStep] = useState<StepNumber>(1);
   const [delivery, setDelivery] = useState<DeliveryForm>(() =>
     deliveryFromProfile({ firstName: user?.firstName ?? null, lastName: user?.lastName ?? null }),
   );
   const deliveryOptions = useData<DeliveryOptions>(api.deliveryOptions);
   const options = deliveryOptions.data;
   const edited = useRef(false);
-  const [editDelivery, setEditDelivery] = useState(false);
-  const [editBilling, setEditBilling] = useState(false);
   const [validationAttempt, setValidationAttempt] = useState(0);
   const showErrors = validationAttempt > 0;
   const checkoutRef = useRef<HTMLDivElement>(null);
@@ -115,7 +155,6 @@ export function Checkout() {
       .then((profile) => {
         if (!active || edited.current) return;
         setForms(initialForms(user, profile));
-        setType(billingFromProfile(profile).type);
         setDelivery(deliveryFromProfile(profile));
       })
       .catch(() => undefined);
@@ -132,15 +171,30 @@ export function Checkout() {
   const billingErrors = validateBilling(billing, subtotal + (shipping ?? 0));
   const deliveryErrors = validateDelivery(delivery, options);
   const billingInvalid = Object.keys(billingErrors).length > 0;
-  const deliveryInvalid = Object.keys(deliveryErrors).length > 0;
-  const invalid = billingInvalid || deliveryInvalid;
-  // A section opens by itself when its data is missing or wrong after trying to pay.
-  const deliveryOpen =
-    editDelivery ||
-    (showErrors && deliveryInvalid) ||
-    // Home delivery without an address yet: ask for it right away.
-    (delivery.method === 'DELIVERY' && !delivery.address.trim());
-  const billingOpen = editBilling || (showErrors && billingInvalid);
+  const split = splitDeliveryErrors(deliveryErrors);
+  const placeInvalid = Object.keys(split.place).length > 0;
+  const contactInvalid = Object.keys(split.contact).length > 0;
+  const invalid = billingInvalid || placeInvalid || contactInvalid;
+  /** Moves to the next step once this one is complete; otherwise points at what is missing. */
+  const advance = () => {
+    const missing =
+      (step === 1 && (placeInvalid || shipping === null)) ||
+      (step === 3 && billingInvalid) ||
+      (step === 4 && contactInvalid);
+    if (missing) {
+      setValidationAttempt((attempt) => attempt + 1);
+      return;
+    }
+    if (step === 2 && !provider) return;
+    setValidationAttempt(0);
+    setStep((current) => (current < 4 ? ((current + 1) as StepNumber) : current));
+  };
+  const payTitle =
+    pay === null
+      ? ''
+      : pay === 'GATEWAY'
+        ? gateway!.label.replace(/^Pagar con /, '')
+        : manualText[pay].title;
   const updateBilling = (patch: Partial<BillingForm>) => {
     edited.current = true;
     setForms((current) => ({ ...current, [type]: { ...current[type], ...patch } }));
@@ -152,7 +206,14 @@ export function Checkout() {
 
   const submit = async () => {
     if (busy || blocked || !provider) return;
+    if (step < 4) {
+      advance();
+      return;
+    }
     if (invalid) {
+      // An earlier step can only be wrong here if its options changed: go back to it.
+      if (placeInvalid) setStep(1);
+      else if (billingInvalid) setStep(3);
       setValidationAttempt((attempt) => attempt + 1);
       return;
     }
@@ -170,7 +231,7 @@ export function Checkout() {
         idempotencyKey: checkoutAttemptKey(payload),
       });
       forgetCheckoutAttempt();
-      clear();
+      if (!buyNow) clear();
       // If opening the payment fails, the purchase page offers to pay again.
       let payment: Payment | null = null;
       try {
@@ -192,6 +253,7 @@ export function Checkout() {
   };
 
   if (!cart.length && !busy) return <Navigate to="/carrito" replace />;
+  const backTo = buyNow ? `/producto/${buyNow.product.id}` : '/carrito';
   const blocked =
     checking ||
     issues.size > 0 ||
@@ -202,13 +264,8 @@ export function Checkout() {
     methods.loading ||
     !provider;
   const units = cartUnits(cart);
-  const payLabel =
-    pay === null
-      ? ''
-      : pay === 'GATEWAY'
-        ? (gateway?.label.replace(/^Pagar con /, '') ?? '')
-        : manualText[pay].title;
-  const methodsList: DeliveryMethod[] = ['PICKUP', 'DELIVERY'];
+  // SYSCON does not deliver to homes: pickup in the store or shipping through an agency.
+  const methodsList: DeliveryMethod[] = ['PICKUP', 'AGENCY'];
 
   return (
     <div className="container co-page" ref={checkoutRef}>
@@ -230,16 +287,29 @@ export function Checkout() {
                   </small>
                   {issue && <small className="cart-line-issue">{issueMessages[issue]}</small>}
                 </span>
-                <strong>{money(Number(product.price) * quantity)}</strong>
               </li>
             );
           })}
         </ul>
-        <Link className="co-link" to="/carrito">
-          Editar carrito
-        </Link>
+        {!buyNow && (
+          <Link className="co-link" to="/carrito">
+            Editar carrito
+          </Link>
+        )}
 
-        <Step title="Forma de entrega">
+        <Step
+          number={1}
+          current={step}
+          title="Forma de entrega"
+          onEdit={() => setStep(1)}
+          summary={
+            <p className="co-summary-line">
+              {delivery.method === 'PICKUP'
+                ? `Retiro en tienda · ${options?.pickup.address ?? 'Tienda SYSCON'}`
+                : `Envío a provincia · ${agencyName(delivery) || 'Agencia'} · ${[delivery.city, delivery.department].filter((part) => part.trim()).join(', ')}`}
+            </p>
+          }
+        >
           {deliveryOptions.error ? (
             <ErrorBox
               message={`No pudimos cargar las opciones de entrega. ${deliveryOptions.error}`}
@@ -249,7 +319,7 @@ export function Checkout() {
             <>
               <div className="co-toggle" role="radiogroup" aria-label="Forma de entrega">
                 {methodsList.map((method) => {
-                  const option = method === 'PICKUP' ? options?.pickup : options?.delivery;
+                  const option = method === 'PICKUP' ? options?.pickup : options?.agency;
                   const cost = deliveryCost(method, options);
                   return (
                     <button
@@ -260,16 +330,20 @@ export function Checkout() {
                       disabled={!option?.enabled}
                       onClick={() => updateDelivery({ method })}
                     >
-                      {method === 'PICKUP' ? 'Retiro en tienda' : 'Envío a domicilio'}
-                      <small className={cost === 0 ? 'is-free' : undefined}>
-                        {options ? (option?.enabled ? costText(cost) : 'No disponible') : '…'}
+                      {method === 'PICKUP' ? 'Retiro en tienda' : 'Envío a provincia'}
+                      <small className={method === 'PICKUP' && cost === 0 ? 'is-free' : undefined}>
+                        {options
+                          ? option?.enabled
+                            ? methodCostText(method, cost)
+                            : 'No disponible'
+                          : '…'}
                       </small>
                     </button>
                   );
                 })}
               </div>
               <div className="co-place">
-                {delivery.method === 'PICKUP' ? <StoreIcon size={26} /> : <HomeIcon size={26} />}
+                {delivery.method === 'PICKUP' ? <StoreIcon size={26} /> : <TruckIcon size={26} />}
                 <div>
                   {delivery.method === 'PICKUP' ? (
                     <>
@@ -280,56 +354,50 @@ export function Checkout() {
                     </>
                   ) : delivery.address.trim() ? (
                     <>
-                      <strong>{delivery.address}</strong>
+                      <strong>
+                        {agencyName(delivery) || 'Agencia'} · {delivery.address}
+                      </strong>
                       <span>
-                        {[delivery.district, delivery.reference]
+                        {[delivery.city, delivery.department]
                           .filter((part) => part.trim())
-                          .join(' · ')}
+                          .join(', ')}
+                        {' · Pagas el flete al recoger'}
                       </span>
                     </>
                   ) : (
                     <>
-                      <strong>Agrega la dirección de entrega</strong>
+                      <strong>Agrega la agencia y el destino</strong>
                       <span>
-                        {options?.delivery.areas ? `Cobertura: ${options.delivery.areas}` : ''}
+                        Enviamos por Shalom, Olva y otras agencias. Pagas el flete al recoger.
                       </span>
                     </>
                   )}
-                  <span className="co-contact">
-                    {delivery.method === 'PICKUP' ? 'Retira' : 'Recibe'}:{' '}
-                    {[
-                      delivery.contactName.trim() || 'Falta el nombre',
-                      delivery.contactPhone.trim() || 'falta el celular',
-                    ].join(' · ')}
-                  </span>
-                  <button
-                    type="button"
-                    className="co-link"
-                    aria-expanded={deliveryOpen}
-                    onClick={() => setEditDelivery(!deliveryOpen)}
-                  >
-                    {deliveryOpen
-                      ? 'Listo'
-                      : delivery.method === 'DELIVERY'
-                        ? 'Cambiar dirección o contacto'
-                        : 'Cambiar contacto'}
-                  </button>
                 </div>
               </div>
-              {deliveryOpen && (
+              {delivery.method === 'AGENCY' && (
                 <DeliveryFields
                   form={delivery}
                   options={options}
-                  errors={showErrors ? deliveryErrors : {}}
+                  errors={showErrors ? split.place : {}}
                   onChange={updateDelivery}
                   showMethod={false}
+                  part="place"
                 />
               )}
+              <button type="button" className="co-next" onClick={advance}>
+                Continuar
+              </button>
             </>
           )}
         </Step>
 
-        <Step title="Medios de pago">
+        <Step
+          number={2}
+          current={step}
+          title="Medio de pago"
+          onEdit={() => setStep(2)}
+          summary={<p className="co-summary-line">{payTitle}</p>}
+        >
           <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
             {gateway && (
               <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
@@ -340,7 +408,7 @@ export function Checkout() {
                   onChange={() => setChoice('GATEWAY')}
                 />
                 <span className="co-pay-icon">
-                  <CardIcon size={20} />
+                  <PaymentLogo brand={gateway.provider} />
                 </span>
                 <span>
                   <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
@@ -385,41 +453,67 @@ export function Checkout() {
               </button>
             </p>
           )}
+          {provider && (
+            <button type="button" className="co-next" onClick={advance}>
+              Continuar
+            </button>
+          )}
         </Step>
 
-        <Step title="Facturación">
-          {billingInvalid && !billingOpen ? (
-            <p className="co-missing">
-              <span aria-hidden="true">!</span> Agrega estos datos para continuar
-            </p>
-          ) : (
-            !billingOpen && <p className="co-summary-line">{billingSummary(billing)}</p>
-          )}
-          {!billingOpen && (
-            <p className="co-note">
-              Los datos son necesarios para emitir tu comprobante electrónico.
-            </p>
-          )}
-          {billingOpen && (
-            <BillingFields
-              type={type}
-              form={billing}
-              errors={showErrors ? billingErrors : {}}
-              onType={(value) => {
-                edited.current = true;
-                setType(value);
-              }}
-              onChange={updateBilling}
-            />
-          )}
-          <button
-            type="button"
-            className="co-link"
-            aria-expanded={billingOpen}
-            onClick={() => setEditBilling(!billingOpen)}
-          >
-            {billingOpen ? 'Listo' : billingInvalid ? 'Agregar datos' : 'Modificar'}
+        <Step
+          number={3}
+          current={step}
+          title="Datos de facturación"
+          onEdit={() => setStep(3)}
+          summary={<p className="co-summary-line">{billingSummary(billing)}</p>}
+        >
+          <p className="co-note">
+            Los usamos para emitir tu comprobante electrónico. Quedan guardados para tus próximas
+            compras y puedes cambiarlos cuando quieras.
+          </p>
+          <BillingFields
+            type={type}
+            form={billing}
+            errors={showErrors ? billingErrors : {}}
+            onType={(value) => {
+              edited.current = true;
+              setType(value);
+            }}
+            onChange={updateBilling}
+          />
+          <button type="button" className="co-next" onClick={advance}>
+            Continuar
           </button>
+        </Step>
+
+        <Step
+          number={4}
+          current={step}
+          title={delivery.method === 'AGENCY' ? 'Quién recoge' : 'Quién retira'}
+          onEdit={() => setStep(4)}
+          summary={
+            <p className="co-summary-line">
+              {[
+                delivery.contactName.trim(),
+                `DNI ${delivery.recipientDocument.trim()}`,
+                delivery.contactPhone.trim(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          }
+        >
+          <DeliveryFields
+            form={delivery}
+            options={options}
+            errors={showErrors ? split.contact : {}}
+            onChange={updateDelivery}
+            showMethod={false}
+            part="contact"
+          />
+          <p className="co-note">
+            Lo guardamos para tus próximas compras; puedes cambiarlo cuando quieras.
+          </p>
         </Step>
         {error && <ErrorBox message={error} />}
       </div>
@@ -432,9 +526,9 @@ export function Checkout() {
             <dd>{money(subtotal)}</dd>
           </div>
           <div>
-            <dt>{delivery.method === 'PICKUP' ? 'Retiro en tienda' : 'Envío'}</dt>
-            <dd className={shipping === 0 ? 'is-free' : undefined}>
-              {shipping === null ? '—' : costText(shipping)}
+            <dt>{delivery.method === 'PICKUP' ? 'Retiro en tienda' : 'Envío por agencia'}</dt>
+            <dd className={delivery.method === 'PICKUP' && shipping === 0 ? 'is-free' : undefined}>
+              {shipping === null ? '—' : methodCostText(delivery.method, shipping)}
             </dd>
           </div>
         </dl>
@@ -442,15 +536,9 @@ export function Checkout() {
           <span>Total</span>
           <strong>{money(subtotal + (shipping ?? 0))}</strong>
         </div>
-        <p className="co-total-note">Incluye IGV.{payLabel && ` Pagas con ${payLabel}.`}</p>
-        {user?.email && (
-          <p className="co-total-note">
-            Enviaremos la confirmación a <strong>{user.email}</strong>.
-          </p>
-        )}
-        {showErrors && invalid && (
+        {showErrors && invalid && step === 4 && (
           <p className="notice error" role="alert">
-            Completa los datos de entrega y facturación para continuar.
+            Completa los datos marcados para continuar.
           </p>
         )}
         {options && !deliveryOptions.loading && !deliveryOptions.error && shipping === null && (
@@ -461,7 +549,10 @@ export function Checkout() {
         )}
         {issues.size > 0 && (
           <p className="notice error" role="alert">
-            Hay productos que requieren atención. <Link to="/carrito">Revisar carrito</Link>
+            {buyNow
+              ? 'Este producto ya no está disponible en esa cantidad.'
+              : 'Hay productos que requieren atención.'}{' '}
+            <Link to={backTo}>{buyNow ? 'Volver al producto' : 'Revisar carrito'}</Link>
           </p>
         )}
         <button type="button" className="co-submit" disabled={busy || blocked} onClick={submit}>
@@ -475,11 +566,10 @@ export function Checkout() {
                   ? 'Elige una forma de entrega'
                   : !provider
                     ? 'Pago no disponible'
-                    : 'Pagar y finalizar'}
+                    : step < 4
+                      ? 'Continuar'
+                      : 'Pagar y finalizar'}
         </button>
-        <p className="co-total-note">
-          Tu compra se convierte en pedido cuando se confirma el pago.
-        </p>
       </aside>
     </div>
   );
@@ -488,13 +578,30 @@ export function Checkout() {
 type Forms = Record<BillingForm['type'], BillingForm>;
 type Identity = { firstName?: string | null; lastName?: string | null } | null;
 
-/** One form per document type, so switching boleta / factura keeps what was typed in each. */
+/**
+ * One form per document type, so switching boleta / factura keeps what was typed in each. The data
+ * saved from the last purchase of each type wins; otherwise the profile fills what it can.
+ */
 function initialForms(user: Identity, profile?: Profile): Forms {
   const base = billingFromProfile(
     profile ?? { firstName: user?.firstName ?? null, lastName: user?.lastName ?? null },
   );
   const empty = { documentNumber: '', name: '', address: '' };
-  return base.type === '01'
-    ? { '01': base, '03': { ...empty, type: '03', documentType: '1' } }
-    : { '03': base, '01': { ...empty, type: '01', documentType: '6' } };
+  const fallback: Forms =
+    base.type === '01'
+      ? { '01': base, '03': { ...empty, type: '03', documentType: '1' } }
+      : { '03': base, '01': { ...empty, type: '01', documentType: '6' } };
+  const saved = (kind: BillingForm['type']): BillingForm => {
+    const stored = profile?.billing?.[kind];
+    return stored
+      ? {
+          type: kind,
+          documentType: stored.documentType,
+          documentNumber: stored.documentNumber,
+          name: stored.name,
+          address: stored.address ?? '',
+        }
+      : fallback[kind];
+  };
+  return { '03': saved('03'), '01': saved('01') };
 }

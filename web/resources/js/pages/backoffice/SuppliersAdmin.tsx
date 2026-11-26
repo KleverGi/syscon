@@ -152,7 +152,7 @@ export function SuppliersAdmin() {
         description="Sincronización de productos desde feeds CSV de proveedores (supplier-service)."
       />
       <p className="notice error" role="note">
-        Cada sincronización actualiza por SKU los productos del catálogo:{' '}
+        Cada sincronización actualiza por código de producto los productos del catálogo:{' '}
         <strong>reemplaza su stock</strong> por el del feed. Úsala solo con proveedores cuyo stock
         represente el tuyo. El precio del proveedor no cambia tu precio de venta: llega como costo a{' '}
         <strong>Precios de referencia</strong>, donde apruebas el precio sugerido. Los productos

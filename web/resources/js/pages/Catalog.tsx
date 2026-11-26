@@ -15,7 +15,6 @@ import {
   paginate,
   readFilters,
   relatedSearches,
-  sortOptions,
   type CatalogFilters,
 } from '../lib/catalog';
 import { api } from '../services/api';
@@ -24,8 +23,8 @@ import '../../css/products.css';
 import '../../css/storefront.css';
 import { useAccountPath } from '../hooks/useAccountPath';
 
-const PAGE_SIZES = [12, 24, 48];
-const count = new Intl.NumberFormat('es-PE');
+/** Products per page; the sort follows the URL (default: recommended). */
+const PAGE_SIZE = 12;
 
 type Chip = { keys: string[]; label: string; value: string };
 
@@ -88,9 +87,9 @@ function CatalogLoading({ size }: { size: number }) {
 /** Figma "Client / Productos": compact header with search, filter sidebar and 3-column grid. */
 export function Catalog() {
   const accountPath = useAccountPath();
-  const { data, loading, error, reload } = useData(api.products);
+  const { data, loading, error, reload } = useData(api.storeProducts);
   const [params, setParams] = useSearchParams();
-  const [size, setSize] = useState(PAGE_SIZES[0]);
+  const size = PAGE_SIZE;
   const paramsKey = params.toString();
   const filters = useMemo(() => readFilters(new URLSearchParams(paramsKey)), [paramsKey]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -130,8 +129,6 @@ export function Catalog() {
     Number(params.get(catalogParams.page) || 1),
     size,
   );
-  const first = facets.results.length ? (page - 1) * size + 1 : 0;
-  const last = (page - 1) * size + items.length;
 
   const update = (changes: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(params);
@@ -168,17 +165,8 @@ export function Catalog() {
       </nav>
       <div className="catalog-head">
         <div>
-          <h1>
-            Catálogo de Productos{' '}
-            {(data || loading) && (
-              <span
-                className={`catalog-total${loading ? ' is-loading' : ''}`}
-                aria-hidden={loading}
-              >
-                {data ? count.format(data.length) : '00'} productos
-              </span>
-            )}
-          </h1>
+          {/* Customers do not see how many products are published. */}
+          <h1>Catálogo de Productos</h1>
           <p>Explora nuestro catálogo de tecnología con precios actualizados.</p>
         </div>
       </div>
@@ -210,7 +198,6 @@ export function Catalog() {
             filters={filters}
             categories={facets.categories}
             brands={facets.brands}
-            priceBounds={facets.bounds}
             results={facets.results.length}
             open={filtersOpen}
             onChange={update}
@@ -229,43 +216,6 @@ export function Catalog() {
                 <img src={filterIcon} alt="" /> Filtros
                 {chips.length > 0 && <span>{chips.length}</span>}
               </button>
-              <p aria-live="polite">
-                Mostrando{' '}
-                <strong>
-                  {first} - {last}
-                </strong>{' '}
-                de {count.format(facets.results.length)} productos
-              </p>
-              <div>
-                <label className="browser-select">
-                  <span>Mostrar:</span>
-                  <select value={size} onChange={(event) => setSize(Number(event.target.value))}>
-                    {PAGE_SIZES.map((option) => (
-                      <option key={option} value={option}>
-                        {option} productos
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="browser-select">
-                  <span>Ordenar por:</span>
-                  <select
-                    value={filters.sort}
-                    onChange={(event) =>
-                      update({
-                        [catalogParams.sort]:
-                          event.target.value === 'relevancia' ? '' : event.target.value,
-                      })
-                    }
-                  >
-                    {sortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
             </div>
             {items.length ? (
               <div className="catalog-cards">
@@ -301,8 +251,7 @@ export function Catalog() {
             </div>
             <nav className="catalog-pager" aria-label="Paginación">
               <p>
-                Página <strong>{page}</strong> de {pages} •{' '}
-                <strong>{count.format(facets.results.length)}</strong> resultados encontrados
+                Página <strong>{page}</strong> de {pages}
               </p>
               <div>
                 <button

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { money, useShop } from './state';
-import { useConfirmAdd } from './components/cart/AddToCartDialog';
+import { QuickAddButton } from './components/cart/QuickAddButton';
 import type { Product } from './types';
 import cartAddIcon from '../images/home/cart-add.svg';
 import { ProductImage } from './components/ProductImage';
@@ -92,7 +92,6 @@ export function Empty({
  * "Ver producto" / "Agregar" actions. `compact` is the smaller variant of the catalog grid.
  */
 export function ProductCard({ product, compact = false }: { product: Product; compact?: boolean }) {
-  const add = useConfirmAdd();
   const available = product.stock > 0;
   const details = [product.brand, `SKU ${product.sku}`].filter(Boolean).join(' · ');
   const url = `/producto/${product.id}`;
@@ -120,16 +119,11 @@ export function ProductCard({ product, compact = false }: { product: Product; co
             Consultar
           </Link>
         ) : (
-          <button
-            type="button"
+          <QuickAddButton
+            product={product}
             className="card-product-add"
-            onClick={() => add(product)}
-            disabled={!available}
-            aria-label={`Agregar ${product.name} al carrito`}
-          >
-            <img src={cartAddIcon} alt="" />
-            Agregar
-          </button>
+            icon={<img src={cartAddIcon} alt="" />}
+          />
         )}
       </div>
     </article>

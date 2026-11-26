@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Catalog\CatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CatalogAdministrationTest extends TestCase
@@ -69,5 +70,23 @@ class CatalogAdministrationTest extends TestCase
         $service->upsert(array_replace($feed, ['name' => 'Nombre del proveedor']));
         $this->getJson('/api/catalog/products/'.$product['id'])->assertOk()
             ->assertJsonPath('data.description', 'Router para oficina')->assertJsonPath('data.specifications', "Puertos: 8\nVelocidad: 1 Gbps");
+    }
+
+    public function test_admins_upload_product_photos_that_are_checked_by_content_and_served(): void
+    {
+        Storage::fake('local');
+        config(['app.url' => 'http://platform.test']);
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+        $this->postJson('/api/catalog/product-images', ['image' => ['data' => base64_encode($png)]])->assertUnauthorized();
+        $this->postJson('/api/catalog/product-images', ['image' => ['data' => base64_encode($png)]], $this->headers('CUSTOMER'))->assertForbidden();
+        $admin = $this->headers('ADMIN');
+        $url = $this->postJson('/api/catalog/product-images', ['image' => ['data' => base64_encode($png)]], $admin)->assertOk()->json('data.url');
+        $this->assertMatchesRegularExpression('#^http://platform\.test/images/products/uploads/[0-9a-f-]{36}\.png$#', $url);
+        $this->get(parse_url($url, PHP_URL_PATH))->assertOk()->assertHeader('Content-Type', 'image/png');
+        // A script or an SVG renamed as an image is rejected by its content.
+        foreach (['<?php echo 1;', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'] as $fake) {
+            $this->postJson('/api/catalog/product-images', ['image' => ['data' => base64_encode($fake)]], $admin)->assertStatus(422);
+        }
+        $this->get('/images/products/uploads/../../.env')->assertNotFound();
     }
 }

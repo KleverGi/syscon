@@ -7,10 +7,11 @@ use Illuminate\Http\Request;
 
 class Permission
 {
-    public function handle(Request $request, Closure $next, string $permission)
+    /** "permission:a,b" deja pasar a quien tenga cualquiera de ellos. */
+    public function handle(Request $request, Closure $next, string ...$permissions)
     {
         abort_if($request->user()?->must_change_password, 403, 'Debes cambiar tu contraseña temporal antes de continuar');
-        abort_unless(in_array($permission, $request->user()?->permissions() ?? [], true), 403, 'Acceso denegado');
+        abort_unless(array_intersect($permissions, $request->user()?->permissions() ?? []) !== [], 403, 'Acceso denegado');
 
         return $next($request);
     }

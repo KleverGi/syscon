@@ -26,8 +26,6 @@ import { api } from '../services/api';
 import { useData } from '../ui';
 import '../../css/about.css';
 
-const count = new Intl.NumberFormat('es-PE');
-
 const businessLines = [
   {
     title: 'Seguridad electrónica',
@@ -139,15 +137,16 @@ const steps = [
 /** Figma "Client / Nosotros". Figures come from the live catalog instead of fixed marketing numbers. */
 export function About() {
   const accountPath = useAccountPath();
-  const { data } = useData(api.products);
+  const { data } = useData(api.storeProducts);
   const products = data ?? [];
   const brands = groupProducts(products, 'brand');
+  // What SYSCON offers, without figures: customers do not see how many products are published.
   const stats = [
     {
       icon: <BuildingIcon size={22} />,
       tag: 'Catálogo',
-      value: count.format(products.length),
-      label: 'Productos publicados en catálogo',
+      value: 'Tecnología',
+      label: 'Cómputo, redes, seguridad electrónica y licencias',
     },
     {
       icon: <BoxIcon size={22} />,
@@ -157,15 +156,15 @@ export function About() {
     },
     {
       icon: <GridIcon size={22} />,
-      tag: 'Líneas',
-      value: count.format(groupProducts(products, 'category').length),
-      label: 'Categorías de hardware y software',
+      tag: 'Servicios',
+      value: 'Puno',
+      label: 'Instalación y mantenimiento en la región',
     },
     {
       icon: <ShieldIcon size={22} />,
       tag: 'Fabricantes',
-      value: count.format(brands.length),
-      label: 'Marcas tecnológicas disponibles',
+      value: 'Marcas',
+      label: 'Marcas tecnológicas reconocidas',
     },
   ];
 
@@ -232,7 +231,7 @@ export function About() {
                     <ShieldIcon size={18} />
                     <span>
                       <strong>{brand.name}</strong>
-                      {brand.count} {brand.count === 1 ? 'producto' : 'productos'} en catálogo
+                      Disponible en nuestro catálogo
                     </span>
                   </li>
                 ))}

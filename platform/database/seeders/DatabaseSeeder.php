@@ -17,6 +17,11 @@ class DatabaseSeeder extends Seeder
         if (strlen($password) < 16 || str_starts_with($password, 'replace-with')) {
             throw new \RuntimeException('ADMIN_PASSWORD requiere al menos 16 caracteres y no puede ser un placeholder');
         }
-        User::firstOrCreate(['email' => strtolower(trim($email))], ['password' => $password, 'role' => 'SUPERADMIN']);
+        // Hay un solo superadministrador: si ya existe otro, no se crea un segundo.
+        $email = strtolower(trim($email));
+        if (User::where('role', 'SUPERADMIN')->where('email', '!=', $email)->exists()) {
+            return;
+        }
+        User::firstOrCreate(['email' => $email], ['password' => $password, 'role' => 'SUPERADMIN']);
     }
 }

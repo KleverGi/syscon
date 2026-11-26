@@ -48,16 +48,6 @@
   letter-spacing: -0.025em;
   color: #00265d;
 }
-.catalog-total {
-  padding: 2px 8px;
-  border-radius: 12px;
-  background: #e7eeff;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-  letter-spacing: -0.01em;
-}
 .catalog-head p {
   margin: 0;
   font-size: 14px;
@@ -493,9 +483,6 @@
   gap: 24px;
   min-width: 0;
 }
-.catalog-total.is-loading {
-  visibility: hidden;
-}
 .catalog-placeholder {
   height: 20px;
   border-radius: 4px;
@@ -526,8 +513,9 @@
     min-height: 112px;
   }
 }
+/* Only holds the Filters button, so it shows only where that button does (narrow screens). */
 .catalog-bar {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -926,6 +914,9 @@
   display: none;
 }
 @media (max-width: 860px) {
+  .catalog-bar {
+    display: flex;
+  }
   .catalog-filter-toggle {
     display: inline-flex;
     align-items: center;

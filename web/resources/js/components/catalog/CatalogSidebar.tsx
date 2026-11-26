@@ -43,15 +43,14 @@ function Option({
 }
 
 /**
- * Filter panel of Figma "Client / Productos": categories, price range with a dual slider,
- * brands with their own search and availability, plus the corporate desk banner.
+ * Filter panel of Figma "Client / Productos": categories, brands with their own search and
+ * availability, plus the corporate desk banner.
  * On small screens it is a full-screen panel that `open` shows and `onClose` hides.
  */
 export function CatalogSidebar({
   filters,
   categories,
   brands,
-  priceBounds,
   results,
   open,
   onChange,
@@ -61,7 +60,6 @@ export function CatalogSidebar({
   filters: CatalogFilters;
   categories: CatalogGroup[];
   brands: CatalogGroup[];
-  priceBounds: [number, number];
   results: number;
   open: boolean;
   onChange: Change;
@@ -70,15 +68,9 @@ export function CatalogSidebar({
 }) {
   const [brandQuery, setBrandQuery] = useState('');
   const accountPath = useAccountPath();
-  const [min, max] = priceBounds;
-  const low = filters.minPrice ?? min;
-  const high = filters.maxPrice ?? max;
-  const span = Math.max(max - min, 1);
   const shownBrands = brands.filter((brand) =>
     normalize(brand.name).includes(normalize(brandQuery)),
   );
-  const price = (key: string, value: number, bound: number) =>
-    onChange({ [key]: value === bound ? '' : String(value) }, true);
 
   const panel = (
     <aside
@@ -123,68 +115,6 @@ export function CatalogSidebar({
             />
           ))}
         </Block>
-        <Block title="Rango de Precio (S/)">
-          <div
-            className="side-range"
-            style={{
-              ['--from' as string]: `${((low - min) / span) * 100}%`,
-              ['--to' as string]: `${((high - min) / span) * 100}%`,
-            }}
-          >
-            <input
-              type="range"
-              aria-label="Precio mínimo"
-              min={min}
-              max={max}
-              value={low}
-              onChange={(event) =>
-                price(catalogParams.minPrice, Math.min(Number(event.target.value), high), min)
-              }
-            />
-            <input
-              type="range"
-              aria-label="Precio máximo"
-              min={min}
-              max={max}
-              value={high}
-              onChange={(event) =>
-                price(catalogParams.maxPrice, Math.max(Number(event.target.value), low), max)
-              }
-            />
-          </div>
-          <div className="side-price">
-            <label>
-              MÍNIMO
-              <span>
-                S/
-                <input
-                  type="number"
-                  min={0}
-                  value={filters.minPrice ?? ''}
-                  placeholder={String(min)}
-                  onChange={(event) =>
-                    onChange({ [catalogParams.minPrice]: event.target.value }, true)
-                  }
-                />
-              </span>
-            </label>
-            <label>
-              MÁXIMO
-              <span>
-                S/
-                <input
-                  type="number"
-                  min={0}
-                  value={filters.maxPrice ?? ''}
-                  placeholder={String(max)}
-                  onChange={(event) =>
-                    onChange({ [catalogParams.maxPrice]: event.target.value }, true)
-                  }
-                />
-              </span>
-            </label>
-          </div>
-        </Block>
         {(brands.length > 0 || filters.brand) && (
           <Block title="Marca">
             <label className="side-search">
@@ -213,19 +143,6 @@ export function CatalogSidebar({
             </div>
           </Block>
         )}
-        <Block title="Disponibilidad">
-          <Option
-            label={
-              <>
-                <i className="side-dot" aria-hidden="true" /> Solo disponibles
-              </>
-            }
-            checked={filters.onlyAvailable}
-            onChange={() =>
-              onChange({ [catalogParams.onlyAvailable]: filters.onlyAvailable ? '' : '1' })
-            }
-          />
-        </Block>
       </div>
       <div className="side-desk">
         <p>
@@ -239,7 +156,7 @@ export function CatalogSidebar({
       </div>
       <div className="side-apply">
         <button type="button" onClick={onClose}>
-          Ver {results} {results === 1 ? 'producto' : 'productos'}
+          {results ? 'Ver resultados' : 'Sin resultados'}
         </button>
       </div>
     </aside>

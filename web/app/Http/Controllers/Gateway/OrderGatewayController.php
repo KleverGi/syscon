@@ -22,12 +22,18 @@ class OrderGatewayController extends GatewayController
             'billing.name' => 'required|string|max:255',
             'billing.address' => 'nullable|string|max:255',
             'delivery' => 'required|array',
-            'delivery.method' => 'required|in:PICKUP,DELIVERY',
+            'delivery.method' => 'required|in:PICKUP,DELIVERY,AGENCY',
             'delivery.contactName' => 'required|string|max:120',
             'delivery.contactPhone' => 'required|string|max:11',
-            'delivery.address' => 'nullable|required_if:delivery.method,DELIVERY|string|max:255',
+            'delivery.address' => 'nullable|required_if:delivery.method,DELIVERY,AGENCY|string|max:255',
             'delivery.district' => 'nullable|required_if:delivery.method,DELIVERY|string|max:80',
             'delivery.reference' => 'nullable|string|max:255',
+            // Envío a provincia por agencia: the platform checks the department list. The DNI of who
+            // picks up is asked for every method.
+            'delivery.agency' => 'nullable|required_if:delivery.method,AGENCY|string|max:60',
+            'delivery.department' => 'nullable|required_if:delivery.method,AGENCY|string|max:40',
+            'delivery.city' => 'nullable|required_if:delivery.method,AGENCY|string|max:80',
+            'delivery.recipientDocument' => 'required|string|max:12',
             // Same key on a retry: the platform returns the order already created.
             'idempotencyKey' => 'required|uuid',
         ]);

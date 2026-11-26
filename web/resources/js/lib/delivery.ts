@@ -3,29 +3,68 @@ import type { Delivery, DeliveryMethod, DeliveryOptions, Profile } from '../type
 export const deliveryMethodLabels: Record<DeliveryMethod, string> = {
   PICKUP: 'Retiro en tienda',
   DELIVERY: 'Envío a domicilio',
+  AGENCY: 'Envío a provincia por agencia',
 };
+
+/** Written by the customer when the agency is not in the list. */
+export const OTHER_AGENCY = 'Otra';
 
 export type DeliveryForm = {
   method: DeliveryMethod;
   contactName: string;
   contactPhone: string;
+  /** Home address, or the destination branch of the agency. */
   address: string;
   district: string;
   reference: string;
+  agency: string;
+  /** Name of the agency when "Otra" is chosen. */
+  otherAgency: string;
+  department: string;
+  city: string;
+  recipientDocument: string;
 };
 
 const squash = (value: string) => value.trim().replace(/\s+/g, ' ');
 
+/** Fields of the "Quién retira" step; the rest of the form is the delivery place. */
+export const CONTACT_FIELDS = ['contactName', 'contactPhone', 'recipientDocument'] as const;
+
+/** Splits the delivery errors into the place step and the "Quién retira" step. */
+export function splitDeliveryErrors(errors: Partial<Record<keyof DeliveryForm, string>>) {
+  const place: typeof errors = {};
+  const contact: typeof errors = {};
+  for (const [key, message] of Object.entries(errors) as [keyof DeliveryForm, string][]) {
+    if ((CONTACT_FIELDS as readonly string[]).includes(key)) contact[key] = message;
+    else place[key] = message;
+  }
+  return { place, contact };
+}
+
+/**
+ * Starts with pickup in the store. Who picks up is typed by the customer the first time; after a
+ * purchase the account keeps it and it comes filled in, still editable.
+ */
 export function deliveryFromProfile(profile: Partial<Profile> | null): DeliveryForm {
+  const saved = profile?.pickupContact;
   return {
     method: 'PICKUP',
-    contactName: [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim(),
-    contactPhone: profile?.phone ?? '',
+    contactName: saved?.contactName ?? '',
+    contactPhone: saved?.contactPhone ?? '',
     address: '',
     district: '',
     reference: '',
+    agency: '',
+    otherAgency: '',
+    department: '',
+    city: '',
+    recipientDocument: saved?.recipientDocument ?? '',
   };
 }
+
+/** Agency name sent to the platform ("Otra" becomes what the customer wrote). */
+export const agencyName = (form: DeliveryForm) =>
+  form.agency === OTHER_AGENCY ? squash(form.otherAgency) : form.agency;
 
 /** Same rules as DeliveryData on the platform. */
 export function validateDelivery(
@@ -45,24 +84,48 @@ export function validateDelivery(
     if (squash(form.address).length < 5) errors.address = 'Ingresa la dirección de entrega.';
     if (squash(form.district).length < 2) errors.district = 'Ingresa el distrito.';
   }
+  if (form.method === 'AGENCY') {
+    if (options?.agency && !options.agency.enabled)
+      errors.method = 'El envío a provincia no está disponible por ahora.';
+    if (!form.agency) errors.agency = 'Elige la agencia de transporte.';
+    else if (form.agency === OTHER_AGENCY && squash(form.otherAgency).length < 2)
+      errors.otherAgency = 'Escribe el nombre de la agencia.';
+    if (!form.department) errors.department = 'Elige el departamento de destino.';
+    if (squash(form.city).length < 2) errors.city = 'Ingresa la provincia o ciudad de destino.';
+    if (squash(form.address).length < 3)
+      errors.address = 'Indica la agencia o sucursal de destino donde recogerás.';
+  }
+  // Who picks up shows this document in the store or at the agency.
+  if (!/^[A-Za-z0-9]{8,12}$/.test(form.recipientDocument.replace(/\s+/g, '')))
+    errors.recipientDocument =
+      form.method === 'PICKUP'
+        ? 'Ingresa el DNI de quien retira (8 dígitos) o su carné.'
+        : 'Ingresa el DNI de quien recoge (8 dígitos) o su carné.';
   return errors;
 }
 
 export function deliveryPayload(form: DeliveryForm): Delivery {
   const home = form.method === 'DELIVERY';
+  const agency = form.method === 'AGENCY';
   return {
     method: form.method,
     contactName: squash(form.contactName),
     contactPhone: form.contactPhone.replace(/\s+/g, ''),
-    address: home ? squash(form.address) : null,
+    address: home || agency ? squash(form.address) : null,
     district: home ? squash(form.district) : null,
-    reference: home ? squash(form.reference) || null : null,
+    reference: home || agency ? squash(form.reference) || null : null,
+    agency: agency ? agencyName(form) : null,
+    department: agency ? form.department : null,
+    city: agency ? squash(form.city) : null,
+    recipientDocument: form.recipientDocument.replace(/\s+/g, '').toUpperCase() || null,
   };
 }
 
 /** Cost the platform will charge for the chosen method, or null while the options load. */
 export function deliveryCost(method: DeliveryMethod, options: DeliveryOptions | null) {
   if (!options) return null;
+  // The freight of an agency shipment is paid at destination: nothing is charged here.
+  if (method === 'AGENCY') return options.agency?.enabled ? 0 : null;
   const option = method === 'DELIVERY' ? options.delivery : options.pickup;
   if (!option.enabled || option.cost == null || option.cost.trim() === '') return null;
   const cost = Number(option.cost);
@@ -80,6 +143,18 @@ export function deliveryRows(delivery: Delivery | null | undefined) {
     rows.push({
       label: 'Dirección',
       value: [delivery.address, delivery.district].filter(Boolean).join(', '),
+    });
+  if (delivery.method === 'AGENCY') {
+    rows.push({ label: 'Agencia', value: `${delivery.agency ?? '—'} · flete pagado en destino` });
+    rows.push({
+      label: 'Destino',
+      value: [delivery.address, delivery.city, delivery.department].filter(Boolean).join(', '),
+    });
+  }
+  if (delivery.recipientDocument)
+    rows.push({
+      label: delivery.method === 'PICKUP' ? 'DNI de quien retira' : 'DNI de quien recoge',
+      value: delivery.recipientDocument,
     });
   if (delivery.reference) rows.push({ label: 'Referencia', value: delivery.reference });
   return rows;

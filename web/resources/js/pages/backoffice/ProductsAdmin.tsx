@@ -1,11 +1,13 @@
 import { CatalogToolsNav } from '../../components/backoffice/CatalogToolsNav';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/backoffice/PageHeader';
+import { ProductCell } from '../../components/backoffice/ProductCell';
 import { ProductForm } from '../../components/backoffice/ProductForm';
+import { BackToList } from '../../components/backoffice/BackToList';
 import { StockBadge } from '../../components/product/StockBadge';
 import { Pagination } from '../../components/shared/Pagination';
-import { groupProducts, matchesQuery, paginate } from '../../lib/catalog';
+import { groupProducts, matchesQuery, paginate, sortByBrand } from '../../lib/catalog';
 import { emptyProduct, toProductInput } from '../../lib/products';
 import { api } from '../../services/api';
 import { money } from '../../state';
@@ -42,18 +44,32 @@ export function ProductsAdmin() {
   const products = data ?? [];
   const categories = groupProducts(products, 'category').map((group) => group.name);
   const brands = groupProducts(products, 'brand').map((group) => group.name);
+  // Products of the same brand are listed together, one after the other.
   const filtered = useMemo(
     () =>
-      (data ?? []).filter(
-        (product) =>
-          matchesQuery(product, query) &&
-          (!category || product.category === category) &&
-          (stock !== 'con-stock' || product.stock > 0) &&
-          (stock !== 'sin-stock' || product.stock < 1),
+      sortByBrand(
+        (data ?? []).filter(
+          (product) =>
+            matchesQuery(product, query) &&
+            (!category || product.category === category) &&
+            (stock !== 'con-stock' || product.stock > 0) &&
+            (stock !== 'sin-stock' || product.stock < 1),
+        ),
       ),
     [data, query, category, stock],
   );
   const { items, page, pages } = paginate(filtered, Number(params.get('pagina') || 1), PAGE_SIZE);
+  const brandTotals = new Map<string | null, number>();
+  filtered.forEach((product) =>
+    brandTotals.set(product.brand, (brandTotals.get(product.brand) ?? 0) + 1),
+  );
+  /** A brand heading goes before the first product of each brand on the page. */
+  const startsBrand = (index: number) =>
+    index === 0 || items[index - 1].brand !== items[index].brand;
+  const brandLabel = (brand: string | null) => {
+    const total = brandTotals.get(brand) ?? 0;
+    return `${brand ?? 'Sin marca'} · ${total} ${total === 1 ? 'producto' : 'productos'}`;
+  };
   const editing = editingSku ? products.find((product) => product.sku === editingSku) : undefined;
   const formOpen = creating || Boolean(editing);
 
@@ -88,23 +104,27 @@ export function ProductsAdmin() {
         </p>
       )}
       {formOpen && (
-        <ProductForm
-          key={editing?.id ?? 'new'}
-          initial={editing ? toProductInput(editing) : emptyProduct}
-          editing={Boolean(editing)}
-          categories={categories}
-          brands={brands}
-          existingSkus={products.map((product) => product.sku)}
-          onSaved={saved}
-          onCancel={closeForm}
-        />
+        <>
+          {/* Editing shows only the editor; the arrow goes back to the list. */}
+          <BackToList label="Volver a productos" onBack={closeForm} />
+          <ProductForm
+            key={editing?.id ?? 'new'}
+            initial={editing ? toProductInput(editing) : emptyProduct}
+            editing={Boolean(editing)}
+            categories={categories}
+            brands={brands}
+            existingSkus={products.map((product) => product.sku)}
+            onSaved={saved}
+            onCancel={closeForm}
+          />
+        </>
       )}
       {refreshing && (
         <p role="status" className="visually-hidden">
           Actualizando productos…
         </p>
       )}
-      {loading ? (
+      {formOpen ? null : loading ? (
         <Loading />
       ) : error ? (
         <ErrorBox message={error} retry={reload} />
@@ -117,7 +137,7 @@ export function ProductsAdmin() {
                 type="search"
                 value={query}
                 onChange={(event) => update({ q: event.target.value })}
-                placeholder="Nombre, SKU, marca o categoría"
+                placeholder="Nombre, código, marca o categoría"
               />
             </label>
             <label className="field">
@@ -151,33 +171,40 @@ export function ProductsAdmin() {
           {items.length ? (
             <>
               <ul className="products-admin-cards">
-                {items.map((product) => (
-                  <li key={product.id}>
-                    <strong>{product.name}</strong>
-                    <small>
-                      SKU {product.sku} · {product.active ? 'Publicado' : 'Inactivo'}
-                    </small>
-                    <span>
-                      {product.category ?? 'Sin categoría'} · {product.brand ?? 'Sin marca'}
-                    </span>
-                    <strong>{money(Number(product.price))}</strong>
-                    <span>
-                      Disponible: {product.stock} <StockBadge stock={product.stock} />
-                    </span>
-                    <small>
-                      Físico: {product.physicalStock} · Reservado: {product.reservedStock}
-                    </small>
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => {
-                        update({ editar: product.sku, nuevo: '' });
-                        window.scrollTo({ top: 0 });
-                      }}
-                    >
-                      Editar<span className="visually-hidden"> {product.name}</span>
-                    </button>
-                  </li>
+                {items.map((product, index) => (
+                  <Fragment key={product.id}>
+                    {startsBrand(index) && (
+                      <li className="bo-brand-heading">{brandLabel(product.brand)}</li>
+                    )}
+                    <li>
+                      <ProductCell product={product}>
+                        <strong>{product.name}</strong>
+                        <small>
+                          Código {product.sku} · {product.active ? 'Publicado' : 'Inactivo'}
+                        </small>
+                      </ProductCell>
+                      <span>
+                        {product.category ?? 'Sin categoría'} · {product.brand ?? 'Sin marca'}
+                      </span>
+                      <strong>{money(Number(product.price))}</strong>
+                      <span>
+                        Disponible: {product.stock} <StockBadge stock={product.stock} />
+                      </span>
+                      <small>
+                        Físico: {product.physicalStock} · Reservado: {product.reservedStock}
+                      </small>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => {
+                          update({ editar: product.sku, nuevo: '' });
+                          window.scrollTo({ top: 0 });
+                        }}
+                      >
+                        Editar<span className="visually-hidden"> {product.name}</span>
+                      </button>
+                    </li>
+                  </Fragment>
                 ))}
               </ul>
               <div className="table-wrap products-admin-table">
@@ -199,36 +226,47 @@ export function ProductsAdmin() {
                     </tr>
                   </thead>
                   <tbody>
-                    {items.map((product) => (
-                      <tr key={product.id}>
-                        <td>
-                          <strong>{product.name}</strong>
-                          <small>
-                            SKU {product.sku} · {product.active ? 'Publicado' : 'Inactivo'}
-                          </small>
-                        </td>
-                        <td>{product.category ?? '—'}</td>
-                        <td>{product.brand ?? '—'}</td>
-                        <td className="num">{money(Number(product.price))}</td>
-                        <td className="num">
-                          {product.stock} <StockBadge stock={product.stock} />
-                          <small>
-                            Físico: {product.physicalStock} · Reservado: {product.reservedStock}
-                          </small>
-                        </td>
-                        <td className="num">
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => {
-                              update({ editar: product.sku, nuevo: '' });
-                              window.scrollTo({ top: 0 });
-                            }}
-                          >
-                            Editar<span className="visually-hidden"> {product.name}</span>
-                          </button>
-                        </td>
-                      </tr>
+                    {items.map((product, index) => (
+                      <Fragment key={product.id}>
+                        {startsBrand(index) && (
+                          <tr className="bo-brand-row">
+                            <th scope="colgroup" colSpan={6}>
+                              {brandLabel(product.brand)}
+                            </th>
+                          </tr>
+                        )}
+                        <tr>
+                          <td>
+                            <ProductCell product={product}>
+                              <strong>{product.name}</strong>
+                              <small>
+                                Código {product.sku} · {product.active ? 'Publicado' : 'Inactivo'}
+                              </small>
+                            </ProductCell>
+                          </td>
+                          <td>{product.category ?? '—'}</td>
+                          <td>{product.brand ?? '—'}</td>
+                          <td className="num">{money(Number(product.price))}</td>
+                          <td className="num">
+                            {product.stock} <StockBadge stock={product.stock} />
+                            <small>
+                              Físico: {product.physicalStock} · Reservado: {product.reservedStock}
+                            </small>
+                          </td>
+                          <td className="num">
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => {
+                                update({ editar: product.sku, nuevo: '' });
+                                window.scrollTo({ top: 0 });
+                              }}
+                            >
+                              Editar<span className="visually-hidden"> {product.name}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>

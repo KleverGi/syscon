@@ -14,7 +14,8 @@ class UserGatewayController extends GatewayController
         if ($request->isMethod('GET')) {
             $data = $request->validate([
                 'role' => 'nullable|in:SUPERADMIN,ADMIN,CUSTOMER',
-                'status' => 'nullable|in:ACTIVE,PENDING,SUSPENDED',
+                'status' => 'nullable|in:ACTIVE,PENDING,SUSPENDED,DELETED',
+                'deletion' => 'nullable|in:requested',
                 'q' => 'nullable|string|max:100',
                 'page' => 'nullable|integer|min:1',
             ]);
@@ -27,22 +28,29 @@ class UserGatewayController extends GatewayController
             'documentType' => 'required|in:DNI,CE,PASAPORTE',
             'documentNumber' => 'required|string|max:15',
             'phone' => ['required', 'regex:/^9\d{8}$/'],
+            'role' => 'sometimes|in:CUSTOMER,ADMIN',
+            'permissions' => 'nullable|array|max:20',
+            'permissions.*' => 'string|max:40',
         ]);
         return $this->reply($this->api->authenticated('POST', '/api/admin/users', $data));
     }
 
-    /** validate, suspend, reactivate or reset-password; the platform decides which ones apply. */
+    /** validate, suspend, reactivate, reset-password or approve/reject a deletion request; the platform decides which ones apply. */
     public function action(string $id, string $action): JsonResponse
     {
         if ($error = $this->requirePermission('users:manage')) return $error;
         return $this->reply($this->api->authenticated('POST', "/api/admin/users/$id/$action"));
     }
 
-    /** Customer to admin or back; superadmins are not changed from here. */
+    /** Customer or admin (with the chosen modules); the only superadmin is not changed here. */
     public function role(Request $request, string $id): JsonResponse
     {
         if ($error = $this->requirePermission('users:manage')) return $error;
-        $data = $request->validate(['role' => 'required|in:ADMIN,CUSTOMER']);
+        $data = $request->validate([
+            'role' => 'required|in:CUSTOMER,ADMIN',
+            'permissions' => 'nullable|array|max:20',
+            'permissions.*' => 'string|max:40',
+        ]);
         return $this->reply($this->api->authenticated('POST', "/api/admin/users/$id/role", $data));
     }
 

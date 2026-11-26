@@ -207,7 +207,7 @@ export function Dashboard() {
                     <li key={product.id}>
                       <span>
                         <strong>{product.name}</strong>
-                        <small>SKU {product.sku}</small>
+                        <small>Código {product.sku}</small>
                       </span>
                       <Link
                         className="link-button"

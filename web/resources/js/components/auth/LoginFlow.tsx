@@ -10,7 +10,6 @@ import { AuthFooter } from './AuthLayout';
 import { GoogleButton, googleClientId } from './GoogleButton';
 import { HelpPanel } from './HelpPanel';
 import { Recaptcha, recaptchaSiteKey } from './Recaptcha';
-import { takeExpiredNotice } from '../IdleSession';
 import '../../../css/auth.css';
 
 /** Peruvian mobile (9 digits starting with 9), with or without spaces or the +51 prefix. */
@@ -43,8 +42,8 @@ export function LoginFlow({
   onContinue: () => void;
 }) {
   const location = useLocation();
-  const [expired] = useState(
-    () => takeExpiredNotice() || Boolean((location.state as { expired?: boolean } | null)?.expired),
+  const [expired] = useState(() =>
+    Boolean((location.state as { expired?: boolean } | null)?.expired),
   );
   const [step, setStep] = useState<'login' | 'password'>('login');
   const [login, setLogin] = useState('');
@@ -116,8 +115,7 @@ export function LoginFlow({
               <>
                 {expired && !error && (
                   <p className="notice login-expired" role="status">
-                    Tu sesión se cerró por inactividad. Vuelve a ingresar para continuar donde
-                    estabas.
+                    Tu sesión se cerró por inactividad. Vuelve a ingresar para continuar.
                   </p>
                 )}
                 {error && <ErrorBox message={error} />}

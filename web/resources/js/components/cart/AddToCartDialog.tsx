@@ -1,20 +1,20 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAccountPath } from '../../hooks/useAccountPath';
-import { cartAvailability, cartTotal, cartUnits } from '../../lib/cart';
+import { cartAvailability } from '../../lib/cart';
 import { money, useShop } from '../../state';
 import type { Product } from '../../types';
 import { ProductImage } from '../ProductImage';
-import { QuantityStepper } from '../shared/QuantityStepper';
-import { CartIcon, CheckIcon, CloseIcon, ShieldIcon, TruckIcon } from '../icons';
+import { CheckIcon, CloseIcon } from '../icons';
 import { isServicePlan } from '../../lib/servicePlans';
+import { QuickAddButton } from './QuickAddButton';
 
-type Request = { product: Product; quantity: number };
-type ConfirmAdd = (product: Product, quantity?: number) => void;
+type Request = { id: number; product: Product; quantity: number; related: Product[] };
+type ConfirmAdd = (product: Product, quantity?: number, related?: Product[]) => void;
 
 const Context = createContext<ConfirmAdd | null>(null);
 
-/** Opens the confirmation window before a product is added to the order. */
+/** Adds a product (with the quantity chosen on its page) and shows what was added. */
 export function useConfirmAdd() {
   const value = useContext(Context);
   if (!value) throw new Error('AddToCartProvider missing');
@@ -22,50 +22,53 @@ export function useConfirmAdd() {
 }
 
 /**
- * Every "Agregar" button goes through this window: it shows the product details, lets the
- * customer adjust the quantity within the available stock and confirms before touching the cart.
+ * "Agregar al carrito" of the product page: the quantity was already chosen there, so the product
+ * goes straight into the cart and a short window confirms it with the next steps and related
+ * products, instead of repeating the product's details.
  */
 export function AddToCartProvider({ children }: { children: ReactNode }) {
-  const [request, setRequest] = useState<Request | null>(null);
-  const confirmAdd: ConfirmAdd = (product, quantity = 1) => {
+  const { cart, add } = useShop();
+  const [request, setRequest] = useState<(Request & { added: number }) | null>(null);
+  const confirmAdd: ConfirmAdd = (product, quantity = 1, related = []) => {
     if (isServicePlan(product)) return;
-    setRequest({ product, quantity: Math.max(1, Math.floor(quantity)) });
+    const { remaining } = cartAvailability(cart, product);
+    const units = Math.min(Math.max(1, Math.floor(quantity)), remaining);
+    if (units > 0) add(product, units);
+    setRequest((current) => ({
+      id: (current?.id ?? 0) + 1,
+      product,
+      quantity,
+      related,
+      added: Math.max(0, units),
+    }));
   };
   return (
     <Context.Provider value={confirmAdd}>
       {children}
       {request && (
-        <AddToCartDialog
-          key={request.product.id}
-          request={request}
-          onClose={() => setRequest(null)}
-        />
+        <AddedDialog key={request.id} request={request} onClose={() => setRequest(null)} />
       )}
     </Context.Provider>
   );
 }
 
-function AddToCartDialog({ request, onClose }: { request: Request; onClose: () => void }) {
+function AddedDialog({
+  request,
+  onClose,
+}: {
+  request: Request & { added: number };
+  onClose: () => void;
+}) {
   const accountPath = useAccountPath();
-  const { cart, add } = useShop();
   const dialog = useRef<HTMLDialogElement>(null);
-  const { product } = request;
-  const { inCart, remaining } = cartAvailability(cart, product);
-  const [quantity, setQuantity] = useState(Math.min(request.quantity, Math.max(remaining, 1)));
-  const [added, setAdded] = useState(0);
+  const { product, added, related } = request;
+  const suggestions = related.filter((item) => item.stock > 0 && !isServicePlan(item)).slice(0, 3);
 
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
     return () => element?.close();
   }, []);
-
-  const confirm = () => {
-    add(product, quantity);
-    setAdded(quantity);
-  };
-  const price = Number(product.price);
-  const details = [product.category, product.brand].filter(Boolean).join(' · ');
 
   return (
     <dialog
@@ -84,12 +87,12 @@ function AddToCartDialog({ request, onClose }: { request: Request; onClose: () =
       <div className="add-dialog-card">
         <header className="add-dialog-head">
           <h2 id="add-dialog-title">
-            {added ? (
+            {added > 0 ? (
               <>
-                <CheckIcon size={18} /> Producto agregado a tu pedido
+                <CheckIcon size={18} /> Agregado a tu carrito
               </>
             ) : (
-              'Confirmar producto en tu pedido'
+              'No se pudo agregar'
             )}
           </h2>
           <button type="button" className="add-dialog-close" onClick={onClose} aria-label="Cerrar">
@@ -102,108 +105,59 @@ function AddToCartDialog({ request, onClose }: { request: Request; onClose: () =
             <ProductImage product={product} badge={false} />
           </span>
           <div>
-            {details && <p className="add-dialog-cat">{details}</p>}
             <h3>{product.name}</h3>
-            <code>SKU: {product.sku}</code>
-            {inCart > 0 && (
-              <p className="add-dialog-stock">
-                <i aria-hidden="true" />
-                {inCart} {inCart === 1 ? 'unidad' : 'unidades'} ya en tu carrito
+            {added > 0 ? (
+              <p className="add-dialog-added">
+                {added} {added === 1 ? 'unidad' : 'unidades'} ·{' '}
+                <strong>{money(Number(product.price) * added)}</strong>
+              </p>
+            ) : (
+              <p className="add-dialog-stock is-out">
+                {product.stock < 1
+                  ? 'Este producto está agotado por ahora.'
+                  : 'Ya tienes en tu carrito todo el stock disponible.'}
               </p>
             )}
           </div>
         </div>
 
-        {added ? (
-          <dl className="add-dialog-summary">
-            <div>
-              <dt>Agregaste</dt>
-              <dd>
-                {added} {added === 1 ? 'unidad' : 'unidades'} · {money(price * added)}
-              </dd>
-            </div>
-            <div>
-              <dt>Tu carrito</dt>
-              <dd>
-                {cartUnits(cart)} {cartUnits(cart) === 1 ? 'unidad' : 'unidades'}
-              </dd>
-            </div>
-            <div className="is-total">
-              <dt>Total estimado</dt>
-              <dd>{money(cartTotal(cart))}</dd>
-            </div>
-          </dl>
-        ) : remaining > 0 ? (
-          <dl className="add-dialog-summary">
-            <div>
-              <dt>Precio unitario</dt>
-              <dd>{money(price)}</dd>
-            </div>
-            <div>
-              <dt>Cantidad</dt>
-              <dd>
-                <QuantityStepper
-                  label="Cantidad a agregar"
-                  value={quantity}
-                  max={remaining}
-                  onChange={(value) => setQuantity(Math.min(Math.max(1, value), remaining))}
-                />
-              </dd>
-            </div>
-            <div className="is-total">
-              <dt>Subtotal</dt>
-              <dd>{money(price * quantity)}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="notice" role="status">
-            {!product.active
-              ? 'Este producto ya no está disponible.'
-              : product.stock < 1
-                ? 'Este producto está agotado por ahora.'
-                : 'Alcanzaste la cantidad máxima disponible para este producto.'}
-          </p>
+        {suggestions.length > 0 && (
+          <section className="add-dialog-related" aria-labelledby="add-dialog-related-title">
+            <h3 id="add-dialog-related-title">Productos relacionados</h3>
+            <ul>
+              {suggestions.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={`/producto/${item.id}`}
+                    className="add-dialog-related-media"
+                    onClick={onClose}
+                  >
+                    <ProductImage product={item} badge={false} />
+                  </Link>
+                  <Link
+                    to={`/producto/${item.id}`}
+                    className="add-dialog-related-name"
+                    onClick={onClose}
+                  >
+                    {item.name}
+                  </Link>
+                  <strong>{money(Number(item.price))}</strong>
+                  <QuickAddButton product={item} className="add-dialog-related-add" />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-
-        <ul className="add-dialog-notes">
-          <li>
-            <ShieldIcon size={14} /> Consulta las condiciones de garantía del producto
-          </li>
-          <li>
-            <TruckIcon size={14} /> Retiro en tienda o envío a domicilio · el stock se asegura al
-            pagar
-          </li>
-        </ul>
-
         <footer className="add-dialog-actions">
-          {added ? (
-            <>
-              <button type="button" className="is-soft" onClick={onClose}>
-                Seguir comprando
-              </button>
-              <Link to={accountPath('/carrito')} className="is-soft" onClick={onClose}>
-                Ver carrito
-              </Link>
-              <Link to="/checkout" className="is-primary" onClick={onClose}>
-                Ir a pagar
-              </Link>
-            </>
-          ) : (
-            <>
-              <button type="button" className="is-soft" onClick={onClose}>
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="is-primary"
-                onClick={confirm}
-                disabled={remaining < 1}
-                autoFocus
-              >
-                <CartIcon size={16} /> Confirmar y agregar
-              </button>
-            </>
-          )}
+          <button type="button" className="is-soft" onClick={onClose}>
+            Seguir comprando
+          </button>
+          <Link to={accountPath('/carrito')} className="is-soft" onClick={onClose}>
+            Ver carrito
+          </Link>
+          <Link to="/checkout" className="is-primary" onClick={onClose} autoFocus>
+            Ir a pagar
+          </Link>
         </footer>
       </div>
     </dialog>
