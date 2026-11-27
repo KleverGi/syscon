@@ -13,7 +13,7 @@ class UserGatewayController extends GatewayController
         if ($error = $this->requirePermission('users:manage')) return $error;
         if ($request->isMethod('GET')) {
             $data = $request->validate([
-                'role' => 'nullable|in:SUPERADMIN,ADMIN,CUSTOMER',
+                'role' => 'nullable|in:SUPERADMIN,ADMIN,SELLER,CUSTOMER,STAFF',
                 'status' => 'nullable|in:ACTIVE,PENDING,SUSPENDED,DELETED',
                 'deletion' => 'nullable|in:requested',
                 'q' => 'nullable|string|max:100',
@@ -28,7 +28,7 @@ class UserGatewayController extends GatewayController
             'documentType' => 'required|in:DNI,CE,PASAPORTE',
             'documentNumber' => 'required|string|max:15',
             'phone' => ['required', 'regex:/^9\d{8}$/'],
-            'role' => 'sometimes|in:CUSTOMER,ADMIN',
+            'role' => 'sometimes|in:CUSTOMER,ADMIN,SELLER',
             'permissions' => 'nullable|array|max:20',
             'permissions.*' => 'string|max:40',
         ]);
@@ -47,11 +47,26 @@ class UserGatewayController extends GatewayController
     {
         if ($error = $this->requirePermission('users:manage')) return $error;
         $data = $request->validate([
-            'role' => 'required|in:CUSTOMER,ADMIN',
+            'role' => 'required|in:CUSTOMER,ADMIN,SELLER',
             'permissions' => 'nullable|array|max:20',
             'permissions.*' => 'string|max:40',
         ]);
         return $this->reply($this->api->authenticated('POST', "/api/admin/users/$id/role", $data));
+    }
+
+    /** Personal data of one admin (superadmin only). */
+    public function update(Request $request, string $id): JsonResponse
+    {
+        if ($error = $this->requirePermission('users:manage')) return $error;
+        $data = $request->validate([
+            'email' => 'nullable|email|max:255',
+            'firstName' => 'required|string|max:80',
+            'lastName' => 'required|string|max:80',
+            'documentType' => 'required|in:DNI,CE,PASAPORTE',
+            'documentNumber' => 'required|string|max:15',
+            'phone' => ['required', 'regex:/^9\d{8}$/'],
+        ]);
+        return $this->reply($this->api->authenticated('PUT', "/api/admin/users/$id", $data));
     }
 
     /** Permissions of one admin, or back to the standard set with default=true. */
@@ -71,7 +86,7 @@ class UserGatewayController extends GatewayController
         if ($error = $this->requirePermission('audit:view')) return $error;
         $data = $request->validate([
             'userId' => 'nullable|uuid',
-            'role' => 'nullable|in:SUPERADMIN,ADMIN',
+            'role' => 'nullable|in:SUPERADMIN,ADMIN,SELLER',
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
             'page' => 'nullable|integer|min:1',

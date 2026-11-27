@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useShop } from '../../state';
 import { PageHeader } from '../../components/backoffice/PageHeader';
 import { BackToList } from '../../components/backoffice/BackToList';
@@ -6,6 +7,7 @@ import { Pagination } from '../../components/shared/Pagination';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { accountStatusLabels, roleLabel } from '../../lib/auth';
 import { formatDateTime } from '../../lib/orders';
+import { moduleRiskLevel, riskLabels, riskReasons } from '../../lib/staffRisk';
 import { api } from '../../services/api';
 import type { AccountRole, IssuedPassword, NewAdmin, StaffAccount } from '../../types';
 import { useData, ErrorBox, Loading, Empty } from '../../ui';
@@ -21,6 +23,22 @@ const emptyAdmin: NewAdmin = {
   documentNumber: '',
   phone: '',
 };
+
+/**
+ * Data of a staff member when editing: names, surnames, DNI and mobile are required; the e-mail is
+ * optional (empty keeps the current one) but must be valid when written.
+ */
+function personError(person: Omit<NewAdmin, 'role' | 'permissions'>) {
+  if (!person.firstName.trim()) return 'Ingresa los nombres.';
+  if (!person.lastName.trim()) return 'Ingresa los apellidos.';
+  if (!person.documentNumber.trim()) return 'Ingresa el número de documento.';
+  if (person.documentType === 'DNI' && !/^\d{8}$/.test(person.documentNumber.trim()))
+    return 'El DNI tiene 8 dígitos.';
+  if (!/^9\d{8}$/.test(person.phone.trim())) return 'El celular tiene 9 dígitos y empieza con 9.';
+  if (person.email.trim() && !/^\S+@\S+\.\S+$/.test(person.email.trim()))
+    return 'El correo no es válido.';
+  return null;
+}
 
 function adminError(admin: NewAdmin) {
   if (!/^\S+@\S+\.\S+$/.test(admin.email.trim())) return 'Ingresa un correo válido.';
@@ -54,9 +72,8 @@ function IssuedPasswordNotice({
       <h2 id="issued-title">Contraseña temporal de {issued.user.email}</h2>
       <p className="notice success">
         Entrégala a la persona por un medio seguro. <strong>No se volverá a mostrar</strong>: si se
-        pierde, genera otra. Al ingresar se le pedirá cambiarla.
-        {issued.user.status === 'PENDING' &&
-          ' La cuenta no podrá ingresar hasta que la valides en la lista de usuarios.'}
+        pierde, puede usar «¿Olvidaste tu contraseña?» al ingresar. Al entrar se le pedirá
+        cambiarla.
       </p>
       <p>
         <code className="bo-secret">{issued.temporaryPassword}</code>
@@ -118,9 +135,9 @@ function AdminForm({ onCreated }: { onCreated: (issued: IssuedPassword) => void 
     >
       <h2 id="admin-form-title">Registrar usuario</h2>
       <p className="muted">
-        1. Registra sus datos · 2. Elige su rol (cliente o administrador) · 3. Si es administrador,
-        marca los módulos que podrá usar. Recibe una contraseña temporal que debe cambiar al
-        ingresar{admin.role === 'CUSTOMER' ? '.' : '; además espera tu validación.'}
+        1. Registra sus datos · 2. Elige su rol (administrador, vendedor de tienda física o cliente)
+        · 3. Si es administrador, marca los módulos que podrá usar. Recibe una contraseña temporal
+        que debe cambiar al ingresar.
       </p>
       <div className="field-row">
         <label className="field">
@@ -184,7 +201,7 @@ const actionLabels: Record<Action, string> = {
   suspend: 'Suspender',
   reactivate: 'Reactivar',
   reset: 'Nueva contraseña',
-  role: 'Rol y permisos',
+  role: 'Editar',
   approveDeletion: 'Eliminar cuenta',
   rejectDeletion: 'Rechazar solicitud',
 };
@@ -278,14 +295,18 @@ const withRequirements = (modules: string[]) => [
 const roleNames: Record<AccountRole, string> = {
   CUSTOMER: 'Cliente',
   ADMIN: 'Administrador',
+  SELLER: 'Vendedor de tienda física',
   SUPERADMIN: 'Superadministrador',
 };
 const roleHints: Record<AccountRole, string> = {
   CUSTOMER: 'Compra en la tienda y ve sus pedidos. No entra al panel.',
   ADMIN: 'Entra al panel y usa solo los módulos que marques abajo.',
+  SELLER: 'Vende y cobra en la tienda física. Sus módulos son fijos.',
   SUPERADMIN: 'Hay uno solo y no se cambia desde aquí.',
 };
-const rank: Record<AccountRole, number> = { CUSTOMER: 0, ADMIN: 1, SUPERADMIN: 2 };
+const rank: Record<AccountRole, number> = { CUSTOMER: 0, SELLER: 1, ADMIN: 2, SUPERADMIN: 3 };
+/** The fixed modules of a physical store seller (the platform gives the same ones). */
+const SELLER_MODULES = ['sales:create', 'cash:manage', 'invoices:submit'];
 /** The standard modules are sent as "no choice", so a later change of the standard reaches them. */
 const chosenModules = (modules: string[]) =>
   modules.length === STANDARD_PERMISSIONS.length &&
@@ -302,12 +323,24 @@ function actionsFor(account: StaffAccount, self: boolean): Action[] {
 }
 
 function roleActions(account: StaffAccount): Action[] {
-  // The only superadmin is not changed from the panel.
-  if (account.role === 'SUPERADMIN') return [];
-  if (account.role === 'CUSTOMER') return ['role'];
-  if (account.status === 'PENDING') return ['validate', 'role', 'reset', 'suspend'];
+  // The only superadmin is not changed from the panel, and a store customer gets no role nor
+  // permissions (staff accounts are registered as such).
+  if (account.role === 'SUPERADMIN' || account.role === 'CUSTOMER') return [];
+  // "Editar" also opens with a click on the row.
+  if (account.status === 'PENDING') return ['role', 'suspend'];
   if (account.status === 'SUSPENDED') return ['reactivate', 'role'];
-  return ['role', 'reset', 'suspend'];
+  return ['role', 'suspend'];
+}
+
+/** The risk of one module, beside its name. */
+function ModuleRisk({ permission }: { permission: string }) {
+  const level = moduleRiskLevel(permission);
+  if (!level) return null;
+  return (
+    <span className={`users-risk is-${level.toLowerCase()}`} title={riskReasons[level]}>
+      {riskLabels[level]}
+    </span>
+  );
 }
 
 /** Role dropdown and, for an admin, the modules (permissions) it may use. */
@@ -333,7 +366,7 @@ function RolePicker({
         Rol
         <select value={role} onChange={(event) => onRole(event.target.value as AccountRole)}>
           {/* There is only one superadmin: the panel gives customer or admin. */}
-          {(['CUSTOMER', 'ADMIN'] as AccountRole[]).map((value) => (
+          {(['ADMIN', 'SELLER', 'CUSTOMER'] as AccountRole[]).map((value) => (
             <option key={value} value={value}>
               {roleNames[value]}
             </option>
@@ -341,6 +374,24 @@ function RolePicker({
         </select>
         <small>{roleHints[role]}</small>
       </label>
+      {role === 'SELLER' && (
+        <div className="users-seller-modules" role="group" aria-label="Módulos del vendedor">
+          <p>Módulos del vendedor (fijos):</p>
+          <ul>
+            {permissionGroups
+              .flatMap((group) => group.items)
+              .filter((item) => SELLER_MODULES.includes(item.value))
+              .map((item) => (
+                <li key={item.value}>
+                  <strong>
+                    {item.label} <ModuleRisk permission={item.value} />
+                  </strong>
+                  <small>{item.hint}</small>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       {role === 'ADMIN' && (
         <div
           className="users-permissions-groups"
@@ -359,7 +410,9 @@ function RolePicker({
                     onChange={() => toggle(item.value)}
                   />
                   <span>
-                    <strong>{item.label}</strong>
+                    <strong>
+                      {item.label} <ModuleRisk permission={item.value} />
+                    </strong>
                     <small>
                       {included.has(item.value)
                         ? `Incluido en ${included.get(item.value)}.`
@@ -383,16 +436,89 @@ function RolePicker({
   );
 }
 
-/** "Rol y permisos" of one account: change its role and, for an admin, its modules. */
-function RoleEditor({
+/** "Editar" of one admin: personal data, role and modules. */
+/**
+ * State of an admin account at the top of its editor: active or suspended (or pending until it is
+ * validated). It changes at once, without a confirmation step.
+ */
+function AccountStatus({
   account,
+  onChanged,
+}: {
+  account: StaffAccount;
+  onChanged: (account: StaffAccount) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const change = async (call: () => Promise<StaffAccount>) => {
+    setBusy(true);
+    setError('');
+    try {
+      onChanged(await call());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const active = account.status === 'ACTIVE';
+  return (
+    <div className="users-status">
+      <span className="users-status-label">Estado</span>
+      <div className="users-status-toggle" role="radiogroup" aria-label="Estado de la cuenta">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={active}
+          className="is-on"
+          disabled={busy || active}
+          onClick={() =>
+            void change(() =>
+              // An old account still pending is turned on the same way.
+              account.status === 'PENDING'
+                ? api.validateUser(account.id)
+                : api.reactivateUser(account.id),
+            )
+          }
+        >
+          Activa
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!active}
+          className="is-off"
+          disabled={busy || !active}
+          onClick={() => void change(() => api.suspendUser(account.id))}
+        >
+          Suspendida
+        </button>
+      </div>
+      <small>
+        {active
+          ? 'Puede ingresar al panel con sus módulos.'
+          : account.status === 'SUSPENDED'
+            ? 'No puede ingresar: sus sesiones se cerraron.'
+            : 'Aún no puede ingresar: actívala para que ingrese.'}
+      </small>
+      {error && <ErrorBox message={error} />}
+    </div>
+  );
+}
+
+function RoleEditor({
+  account: initial,
   onSaved,
   onClose,
+  onStatus,
 }: {
   account: StaffAccount;
   onSaved: (account: StaffAccount) => void;
   onClose: () => void;
+  /** The state changed (applied at once): the list must show it. */
+  onStatus: () => void;
 }) {
+  const [account, setAccount] = useState(initial);
   const current = account.role as AccountRole;
   const [role, setRole] = useState<AccountRole>(current);
   const [modules, setModules] = useState<string[]>(
@@ -400,36 +526,123 @@ function RoleEditor({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const original = {
+    email: account.email,
+    firstName: account.firstName ?? '',
+    lastName: account.lastName ?? '',
+    documentType: (['DNI', 'CE', 'PASAPORTE'].includes(account.documentType ?? '')
+      ? account.documentType
+      : 'DNI') as NewAdmin['documentType'],
+    documentNumber: account.documentNumber ?? '',
+    phone: account.phone ?? '',
+  };
+  const [person, setPerson] = useState(original);
+  const field = (name: keyof typeof original) => ({
+    value: person[name],
+    onChange: (event: { target: { value: string } }) =>
+      setPerson((current) => ({ ...current, [name]: event.target.value })),
+  });
+  const dataChanged = (Object.keys(original) as (keyof typeof original)[]).some(
+    (key) => person[key].trim() !== original[key].trim(),
+  );
   const name = [account.firstName, account.lastName].filter(Boolean).join(' ') || account.email;
   const lowers = rank[role] < rank[current];
   const save = async () => {
     if (role === 'ADMIN' && !modules.length) return setError('Elige al menos un módulo.');
+    const invalid = dataChanged ? personError(person) : null;
+    if (invalid) return setError(invalid);
     setBusy(true);
     setError('');
     try {
+      let saved = account;
+      if (dataChanged)
+        saved = await api.updateUser(account.id, {
+          // Empty e-mail: the current one stays.
+          email: person.email.trim() || original.email,
+          firstName: person.firstName.trim(),
+          lastName: person.lastName.trim(),
+          documentType: person.documentType,
+          documentNumber: person.documentNumber.trim(),
+          phone: person.phone.trim(),
+        });
       const chosen = chosenModules(withRequirements(modules));
-      onSaved(
-        role !== current
-          ? await api.changeUserRole(account.id, role, role === 'ADMIN' ? chosen : null)
-          : await api.setUserPermissions(account.id, chosen),
-      );
+      if (role !== current)
+        saved = await api.changeUserRole(account.id, role, role === 'ADMIN' ? chosen : null);
+      else if (role === 'ADMIN') saved = await api.setUserPermissions(account.id, chosen);
+      onSaved(saved);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
-  const unchanged = role === current && role !== 'ADMIN';
+  const unchanged = role === current && role !== 'ADMIN' && !dataChanged;
   return (
     <section className="bo-card users-permissions" aria-labelledby="users-permissions-title">
       <div>
-        <h2 id="users-permissions-title">Rol y permisos de {name}</h2>
+        <h2 id="users-permissions-title">Editar a {name}</h2>
         <p className="bo-card-sub">
           {account.email} · hoy es {roleNames[current].toLowerCase()}
           {current === 'ADMIN' &&
             (account.customPermissions ? ' con módulos elegidos' : ' con los módulos estándar')}
         </p>
       </div>
+      <AccountStatus
+        account={account}
+        onChanged={(changed) => {
+          setAccount(changed);
+          onStatus();
+        }}
+      />
+      <fieldset className="users-person">
+        <legend>Datos</legend>
+        <div className="field-row">
+          <label className="field">
+            <span>
+              Correo <small>(opcional)</small>
+            </span>
+            <input
+              type="email"
+              autoComplete="off"
+              maxLength={255}
+              placeholder={original.email}
+              {...field('email')}
+            />
+          </label>
+          <label className="field">
+            Nombres (obligatorio)
+            <input maxLength={80} {...field('firstName')} />
+          </label>
+          <label className="field">
+            Apellidos (obligatorio)
+            <input maxLength={80} {...field('lastName')} />
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            Documento
+            <select {...field('documentType')}>
+              <option value="DNI">DNI</option>
+              <option value="CE">Carné de extranjería</option>
+              <option value="PASAPORTE">Pasaporte</option>
+            </select>
+          </label>
+          <label className="field">
+            Número de documento (obligatorio)
+            <input maxLength={15} {...field('documentNumber')} />
+          </label>
+          <label className="field">
+            Celular (obligatorio)
+            <input inputMode="tel" maxLength={9} placeholder="9XXXXXXXX" {...field('phone')} />
+          </label>
+        </div>
+        {person.email.trim() !== '' &&
+          person.email.trim().toLowerCase() !== original.email.toLowerCase() && (
+            <small className="field-warning">
+              Con un correo nuevo se cierran sus sesiones: ingresará con ese correo.
+            </small>
+          )}
+      </fieldset>
       <RolePicker role={role} onRole={setRole} modules={modules} onModules={setModules} />
       {lowers && (
         <p className="notice" role="note">
@@ -452,8 +665,8 @@ function RoleEditor({
           {busy
             ? 'Guardando…'
             : role !== current
-              ? `Hacer ${roleNames[role].toLowerCase()}`
-              : 'Guardar módulos'}
+              ? `Guardar y hacer ${roleNames[role].toLowerCase()}`
+              : 'Guardar cambios'}
         </button>
         <button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>
           Cancelar
@@ -463,7 +676,19 @@ function RoleEditor({
   );
 }
 
+/** The two lists: people who work in the panel, and the store's customers. */
+type Audience = 'STAFF' | 'CUSTOMER';
+const audiences: { value: Audience; title: string; text: string }[] = [
+  { value: 'STAFF', title: 'Personal', text: 'Superadministrador, administradores y vendedores' },
+  { value: 'CUSTOMER', title: 'Clientes de la tienda', text: 'Quienes compran en la web' },
+];
+const statusesFor: Record<Audience, string[]> = {
+  STAFF: ['ACTIVE', 'SUSPENDED'],
+  CUSTOMER: ['ACTIVE', 'DELETED'],
+};
+
 export function UsersAdmin() {
+  const [audience, setAudience] = useState<Audience>('STAFF');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   // "Pidió eliminar su cuenta" is a filter of its own, shown in the status list.
@@ -474,13 +699,13 @@ export function UsersAdmin() {
   const { data, loading, error, reload } = useData(
     () =>
       api.users({
-        role,
+        role: audience === 'CUSTOMER' ? 'CUSTOMER' : role || 'STAFF',
         status: status === DELETION ? '' : status,
         deletion: status === DELETION ? 'requested' : '',
         q,
         page,
       }),
-    [role, status, q, page],
+    [audience, role, status, q, page],
   );
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
   // "Registrar usuario" opens its own view, like "Rol y permisos" of one account.
@@ -491,6 +716,53 @@ export function UsersAdmin() {
   const [actionError, setActionError] = useState('');
   const [editing, setEditing] = useState<StaffAccount | null>(null);
   const { user } = useShop();
+  /** Staff accounts open their "Editar" view with a click on the row. */
+  const editable = (account: StaffAccount) =>
+    audience === 'STAFF' && account.id !== user?.id && actionsFor(account, false).includes('role');
+  /*
+   * "Editar" and "Registrar usuario" are in the address (?editar=id, ?nuevo=1): the browser's back
+   * button returns to the list of users instead of leaving the page.
+   */
+  const [params, setParams] = useSearchParams();
+  const editingId = params.get('editar');
+  const creatingView = params.get('nuevo') === '1';
+  const openEditor = (account: StaffAccount) => {
+    setConfirm(null);
+    setMessage('');
+    setEditing(account);
+    setParams({ editar: account.id });
+  };
+  const openCreate = () => {
+    setMessage('');
+    setCreating(true);
+    setParams({ nuevo: '1' });
+  };
+  /** Back to the list from a view: the address loses its view too (without a new history step). */
+  const closeView = () => {
+    setEditing(null);
+    setCreating(false);
+    setIssued(null);
+    if (params.has('editar') || params.has('nuevo')) setParams({}, { replace: true });
+  };
+  // The back button (or a link) took the view out of the address: show the list.
+  useEffect(() => {
+    if (!editingId && editing) setEditing(null);
+    if (!creatingView && (creating || issued)) {
+      setCreating(false);
+      setIssued(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId, creatingView]);
+  // Opened with ?editar= (a reload, or forward): find that account in the list.
+  useEffect(() => {
+    if (editingId && !editing && data) {
+      const found = data.items.find((item) => item.id === editingId);
+      if (found) setEditing(found);
+      else setParams({}, { replace: true });
+    }
+    if (creatingView && !creating && !issued) setCreating(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId, creatingView, data]);
 
   const filter = (apply: () => void) => {
     apply();
@@ -528,26 +800,18 @@ export function UsersAdmin() {
       setBusy(false);
     }
   };
-  const pending = data?.items.filter((account) => account.status === 'PENDING').length ?? 0;
   const deletions = data?.items.filter((account) => account.deletionRequestedAt).length ?? 0;
 
   return (
     <>
       <PageHeader
         title="Usuarios"
-        description="Registra usuarios y dales un rol: cliente o administrador. A cada administrador le eliges los módulos que puede usar. El superadministrador es uno solo."
+        description="Registra usuarios y dales un rol: administrador, vendedor de tienda física o cliente. A cada administrador le eliges los módulos que puede usar. El superadministrador es uno solo."
         actions={
           !creating &&
           !issued &&
           !editing && (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => {
-                setMessage('');
-                setCreating(true);
-              }}
-            >
+            <button type="button" className="button button-primary" onClick={openCreate}>
               Registrar usuario
             </button>
           )
@@ -555,21 +819,9 @@ export function UsersAdmin() {
       />
       {creating || issued ? (
         <>
-          <BackToList
-            label="Volver a usuarios"
-            onBack={() => {
-              setCreating(false);
-              setIssued(null);
-            }}
-          />
+          <BackToList label="Volver a usuarios" onBack={closeView} />
           {issued ? (
-            <IssuedPasswordNotice
-              issued={issued}
-              onClose={() => {
-                setCreating(false);
-                setIssued(null);
-              }}
-            />
+            <IssuedPasswordNotice issued={issued} onClose={closeView} />
           ) : (
             <AdminForm
               onCreated={(created) => {
@@ -581,13 +833,14 @@ export function UsersAdmin() {
         </>
       ) : editing ? (
         <>
-          <BackToList label="Volver a usuarios" onBack={() => setEditing(null)} />
+          <BackToList label="Volver a usuarios" onBack={closeView} />
           <RoleEditor
             key={editing.id}
             account={editing}
-            onClose={() => setEditing(null)}
+            onStatus={reload}
+            onClose={closeView}
             onSaved={(saved) => {
-              setEditing(null);
+              closeView();
               setMessage(
                 `${saved.email}: ${roleLabel(`ROLE_${saved.role}`).toLowerCase()}${
                   saved.role === 'ADMIN'
@@ -603,7 +856,39 @@ export function UsersAdmin() {
         </>
       ) : (
         <section className="bo-card" aria-labelledby="users-title">
-          <h2 id="users-title">Cuentas</h2>
+          <h2 id="users-title" className="visually-hidden">
+            Cuentas
+          </h2>
+          <div className="users-tabs" role="tablist" aria-label="Listas de usuarios">
+            {audiences.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={audience === item.value}
+                className={audience === item.value ? 'is-active' : undefined}
+                onClick={() => {
+                  setAudience(item.value);
+                  setRole('');
+                  setStatus('');
+                  setSearch('');
+                  setQ('');
+                  setPage(1);
+                  setConfirm(null);
+                }}
+              >
+                <strong>
+                  {item.title}
+                  {data?.counts && (
+                    <span>
+                      {item.value === 'STAFF' ? data.counts.staff : data.counts.customers}
+                    </span>
+                  )}
+                </strong>
+                <small>{item.text}</small>
+              </button>
+            ))}
+          </div>
           <form
             className="bo-filters bo-filters-dates"
             onSubmit={(event) => {
@@ -618,19 +903,26 @@ export function UsersAdmin() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onBlur={() => search.trim() !== q && filter(() => setQ(search.trim()))}
-                placeholder="Correo o nombre"
+                placeholder={
+                  audience === 'STAFF' ? 'Correo o nombre' : 'Correo, nombre o documento'
+                }
                 maxLength={100}
               />
             </label>
-            <label className="field">
-              Rol
-              <select value={role} onChange={(event) => filter(() => setRole(event.target.value))}>
-                <option value="">Todos</option>
-                <option value="SUPERADMIN">Superadministrador</option>
-                <option value="ADMIN">Administrador</option>
-                <option value="CUSTOMER">Cliente</option>
-              </select>
-            </label>
+            {audience === 'STAFF' && (
+              <label className="field">
+                Rol
+                <select
+                  value={role}
+                  onChange={(event) => filter(() => setRole(event.target.value))}
+                >
+                  <option value="">Todo el personal</option>
+                  <option value="SUPERADMIN">Superadministrador</option>
+                  <option value="ADMIN">Administrador</option>
+                  <option value="SELLER">Vendedor de tienda física</option>
+                </select>
+              </label>
+            )}
             <label className="field">
               Estado
               <select
@@ -638,21 +930,17 @@ export function UsersAdmin() {
                 onChange={(event) => filter(() => setStatus(event.target.value))}
               >
                 <option value="">Todos</option>
-                {Object.entries(accountStatusLabels).map(([value, label]) => (
+                {statusesFor[audience].map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {accountStatusLabels[value] ?? value}
                   </option>
                 ))}
-                <option value={DELETION}>Pidió eliminar su cuenta</option>
+                {audience === 'CUSTOMER' && (
+                  <option value={DELETION}>Pidió eliminar su cuenta</option>
+                )}
               </select>
             </label>
           </form>
-          {pending > 0 && (
-            <p className="notice error" role="note">
-              {pending === 1 ? 'Hay 1 cuenta pendiente' : `Hay ${pending} cuentas pendientes`} de
-              validación en esta página.
-            </p>
-          )}
           {deletions > 0 && (
             <p className="notice error" role="note">
               {deletions === 1
@@ -677,8 +965,8 @@ export function UsersAdmin() {
                 <table className="data-table users-table">
                   <thead>
                     <tr>
-                      <th scope="col">Cuenta</th>
-                      <th scope="col">Rol</th>
+                      <th scope="col">{audience === 'STAFF' ? 'Persona' : 'Cliente'}</th>
+                      {audience === 'STAFF' && <th scope="col">Rol</th>}
                       <th scope="col">Estado</th>
                       <th scope="col">Último ingreso</th>
                       <th scope="col">Alta</th>
@@ -689,7 +977,29 @@ export function UsersAdmin() {
                   </thead>
                   <tbody>
                     {data.items.map((account) => (
-                      <tr key={account.id}>
+                      <tr
+                        key={account.id}
+                        className={editable(account) ? 'users-row-link' : undefined}
+                        tabIndex={editable(account) ? 0 : undefined}
+                        aria-label={
+                          editable(account)
+                            ? `Editar a ${[account.firstName, account.lastName].filter(Boolean).join(' ') || account.email}`
+                            : undefined
+                        }
+                        onClick={(event) => {
+                          // The action buttons of the row keep their own behaviour.
+                          if ((event.target as HTMLElement).closest('button, a')) return;
+                          if (editable(account)) openEditor(account);
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === 'Enter' &&
+                            event.target === event.currentTarget &&
+                            editable(account)
+                          )
+                            openEditor(account);
+                        }}
+                      >
                         <td data-label="Cuenta">
                           <strong>
                             {[account.firstName, account.lastName].filter(Boolean).join(' ') ||
@@ -703,16 +1013,18 @@ export function UsersAdmin() {
                             </small>
                           )}
                         </td>
-                        <td data-label="Rol">
-                          {roleLabel(`ROLE_${account.role}`)}
-                          {account.role === 'ADMIN' && account.permissions && (
-                            <small>
-                              {account.permissions.length}{' '}
-                              {account.permissions.length === 1 ? 'permiso' : 'permisos'} ·{' '}
-                              {account.customPermissions ? 'personalizados' : 'estándar'}
-                            </small>
-                          )}
-                        </td>
+                        {audience === 'STAFF' && (
+                          <td data-label="Rol">
+                            {roleLabel(`ROLE_${account.role}`)}
+                            {account.role === 'ADMIN' && account.permissions && (
+                              <small>
+                                {account.permissions.length}{' '}
+                                {account.permissions.length === 1 ? 'permiso' : 'permisos'} ·{' '}
+                                {account.customPermissions ? 'personalizados' : 'estándar'}
+                              </small>
+                            )}
+                          </td>
+                        )}
                         <td data-label="Estado">
                           <StatusBadge status={account.status} labels={accountStatusLabels} />
                           {account.mustChangePassword && <small>Con contraseña temporal</small>}
@@ -766,10 +1078,10 @@ export function UsersAdmin() {
                                   type="button"
                                   className="link-button"
                                   onClick={() => {
-                                    if (action === 'role') {
-                                      setConfirm(null);
-                                      setEditing(account);
-                                    } else setConfirm({ id: account.id, action });
+                                    if (action === 'role') openEditor(account);
+                                    else if (action === 'suspend' || action === 'reactivate')
+                                      void run(account, action);
+                                    else setConfirm({ id: account.id, action });
                                   }}
                                 >
                                   {actionLabels[action]}

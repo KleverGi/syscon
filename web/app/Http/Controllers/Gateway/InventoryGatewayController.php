@@ -23,12 +23,12 @@ class InventoryGatewayController extends GatewayController
                 'items.*.productId' => 'required|uuid',
                 'items.*.quantity' => 'required|integer|min:1|max:100000',
                 'items.*.unpublish' => 'sometimes|boolean',
-                'reason' => 'required|string|min:3|max:255',
+                'reason' => 'nullable|string|max:255',
             ])
             : $request->validate([
                 'productId' => 'required|uuid',
                 'quantity' => 'required|integer|min:1|max:100000',
-                'reason' => 'required|string|min:3|max:255',
+                'reason' => 'nullable|string|max:255',
             ]);
         return $this->stockChanged($this->api->authenticated('POST', '/api/admin/internal-uses', $data));
     }

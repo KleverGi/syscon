@@ -40,7 +40,7 @@ class AuditController
 
     public function index(Request $r)
     {
-        $data = $r->validate(['userId' => 'nullable|uuid', 'role' => 'nullable|in:SUPERADMIN,ADMIN', 'from' => 'nullable|date', 'to' => 'nullable|date',
+        $data = $r->validate(['userId' => 'nullable|uuid', 'role' => 'nullable|in:SUPERADMIN,ADMIN,SELLER', 'from' => 'nullable|date', 'to' => 'nullable|date',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100']);
         $query = DB::table('audit_logs')->join('users', 'users.id', '=', 'audit_logs.user_id');
         if (! empty($data['userId'])) {

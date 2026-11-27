@@ -112,6 +112,7 @@ Route::middleware('jwt')->group(function () {
             Route::post('{id}/reset-password', 'resetPassword')->whereUuid('id');
             Route::post('{id}/role', 'role')->whereUuid('id');
             Route::put('{id}/permissions', 'permissions')->whereUuid('id');
+            Route::put('{id}', 'update')->whereUuid('id');
             Route::post('{id}/approve-deletion', 'approveDeletion')->whereUuid('id');
             Route::post('{id}/reject-deletion', 'rejectDeletion')->whereUuid('id');
         });

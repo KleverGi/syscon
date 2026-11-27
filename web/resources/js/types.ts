@@ -317,7 +317,7 @@ export type StaffAccount = {
   deletionReason?: string | null;
 };
 /** Roles the superadmin can give from the panel. */
-export type AccountRole = 'CUSTOMER' | 'ADMIN' | 'SUPERADMIN';
+export type AccountRole = 'CUSTOMER' | 'ADMIN' | 'SELLER' | 'SUPERADMIN';
 export type NewAdmin = {
   /** Who is being registered: a customer, an admin (with chosen modules) or a superadmin. */
   role: AccountRole;

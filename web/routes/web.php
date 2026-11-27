@@ -109,6 +109,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/admin/users/{id}/{action}', [UserGatewayController::class, 'action'])->whereUuid('id')->whereIn('action', ['validate', 'suspend', 'reactivate', 'reset-password', 'approve-deletion', 'reject-deletion']);
     Route::post('/admin/users/{id}/role', [UserGatewayController::class, 'role'])->whereUuid('id');
     Route::put('/admin/users/{id}/permissions', [UserGatewayController::class, 'permissions'])->whereUuid('id');
+    Route::put('/admin/users/{id}', [UserGatewayController::class, 'update'])->whereUuid('id');
     Route::get('/admin/audit', [UserGatewayController::class, 'audit']);
 });
 

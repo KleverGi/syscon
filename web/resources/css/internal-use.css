@@ -253,3 +253,138 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Two lists: catalog products and other products */
+.iu-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef2f8;
+}
+.iu-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #45505f;
+}
+.iu-tabs button.is-active {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 38 93 / 0.15);
+  color: #00265d;
+}
+.iu-tabs button span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #dfe6f1;
+  font-size: 12px;
+}
+.iu-tabs button.is-active span {
+  background: #00265d;
+  color: #fff;
+}
+.iu-filters.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.iu-add .button {
+  white-space: nowrap;
+}
+
+/* Withdrawal list classified by kind */
+.iu-group {
+  display: grid;
+  gap: 4px;
+}
+.iu-group h3,
+.iu-review-group h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f1f5fb;
+  font-size: 13px;
+  font-weight: 800;
+  color: #00265d;
+}
+.iu-group h3 span,
+.iu-review-group h4 span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #59616e;
+}
+
+/* Review before confirming */
+.iu-review {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #f3c7c0;
+  border-radius: 12px;
+  background: #fffaf9;
+}
+.iu-review > h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #8a2a1e;
+}
+.iu-review-group ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.iu-review-group li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 10px;
+  font-size: 13.5px;
+}
+.iu-review-group li em {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fff4e5;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  color: #8a4b00;
+}
+.iu-review-reason {
+  margin: 0;
+  font-size: 13.5px;
+}
+.iu-review-reason span {
+  margin-right: 6px;
+  font-weight: 700;
+  color: #59616e;
+}
+.iu-review-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #45505f;
+}
+.iu-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.iu-review-group li strong {
+  flex: none;
+  white-space: nowrap;
+}

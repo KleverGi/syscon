@@ -15,10 +15,11 @@ use Illuminate\Support\Facades\Hash;
  *   `users:superadmin`, que traspasa el puesto) y el superadmin no se modifica desde el panel.
  * - El superadmin registra a una persona como cliente o administrador. Toda cuenta registrada aquí
  *   recibe una contraseña temporal que se muestra una sola vez y que debe cambiar en su primer
- *   ingreso. Un administrador nace PENDING y no inicia sesión hasta que el superadmin lo valida; un
- *   cliente queda activo.
+ *   ingreso. No hay paso de validación: la cuenta queda activa al registrarla. Una cuenta antigua
+ *   aún PENDING se activa con validate (en el panel, el interruptor "Activa").
  * - A un administrador se le eligen los módulos que puede usar (permisos); sin elección tiene los estándar.
- * - Pasar a cliente cierra sus sesiones. Nunca se cambia la propia cuenta.
+ * - A un cliente de la tienda no se le dan roles ni permisos: el personal se registra como tal. Un
+ *   administrador sí puede pasar a cliente, y eso cierra sus sesiones. Nunca se cambia la propia cuenta.
  * - Suspender o resetear la contraseña revoca de inmediato todas las sesiones de la cuenta; solo
  *   se aplica a administradores.
  */
@@ -26,14 +27,21 @@ class UserController
 {
     public function index(Request $r)
     {
-        $data = $r->validate(['role' => 'nullable|in:SUPERADMIN,ADMIN,CUSTOMER', 'status' => 'nullable|in:ACTIVE,PENDING,SUSPENDED,DELETED', 'q' => 'nullable|string|max:100',
+        // STAFF: everyone who works in the panel (superadmin and admins), apart from the store's customers.
+        $data = $r->validate(['role' => 'nullable|in:SUPERADMIN,ADMIN,SELLER,CUSTOMER,STAFF', 'status' => 'nullable|in:ACTIVE,PENDING,SUSPENDED,DELETED', 'q' => 'nullable|string|max:100',
             'deletion' => 'nullable|in:requested',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100']);
-        $query = DB::table('users')->whereIn('role', ['SUPERADMIN', 'ADMIN', 'CUSTOMER']);
-        foreach (['role', 'status'] as $field) {
-            if (! empty($data[$field])) {
-                $query->where($field, $data[$field]);
-            }
+        $query = DB::table('users')->whereIn('role', ['SUPERADMIN', 'ADMIN', 'SELLER', 'CUSTOMER']);
+        // How many people each list has, for its tab.
+        $counts = ['staff' => (clone $query)->whereIn('role', User::STAFF_ROLES)->count(),
+            'customers' => (clone $query)->where('role', 'CUSTOMER')->count()];
+        if (($data['role'] ?? null) === 'STAFF') {
+            $query->whereIn('role', User::STAFF_ROLES);
+        } elseif (! empty($data['role'])) {
+            $query->where('role', $data['role']);
+        }
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
         }
         if (($data['deletion'] ?? null) === 'requested') {
             $query->whereNotNull('deletion_requested_at');
@@ -47,10 +55,10 @@ class UserController
         $total = (clone $query)->count();
         // El personal primero, luego los clientes; dentro de cada grupo, lo más reciente arriba.
         // Las solicitudes de eliminación pendientes van primero: esperan una respuesta.
-        $items = $query->orderByRaw('CASE WHEN deletion_requested_at IS NULL THEN 1 ELSE 0 END')->orderByRaw("CASE role WHEN 'SUPERADMIN' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END")->orderByDesc('created_at')
+        $items = $query->orderByRaw('CASE WHEN deletion_requested_at IS NULL THEN 1 ELSE 0 END')->orderByRaw("CASE role WHEN 'SUPERADMIN' THEN 0 WHEN 'ADMIN' THEN 1 WHEN 'SELLER' THEN 2 ELSE 3 END")->orderByDesc('created_at')
             ->forPage($page, $perPage)->get()->map(fn ($u) => self::view($u))->all();
 
-        return Api::ok('Usuarios', ['items' => $items, 'page' => $page, 'perPage' => $perPage, 'total' => $total]);
+        return Api::ok('Usuarios', ['items' => $items, 'page' => $page, 'perPage' => $perPage, 'total' => $total, 'counts' => $counts]);
     }
 
     public function store(Request $r)
@@ -59,19 +67,22 @@ class UserController
             'email' => 'required|email|max:255', 'firstName' => 'required|string|max:80', 'lastName' => 'required|string|max:80',
             'documentType' => 'required|in:DNI,CE,PASAPORTE', 'documentNumber' => 'required|string|max:15', 'phone' => ['required', 'regex:/^9\d{8}$/'],
             // Sin rol, como antes: un administrador. El superadmin es uno solo: no se crea aquí.
-            'role' => 'sometimes|in:CUSTOMER,ADMIN',
+            'role' => 'sometimes|in:CUSTOMER,ADMIN,SELLER',
         ] + self::permissionRules());
+        abort_if($data['documentType'] === 'DNI' && ! preg_match('/^\d{8}$/', trim($data['documentNumber'])), 422, 'El DNI tiene 8 dígitos');
         $role = $data['role'] ?? 'ADMIN';
         $email = strtolower(trim($data['email']));
         abort_if(DB::table('users')->where('email', $email)->exists(), 409, 'Correo ya registrado');
         $temporary = self::temporaryPassword();
         $staff = $role !== 'CUSTOMER';
-        $user = User::create(['email' => $email, 'password' => $temporary, 'role' => $role, 'status' => $staff ? 'PENDING' : 'ACTIVE', 'must_change_password' => true,
+        // No separate validation step: the account is active as soon as the superadmin registers it.
+        $user = User::create(['email' => $email, 'password' => $temporary, 'role' => $role, 'status' => 'ACTIVE', 'must_change_password' => true,
+            'validated_by' => $staff ? $r->user()->id : null, 'validated_at' => $staff ? now() : null,
             'first_name' => trim($data['firstName']), 'last_name' => trim($data['lastName']), 'document_type' => $data['documentType'],
             'document_number' => trim($data['documentNumber']), 'phone' => $data['phone'], 'created_by' => $r->user()->id,
             // The model casts permissions to JSON itself: it gets the array.
             'permissions' => $role === 'ADMIN' && ! empty($data['permissions']) ? User::adminPermissions($data['permissions']) : null]);
-        $message = $role === 'CUSTOMER' ? 'Cliente registrado' : 'Administrador creado: pendiente de validación';
+        $message = match ($role) { 'CUSTOMER' => 'Cliente registrado', 'SELLER' => 'Vendedor registrado', default => 'Administrador registrado' };
 
         return Api::ok($message, ['user' => self::view(DB::table('users')->where('id', $user->id)->first()), 'temporaryPassword' => $temporary], 201);
     }
@@ -120,21 +131,26 @@ class UserController
      */
     public function role(Request $r, string $id)
     {
-        $data = $r->validate(['role' => 'required|in:CUSTOMER,ADMIN'] + self::permissionRules());
+        $data = $r->validate(['role' => 'required|in:CUSTOMER,ADMIN,SELLER'] + self::permissionRules());
 
         return DB::transaction(function () use ($r, $id, $data) {
             $u = DB::table('users')->where('id', $id)->lockForUpdate()->first();
             abort_unless($u, 404, 'Usuario no encontrado');
             abort_if($u->id === $r->user()->id, 409, 'No puedes modificar tu propia cuenta');
-            abort_unless(in_array($u->role, ['ADMIN', 'CUSTOMER'], true), 403, 'El superadministrador no se modifica desde aquí');
+            abort_unless(in_array($u->role, ['ADMIN', 'SELLER', 'CUSTOMER'], true), 403, 'El superadministrador no se modifica desde aquí');
+            // A store customer gets no role nor permissions: staff accounts are registered as such.
+            abort_if($u->role === 'CUSTOMER', 403, 'A un cliente de la tienda no se le dan roles ni permisos');
             abort_if($u->status === 'DELETED', 409, 'La cuenta fue eliminada');
-            abort_if($u->role === $data['role'], 409, $data['role'] === 'ADMIN' ? 'La cuenta ya es de administrador' : 'La cuenta ya es de cliente');
+            abort_if($u->role === $data['role'], 409, match ($data['role']) {
+                'ADMIN' => 'La cuenta ya es de administrador', 'SELLER' => 'La cuenta ya es de vendedor', default => 'La cuenta ya es de cliente',
+            });
             DB::table('users')->where('id', $id)->update(['role' => $data['role'],
                 'permissions' => $data['role'] === 'ADMIN' ? self::chosenPermissions($data) : null, 'updated_at' => now()]);
-            if ($data['role'] === 'CUSTOMER') {
-                DB::table('refresh_tokens')->where('user_id', $id)->update(['revoked' => true]);
-            }
-            $message = $data['role'] === 'ADMIN' ? 'Ahora es administrador' : 'Ahora es cliente';
+            // Another role means other modules: its sessions start again with the new ones.
+            DB::table('refresh_tokens')->where('user_id', $id)->update(['revoked' => true]);
+            $message = match ($data['role']) {
+                'ADMIN' => 'Ahora es administrador', 'SELLER' => 'Ahora es vendedor de tienda física', default => 'Ahora es cliente',
+            };
 
             return Api::ok($message, self::view(DB::table('users')->where('id', $id)->first()));
         });
@@ -149,6 +165,34 @@ class UserController
     private static function chosenPermissions(array $data): ?string
     {
         return empty($data['permissions']) ? null : json_encode(User::adminPermissions($data['permissions']));
+    }
+
+    /**
+     * Datos de un administrador (solo el superadmin, nunca su propia cuenta). El correo sigue siendo
+     * único; si cambia, se cierran sus sesiones para que ingrese con el nuevo.
+     */
+    public function update(Request $r, string $id)
+    {
+        // Obligatorios: nombres, apellidos, documento y celular. El correo es opcional: vacío conserva el actual.
+        $data = $r->validate([
+            'email' => 'nullable|email|max:255', 'firstName' => 'required|string|max:80', 'lastName' => 'required|string|max:80',
+            'documentType' => 'required|in:DNI,CE,PASAPORTE', 'documentNumber' => 'required|string|max:15', 'phone' => ['required', 'regex:/^9\d{8}$/'],
+        ]);
+        abort_if($data['documentType'] === 'DNI' && ! preg_match('/^\d{8}$/', trim($data['documentNumber'])), 422, 'El DNI tiene 8 dígitos');
+        $email = isset($data['email']) && trim($data['email']) !== '' ? strtolower(trim($data['email'])) : DB::table('users')->where('id', $id)->value('email');
+        $changed = false;
+        $reply = $this->change($r, $id, function (object $u) use ($data, $email, &$changed) {
+            abort_if(DB::table('users')->where('email', $email)->where('id', '!=', $u->id)->exists(), 409, 'Correo ya registrado');
+            $changed = $u->email !== $email;
+
+            return ['email' => $email, 'first_name' => trim($data['firstName']), 'last_name' => trim($data['lastName']),
+                'document_type' => $data['documentType'], 'document_number' => strtoupper(trim($data['documentNumber'])), 'phone' => $data['phone']];
+        }, 'Datos actualizados');
+        if ($changed) {
+            DB::table('refresh_tokens')->where('user_id', $id)->update(['revoked' => true]);
+        }
+
+        return $reply;
     }
 
     /** Permisos de un administrador: los que elija el superadmin (sin gestionar usuarios) o los estándar. */
@@ -219,7 +263,7 @@ class UserController
             $u = DB::table('users')->where('id', $id)->lockForUpdate()->first();
             abort_unless($u, 404, 'Usuario no encontrado');
             abort_if($u->id === $r->user()->id, 409, 'No puedes modificar tu propia cuenta');
-            abort_unless($u->role === 'ADMIN', 403, 'Solo se gestionan cuentas de administrador');
+            abort_unless(in_array($u->role, ['ADMIN', 'SELLER'], true), 403, 'Solo se gestionan cuentas del personal');
             DB::table('users')->where('id', $id)->update($values($u) + ['updated_at' => now()]);
             if ($revoke) {
                 DB::table('refresh_tokens')->where('user_id', $id)->update(['revoked' => true]);
@@ -253,6 +297,7 @@ class UserController
             'permissions' => match ($u->role) {
                 'SUPERADMIN' => User::SUPERADMIN_PERMISSIONS,
                 'ADMIN' => User::adminPermissions($u->permissions ?? null),
+                'SELLER' => User::SELLER_PERMISSIONS,
                 default => [],
             },
             'customPermissions' => $u->role === 'ADMIN' && ($u->permissions ?? null) !== null, 'createdBy' => $names[$u->created_by] ?? null, 'validatedBy' => $names[$u->validated_by] ?? null,

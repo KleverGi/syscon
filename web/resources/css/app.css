@@ -27,28 +27,6 @@
 body {
   margin: 0;
 }
-/* The page scrolls (wheel, touchpad, keys, touch) without showing its scrollbar. */
-html,
-body {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  display: none;
-}
-/* Same for the panels that scroll on their own: side menus and the product preview. */
-.bo-sidebar,
-.portal-sidebar,
-.showcase-preview {
-  scrollbar-width: none !important;
-  -ms-overflow-style: none;
-}
-.bo-sidebar::-webkit-scrollbar,
-.portal-sidebar::-webkit-scrollbar,
-.showcase-preview::-webkit-scrollbar {
-  display: none;
-}
 button,
 input,
 select,

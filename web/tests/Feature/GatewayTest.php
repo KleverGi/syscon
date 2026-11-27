@@ -558,7 +558,8 @@ class GatewayTest extends TestCase
         Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/users?role=ADMIN&status=PENDING&q=rosa');
         $this->withSession($super)->getJson('/web-api/admin/users?role=ROOT')->assertUnprocessable();
         $this->withSession($super)->postJson('/web-api/admin/users', ['email' => 'rosa@syscon.pe', 'firstName' => 'Rosa', 'lastName' => 'Mamani', 'documentType' => 'RUC', 'documentNumber' => '1', 'phone' => '987654321'])->assertUnprocessable();
-        $this->withSession($super)->postJson('/web-api/admin/users', ['email' => 'rosa@syscon.pe', 'firstName' => 'Rosa', 'lastName' => 'Mamani', 'documentType' => 'DNI', 'documentNumber' => '45678912', 'phone' => '987654321'])->assertOk();
+        $rosa = ['email' => 'rosa@syscon.pe', 'firstName' => 'Rosa', 'lastName' => 'Mamani', 'documentType' => 'DNI', 'documentNumber' => '45678912', 'phone' => '987654321'];
+        $this->withSession($super)->postJson('/web-api/admin/users', $rosa)->assertOk();
         $this->withSession($super)->postJson("/web-api/admin/users/$id/validate")->assertOk();
         Http::assertSent(fn ($request) => $request->url() === "http://java.test/api/admin/users/$id/validate");
         $this->withSession($super)->postJson("/web-api/admin/users/$id/delete")->assertNotFound();
@@ -579,7 +580,9 @@ class GatewayTest extends TestCase
         $super = ['syscon' => ['access' => $this->token(['ROLE_SUPERADMIN', 'inventory:manage']), 'refresh' => 'r']];
         // Wholesale purchases were removed from the back office.
         $this->withSession($super)->getJson('/web-api/admin/purchases')->assertNotFound();
-        $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'x'])->assertUnprocessable();
+        // The reason is optional; the quantity is not.
+        $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 0])->assertUnprocessable();
+        $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1])->assertCreated();
         $this->withSession($super)->postJson('/web-api/admin/internal-uses', ['productId' => $product, 'quantity' => 1, 'reason' => 'Equipo de oficina'])->assertCreated();
         $this->assertNull(Cache::get('catalog.products'));
     }

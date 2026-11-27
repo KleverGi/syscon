@@ -15,7 +15,13 @@ class User extends Authenticatable
     /** Además de lo del admin: venta directa, proveedores, reportes, compras/uso interno, usuarios y bitácora. */
     public const SUPERADMIN_PERMISSIONS = [...self::ADMIN_PERMISSIONS, 'sales:create', 'suppliers:manage', 'reports:view', 'inventory:manage', 'users:manage', 'audit:view'];
 
-    public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN'];
+    public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN', 'SELLER'];
+
+    /**
+     * Vendedor de tienda física: módulos fijos para vender y cobrar en mostrador (venta directa con
+     * su caja y la boleta o factura). No ve pedidos web, catálogo, reportes ni usuarios.
+     */
+    public const SELLER_PERMISSIONS = ['cash:manage', 'invoices:submit', 'sales:create'];
 
     /**
      * Lo que cada tarea necesita para hacerse completa. Vender en la tienda física (venta directa)
@@ -54,6 +60,7 @@ class User extends Authenticatable
         return match ($this->role) {
             'SUPERADMIN' => self::SUPERADMIN_PERMISSIONS,
             'ADMIN' => self::adminPermissions($this->getAttribute('permissions')),
+            'SELLER' => self::SELLER_PERMISSIONS,
             default => [],
         };
     }

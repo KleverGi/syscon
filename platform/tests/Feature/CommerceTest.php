@@ -1122,6 +1122,24 @@ class CommerceTest extends TestCase
         $this->assertEqualsCanonicalizing([['method' => 'CASH', 'payments' => 1, 'total' => '20.30'], ['method' => 'YAPE', 'payments' => 1, 'total' => '20.30']], $summary['byPaymentMethod']);
     }
 
+    public function test_a_direct_sale_without_receipt_keeps_no_billing_so_nothing_is_issued_by_itself(): void
+    {
+        Mail::fake();
+        $admin = $this->token('SUPERADMIN');
+        $product = $this->product(5);
+        $this->postJson('/api/admin/cash/open', ['openingAmount' => '0.00'], $admin)->assertOk();
+        $sale = $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'payment' => ['method' => 'CASH'],
+            'idempotencyKey' => (string) Str::uuid()], $admin)->assertOk()->assertJsonPath('data.status', 'DELIVERED')->json('data');
+        // No billing data: the automatic issuing (orders with a billing type) leaves it alone.
+        $this->assertNull(DB::table('orders')->where('id', $sale['id'])->value('billing_type'));
+        $this->assertSame(['STORE_SALE', 'PAYMENT_CONFIRMED', 'STATUS_CHANGED', 'NO_RECEIPT'],
+            DB::table('order_events')->where('order_id', $sale['id'])->orderBy('id')->pluck('type')->all());
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'stock' => 4]);
+        // Half a billing block is still rejected.
+        $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => ['type' => '03'],
+            'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertUnprocessable();
+    }
+
     public function test_lost_sunat_responses_are_reconciled_without_duplicating_documents(): void
     {
         Mail::fake();

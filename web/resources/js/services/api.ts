@@ -189,7 +189,8 @@ export const api = {
   createSale: (sale: {
     items: { productId: string; quantity: number }[];
     customerId: string | null;
-    billing: Billing;
+    /** null: a sale without boleta or factura (it can be issued later from Comprobantes). */
+    billing: Billing | null;
     payment: { method: string; reference: string | null };
     idempotencyKey: string;
   }) => request<StoreSale>('/admin/sales', { method: 'POST', body: json(sale) }),
@@ -345,7 +346,10 @@ export const api = {
     deletion?: 'requested' | '';
     q?: string;
     page?: number;
-  }) => request<AdminPage<StaffAccount>>(`/admin/users${query(filters)}`),
+  }) =>
+    request<AdminPage<StaffAccount> & { counts?: { staff: number; customers: number } }>(
+      `/admin/users${query(filters)}`,
+    ),
   createAdmin: (admin: NewAdmin) =>
     request<IssuedPassword>('/admin/users', { method: 'POST', body: json(admin) }),
   validateUser: (id: string) =>
@@ -365,6 +369,12 @@ export const api = {
     request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/permissions`, {
       method: 'PUT',
       body: json(permissions === null ? { default: true } : { permissions }),
+    }),
+  /** Personal data of one admin (superadmin only). */
+  updateUser: (id: string, data: Omit<NewAdmin, 'role' | 'permissions'>) =>
+    request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: json(data),
     }),
   approveDeletion: (id: string) =>
     request<StaffAccount>(`/admin/users/${encodeURIComponent(id)}/approve-deletion`, {

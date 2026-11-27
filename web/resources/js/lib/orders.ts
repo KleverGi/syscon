@@ -78,6 +78,7 @@ export const paymentStatusLabels: Record<string, string> = {
 export const orderEventLabels: Record<string, string> = {
   CREATED: 'Pedido registrado',
   STORE_SALE: 'Venta directa registrada',
+  NO_RECEIPT: 'Venta sin comprobante: se puede emitir desde Comprobantes si el cliente lo pide',
   PAYMENT_REQUESTED: 'Pago solicitado',
   PAYMENT_SUBMITTED: 'Comprobante enviado',
   PAYMENT_CONFIRMED: 'Pago confirmado',

@@ -5,62 +5,148 @@ import {
   invoiceTypeLabel,
   taxPercent,
 } from '../../lib/billing';
-import { shortId, statusLabel } from '../../lib/orders';
+import { formatDateTime, shortId, statusLabel } from '../../lib/orders';
 import { paymentMethodLabel } from '../../lib/sales';
 import { money } from '../../state';
 import type { StoreSale, Invoice } from '../../types';
+import { CheckIcon, ReceiptIcon } from '../icons';
 import { ErrorBox } from '../../ui';
 
-/** Outcome of the sale and of the optional receipt submission. */
+/** Outcome of a direct sale, like a ticket: total, what was sold and the receipt (or none). */
 export function SaleResult({
   sale,
   invoice,
   invoiceError,
   change,
+  noReceipt = false,
   onNew,
 }: {
   sale: StoreSale;
   invoice: Invoice | null;
   invoiceError: string;
   change: number;
+  /** The customer did not want a boleta or factura. */
+  noReceipt?: boolean;
   onNew: () => void;
 }) {
+  const method = paymentMethodLabel(sale.payment?.provider ?? '');
+  const units = sale.details.reduce((sum, line) => sum + line.quantity, 0);
+  const accepted = invoice?.status === 'ACCEPTED';
+
   return (
-    <section className="bo-card form-stack" aria-labelledby="sale-done-title">
-      <h2 id="sale-done-title">Venta registrada</h2>
-      <p className="notice success" role="status">
-        Pedido {shortId(sale.id)} cobrado con {paymentMethodLabel(sale.payment?.provider ?? '')} por{' '}
-        {money(Number(sale.total))} y entregado.
-        {change > 0 && ` Vuelto: ${money(change)}.`}
-      </p>
-      {sale.taxes && (
-        <p className="muted">
-          Op. gravada {money(Number(sale.taxes.taxableAmount))} · IGV {taxPercent(sale.taxes.rate)}{' '}
-          {money(Number(sale.taxes.taxAmount))}
-        </p>
-      )}
-      {invoice && (
-        <p className={invoice.status === 'ACCEPTED' ? 'notice success' : 'notice'}>
-          {invoiceTypeLabel(invoice.type)} {invoice.serialNumber}:{' '}
-          {statusLabel(invoiceStatusLabels, invoice.status)}
-          {invoice.sunatDescription && ` — ${invoice.sunatDescription}`}
-          {invoice.error && ` — ${invoice.error}`}{' '}
-          <a href={invoiceFileUrl(invoice.id, 'pdf')} target="_blank" rel="noopener">
+    <section className="bo-card sale-done" aria-labelledby="sale-done-title">
+      <header className="sale-done-head">
+        <span className="sale-done-check" aria-hidden="true">
+          <CheckIcon size={28} />
+        </span>
+        <div>
+          <h2 id="sale-done-title">Venta registrada</h2>
+          <p>
+            Cobrada con {method.toLowerCase()} y entregada
+            {sale.createdAt && ` · ${formatDateTime(sale.createdAt)}`}
+          </p>
+        </div>
+        <strong className="sale-done-total">{money(Number(sale.total))}</strong>
+      </header>
+
+      <dl className="sale-done-facts">
+        <div>
+          <dt>Pedido</dt>
+          <dd>{shortId(sale.id)}</dd>
+        </div>
+        <div>
+          <dt>Medio de pago</dt>
+          <dd>{method}</dd>
+        </div>
+        {change > 0 && (
+          <div className="is-change">
+            <dt>Vuelto</dt>
+            <dd>{money(change)}</dd>
+          </div>
+        )}
+        {sale.taxes && (
+          <>
+            <div>
+              <dt>Op. gravada</dt>
+              <dd>{money(Number(sale.taxes.taxableAmount))}</dd>
+            </div>
+            <div>
+              <dt>IGV ({taxPercent(sale.taxes.rate)})</dt>
+              <dd>{money(Number(sale.taxes.taxAmount))}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+
+      <div className="sale-done-lines">
+        <h3>
+          Productos <span>{units === 1 ? '1 unidad' : `${units} unidades`}</span>
+        </h3>
+        <ul>
+          {sale.details.map((line) => (
+            <li key={line.productId}>
+              <span>
+                {line.name}
+                <small>
+                  {line.quantity} × {money(Number(line.unitPrice))}
+                </small>
+              </span>
+              <strong>
+                {money(Number(line.lineTotal ?? Number(line.unitPrice) * line.quantity))}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div
+        className={`sale-done-receipt${accepted ? ' is-ok' : noReceipt ? ' is-none' : ''}`}
+        role="status"
+      >
+        <ReceiptIcon size={20} />
+        {invoice ? (
+          <span>
+            <strong>
+              {invoiceTypeLabel(invoice.type)} {invoice.serialNumber}
+            </strong>
+            {statusLabel(invoiceStatusLabels, invoice.status)}
+            {invoice.sunatDescription && ` — ${invoice.sunatDescription}`}
+            {invoice.error && ` — ${invoice.error}`}
+          </span>
+        ) : noReceipt ? (
+          <span>
+            <strong>Sin comprobante</strong>
+            Si el cliente lo pide después, emítelo desde Comprobantes.
+          </span>
+        ) : (
+          <span>
+            <strong>Comprobante pendiente</strong>
+            Emítelo desde Comprobantes.
+          </span>
+        )}
+        {invoice && (
+          <a
+            className="button button-secondary"
+            href={invoiceFileUrl(invoice.id, 'pdf')}
+            target="_blank"
+            rel="noopener"
+          >
             Ver / imprimir PDF
           </a>
-        </p>
-      )}
+        )}
+      </div>
       {invoiceError && (
         <ErrorBox
           message={`La venta se registró, pero el comprobante no: ${invoiceError}. Puedes emitirlo desde Comprobantes.`}
         />
       )}
-      <div className="form-actions">
-        <Link className="link-button" to={`/admin/pedidos?id=${sale.id}`}>
+
+      <div className="sale-done-actions">
+        <Link className="button button-secondary" to={`/admin/pedidos?id=${sale.id}`}>
           Ver pedido
         </Link>
         {!invoice && (
-          <Link className="link-button" to={`/admin/facturacion?pedido=${sale.id}`}>
+          <Link className="button button-secondary" to={`/admin/facturacion?pedido=${sale.id}`}>
             Emitir comprobante
           </Link>
         )}

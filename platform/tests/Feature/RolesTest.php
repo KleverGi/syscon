@@ -66,20 +66,17 @@ class RolesTest extends TestCase
         $this->getJson('/api/admin/orders', $this->token('CUSTOMER'))->assertForbidden();
     }
 
-    public function test_superadmin_creates_admin_that_needs_validation_and_a_new_password(): void
+    public function test_superadmin_registers_an_admin_active_at_once_that_needs_a_new_password(): void
     {
         $super = $this->token('SUPERADMIN');
+        // No validation step: registered and active; a DNI has 8 digits.
+        $this->postJson('/api/admin/users', ['documentNumber' => '123'] + self::ADMIN_PROFILE, $super)->assertUnprocessable();
         $created = $this->postJson('/api/admin/users', self::ADMIN_PROFILE, $super)->assertCreated()->json('data');
-        $this->assertSame(['rosa@syscon.pe', 'ADMIN', 'PENDING', true], [$created['user']['email'], $created['user']['role'], $created['user']['status'], $created['user']['mustChangePassword']]);
+        $this->assertSame(['rosa@syscon.pe', 'ADMIN', 'ACTIVE', true], [$created['user']['email'], $created['user']['role'], $created['user']['status'], $created['user']['mustChangePassword']]);
+        $this->assertNotNull($created['user']['validatedAt']);
         $temporary = $created['temporaryPassword'];
         $this->assertSame(16, strlen($temporary));
         $this->postJson('/api/admin/users', self::ADMIN_PROFILE, $super)->assertConflict();
-
-        // Pendiente: no entra hasta que el superadmin la valida.
-        $this->postJson('/api/auth/login', ['email' => 'rosa@syscon.pe', 'password' => $temporary])->assertForbidden()
-            ->assertJsonPath('message', 'Tu cuenta aún no ha sido validada por el superadministrador');
-        $this->postJson('/api/admin/users/'.$created['user']['id'].'/validate', [], $super)->assertOk()->assertJsonPath('data.status', 'ACTIVE');
-        $this->postJson('/api/admin/users/'.$created['user']['id'].'/validate', [], $super)->assertConflict();
 
         // Primer ingreso: sin permisos hasta cambiar la contraseña temporal.
         $first = $this->login('rosa@syscon.pe', $temporary);
@@ -129,18 +126,25 @@ class RolesTest extends TestCase
         $this->postJson("/api/admin/users/{$other->id}/suspend", [], $super)->assertForbidden();
         $this->postJson("/api/admin/users/{$customer->id}/reset-password", [], $super)->assertForbidden();
         $this->getJson('/api/admin/users?role=CUSTOMER', $super)->assertOk()->assertJsonPath('data.total', 1);
+        // Two lists: the people who work in the panel and the store's customers.
+        $staff = $this->getJson('/api/admin/users?role=STAFF', $super)->assertOk()->json('data');
+        $this->assertSame(2, $staff['total']);
+        $this->assertSame(['staff' => 2, 'customers' => 1], $staff['counts']);
+        $this->assertEqualsCanonicalizing(['SUPERADMIN', 'SUPERADMIN'], array_column($staff['items'], 'role'));
     }
 
-    public function test_superadmin_promotes_a_customer_and_chooses_admin_permissions(): void
+    public function test_superadmin_chooses_admin_permissions_and_store_customers_get_none(): void
     {
         $super = $this->token('SUPERADMIN');
-        $customer = User::create(['email' => 'luis@cliente.pe', 'password' => 'customer-password-1', 'role' => 'CUSTOMER']);
-        $customerToken = ['Authorization' => 'Bearer '.$this->login('luis@cliente.pe', 'customer-password-1')['accessToken']];
+        // A store customer gets no role nor permissions.
+        $shopper = User::create(['email' => 'rosa@cliente.pe', 'password' => 'customer-password-1', 'role' => 'CUSTOMER']);
+        $this->postJson("/api/admin/users/{$shopper->id}/role", ['role' => 'ADMIN'], $super)->assertForbidden();
+        $this->putJson("/api/admin/users/{$shopper->id}/permissions", ['permissions' => ['reports:view']], $super)->assertForbidden();
+        $this->assertSame('CUSTOMER', DB::table('users')->where('id', $shopper->id)->value('role'));
 
-        // Customer -> admin with the standard permissions.
-        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN'], $super)->assertOk()
-            ->assertJsonPath('data.role', 'ADMIN')->assertJsonPath('data.customPermissions', false)
-            ->assertJsonPath('data.permissions', User::ADMIN_PERMISSIONS);
+        // An admin (registered as such) starts with the standard permissions.
+        $customer = User::create(['email' => 'luis@cliente.pe', 'password' => 'customer-password-1', 'role' => 'ADMIN']);
+        $customerToken = ['Authorization' => 'Bearer '.$this->login('luis@cliente.pe', 'customer-password-1')['accessToken']];
         $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN'], $super)->assertConflict();
         $this->getJson('/api/admin/orders', $customerToken)->assertOk();
         $this->getJson('/api/admin/reports/summary', $customerToken)->assertForbidden();
@@ -166,11 +170,12 @@ class RolesTest extends TestCase
         $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'CUSTOMER'], $customerToken)->assertForbidden();
         $this->putJson("/api/admin/users/{$customer->id}/permissions", ['permissions' => ['reports:view']], $customerToken)->assertForbidden();
 
-        // Admin -> customer: no staff access and the sessions are closed.
+        // Admin -> customer: no staff access and the sessions are closed; it cannot go back from the panel.
         $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'CUSTOMER'], $super)->assertOk()->assertJsonPath('data.role', 'CUSTOMER');
         $this->getJson('/api/admin/orders', $customerToken)->assertForbidden();
         $this->postJson('/api/auth/refresh', ['refreshToken' => $fresh['refreshToken']])->assertUnauthorized();
         $this->putJson("/api/admin/users/{$customer->id}/permissions", ['permissions' => ['reports:view']], $super)->assertForbidden();
+        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN'], $super)->assertForbidden();
     }
 
     public function test_there_is_only_one_superadmin_and_roles_are_customer_or_admin(): void
@@ -184,12 +189,69 @@ class RolesTest extends TestCase
         $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'SUPERADMIN'], $super)->assertUnprocessable();
         $this->putJson("/api/admin/users/{$other->id}/permissions", ['permissions' => ['reports:view']], $super)->assertForbidden();
 
-        // Customer -> admin with chosen modules; the user tools cannot be given to an admin.
-        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN', 'permissions' => ['reports:view', 'catalog:write']], $super)->assertOk()
-            ->assertJsonPath('data.role', 'ADMIN')->assertJsonPath('data.customPermissions', true)
+        // A customer gets no role; the user tools cannot be given to an admin either.
+        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN', 'permissions' => ['reports:view']], $super)->assertForbidden();
+        $admin = User::create(['email' => 'caja@syscon.pe', 'password' => 'staff-password-1234', 'role' => 'ADMIN']);
+        $this->putJson("/api/admin/users/{$admin->id}/permissions", ['permissions' => ['users:manage']], $super)->assertUnprocessable();
+        $this->putJson("/api/admin/users/{$admin->id}/permissions", ['permissions' => ['reports:view', 'catalog:write']], $super)->assertOk()
             ->assertJsonPath('data.permissions', ['catalog:write', 'reports:view']);
-        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'CUSTOMER'], $super)->assertOk();
-        $this->postJson("/api/admin/users/{$customer->id}/role", ['role' => 'ADMIN', 'permissions' => ['users:manage']], $super)->assertUnprocessable();
+    }
+
+    public function test_a_physical_store_seller_sells_and_charges_and_nothing_else(): void
+    {
+        $super = $this->token('SUPERADMIN');
+        $profile = ['email' => 'mostrador@syscon.pe', 'firstName' => 'Luis', 'lastName' => 'Quispe', 'documentType' => 'DNI',
+            'documentNumber' => '45678913', 'phone' => '987654322', 'role' => 'SELLER', 'permissions' => ['reports:view']];
+        $created = $this->postJson('/api/admin/users', $profile, $super)->assertCreated()->json('data');
+        // Fixed modules: whatever is sent, a seller has sales, cash and receipts.
+        $this->assertSame(['SELLER', 'ACTIVE'], [$created['user']['role'], $created['user']['status']]);
+        $this->assertSame(User::SELLER_PERMISSIONS, $created['user']['permissions']);
+        $this->putJson("/api/admin/users/{$created['user']['id']}/permissions", ['permissions' => ['reports:view']], $super)->assertForbidden();
+
+        $first = $this->login('mostrador@syscon.pe', $created['temporaryPassword']);
+        $changed = $this->postJson('/api/auth/password', ['currentPassword' => $created['temporaryPassword'], 'newPassword' => 'Luis-nueva-clave-2026'],
+            ['Authorization' => 'Bearer '.$first['accessToken']])->assertOk()->json('data');
+        $seller = ['Authorization' => 'Bearer '.$changed['accessToken']];
+        $this->assertSame(['ROLE_SELLER', ...User::SELLER_PERMISSIONS], $this->claims($changed['accessToken'])['authorities']);
+        $this->getJson('/api/admin/cash/current', $seller)->assertOk();
+        $this->getJson('/api/invoices/series', $seller)->assertOk();
+        foreach (['/api/admin/orders', '/api/admin/reports/summary', '/api/admin/users', '/api/catalog/admin/products', '/api/admin/internal-uses'] as $path) {
+            $this->getJson($path, $seller)->assertForbidden();
+        }
+
+        // Staff like an admin: edited, suspended, and its role can change (its sessions start again).
+        $this->getJson('/api/admin/users?role=STAFF', $super)->assertOk()->assertJsonPath('data.counts.staff', 2);
+        $this->postJson("/api/admin/users/{$created['user']['id']}/suspend", [], $super)->assertOk();
+        $this->postJson("/api/admin/users/{$created['user']['id']}/reactivate", [], $super)->assertOk()->assertJsonPath('data.status', 'ACTIVE');
+        $this->postJson("/api/admin/users/{$created['user']['id']}/role", ['role' => 'SELLER'], $super)->assertConflict();
+        $this->postJson("/api/admin/users/{$created['user']['id']}/role", ['role' => 'ADMIN'], $super)->assertOk()->assertJsonPath('data.role', 'ADMIN');
+        $this->postJson('/api/auth/refresh', ['refreshToken' => $changed['refreshToken']])->assertUnauthorized();
+    }
+
+    public function test_the_superadmin_edits_the_data_of_an_admin_only(): void
+    {
+        $super = $this->token('SUPERADMIN');
+        $self = DB::table('users')->where('role', 'SUPERADMIN')->value('id');
+        $admin = User::create(['email' => 'caja@syscon.pe', 'password' => 'staff-password-1234', 'role' => 'ADMIN']);
+        $session = $this->login('caja@syscon.pe', 'staff-password-1234');
+        $customer = User::create(['email' => 'ana@cliente.pe', 'password' => 'customer-password-1', 'role' => 'CUSTOMER']);
+        $data = ['email' => 'Caja.Tienda@syscon.pe', 'firstName' => 'Rosa', 'lastName' => 'Mamani', 'documentType' => 'DNI', 'documentNumber' => '12345678', 'phone' => '987654321'];
+
+        $saved = $this->putJson("/api/admin/users/{$admin->id}", $data, $super)->assertOk()->json('data');
+        $this->assertSame(['caja.tienda@syscon.pe', 'Rosa', 'Mamani', '12345678'], [$saved['email'], $saved['firstName'], $saved['lastName'], $saved['documentNumber']]);
+        // A new e-mail closes its sessions: it signs in again with the new one.
+        $this->postJson('/api/auth/refresh', ['refreshToken' => $session['refreshToken']])->assertUnauthorized();
+        $this->putJson("/api/admin/users/{$admin->id}", ['email' => 'ana@cliente.pe'] + $data, $super)->assertConflict();
+        $this->putJson("/api/admin/users/{$admin->id}", ['documentNumber' => '123'] + $data, $super)->assertStatus(422);
+        // The e-mail is optional: without it the current one stays; names, DNI and mobile are required.
+        $this->putJson("/api/admin/users/{$admin->id}", ['email' => null, 'firstName' => 'Rosa María'] + $data, $super)->assertOk()
+            ->assertJsonPath('data.email', 'caja.tienda@syscon.pe')->assertJsonPath('data.firstName', 'Rosa María');
+        $this->putJson("/api/admin/users/{$admin->id}", ['phone' => ''] + $data, $super)->assertStatus(422);
+        $this->putJson("/api/admin/users/{$admin->id}", ['lastName' => ''] + $data, $super)->assertStatus(422);
+        // Never one's own account, another superadmin or a store customer; and never by an admin.
+        $this->putJson("/api/admin/users/$self", $data, $super)->assertConflict();
+        $this->putJson("/api/admin/users/{$customer->id}", ['email' => 'x@cliente.pe'] + $data, $super)->assertForbidden();
+        $this->putJson("/api/admin/users/{$admin->id}", $data, ['Authorization' => 'Bearer '.$this->login('caja.tienda@syscon.pe', 'staff-password-1234')['accessToken']])->assertForbidden();
     }
 
     public function test_the_superadmin_registers_a_customer_or_an_admin_with_modules_but_no_superadmin(): void
@@ -204,7 +266,7 @@ class RolesTest extends TestCase
 
         $admin = $this->postJson('/api/admin/users', $person('caja@syscon.pe', ['role' => 'ADMIN', 'permissions' => ['cash:manage', 'sales:create']]), $super)
             ->assertCreated()->json('data.user');
-        $this->assertSame(['ADMIN', 'PENDING', true], [$admin['role'], $admin['status'], $admin['customPermissions']]);
+        $this->assertSame(['ADMIN', 'ACTIVE', true], [$admin['role'], $admin['status'], $admin['customPermissions']]);
         $this->assertSame(['cash:manage', 'invoices:submit', 'sales:create'], $admin['permissions']);
 
         $this->postJson('/api/admin/users', $person('jefa@syscon.pe', ['role' => 'SUPERADMIN']), $super)->assertUnprocessable();
@@ -300,6 +362,9 @@ class RolesTest extends TestCase
         $this->assertCount(2, $done);
         $this->assertSame([3, 1], [DB::table('products')->where('id', $a['id'])->value('stock'), DB::table('products')->where('id', $b['id'])->value('stock')]);
         $this->getJson('/api/admin/internal-uses', $super)->assertOk()->assertJsonPath('data.total', 2);
+        // Without a reason the withdrawal is recorded too, and the history says so.
+        $use = $this->postJson('/api/admin/internal-uses', ['items' => [['productId' => $a['id'], 'quantity' => 1]]], $super)->assertCreated()->json('data.items.0');
+        $this->assertSame('Sin motivo indicado', $use['reason']);
         $this->postJson('/api/admin/internal-uses', ['reason' => 'Oficina', 'items' => [['productId' => $a['id'], 'quantity' => 1], ['productId' => $a['id'], 'quantity' => 1]]], $super)->assertUnprocessable();
     }
 
@@ -323,6 +388,35 @@ class RolesTest extends TestCase
         // The stock goes down, and "Sacar del catálogo" takes the camera out of the store.
         $this->assertSame(11, DB::table('products')->where('id', $tape['id'])->value('stock'));
         $this->assertSame([2, 0], [DB::table('products')->where('id', $camera['id'])->value('stock'), (int) DB::table('products')->where('id', $camera['id'])->value('active')]);
+    }
+
+    public function test_what_is_withdrawn_for_internal_use_can_never_be_sold_nor_invoiced(): void
+    {
+        $super = $this->token('SUPERADMIN');
+        $catalog = app(\App\Modules\Catalog\CatalogService::class);
+        $router = $catalog->upsert(['sku' => 'RTR-1', 'name' => 'Router', 'price' => '120.00', 'stock' => 3, 'active' => true]);
+        $switch = $catalog->upsert(['sku' => 'SW-1', 'name' => 'Switch', 'price' => '90.00', 'stock' => 2, 'active' => true]);
+        $tape = $this->postJson('/api/admin/internal-supplies', ['name' => 'Cinta aislante', 'quantity' => 5], $super)->json('data');
+
+        // Two of three routers withdrawn: one left, still published. All the switches: out of the catalog.
+        $this->postJson('/api/admin/internal-uses', ['reason' => 'Equipos para la oficina', 'items' => [
+            ['productId' => $router['id'], 'quantity' => 2], ['productId' => $switch['id'], 'quantity' => 2],
+        ]], $super)->assertCreated();
+        $this->assertSame([1, 1], [DB::table('products')->where('id', $router['id'])->value('stock'), (int) DB::table('products')->where('id', $router['id'])->value('active')]);
+        $this->assertSame([0, 0], [DB::table('products')->where('id', $switch['id'])->value('stock'), (int) DB::table('products')->where('id', $switch['id'])->value('active')]);
+
+        // A direct sale (and so its receipt) cannot take the withdrawn units, the switch nor a supply.
+        $this->postJson('/api/admin/cash/open', ['openingAmount' => '0.00'], $super);
+        $billing = ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana Quispe'];
+        $sale = fn (string $id, int $quantity) => $this->postJson('/api/admin/sales', ['items' => [['productId' => $id, 'quantity' => $quantity]],
+            'billing' => $billing, 'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) \Illuminate\Support\Str::uuid()], $super);
+        // The one router left can still be sold: the rule only blocks what was withdrawn.
+        $sale($router['id'], 1)->assertOk();
+        $sale($router['id'], 2)->assertConflict();
+        $sale($switch['id'], 1)->assertConflict();
+        $sale($tape['id'], 1)->assertConflict();
+        // Only the sale of the router left exists: the blocked ones left no order nor receipt.
+        $this->assertSame(1, DB::table('orders')->count());
     }
 
     public function test_superadmin_command_promotes_or_creates_with_temporary_password(): void

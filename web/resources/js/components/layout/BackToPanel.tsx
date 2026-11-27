@@ -8,9 +8,10 @@ import { ArrowLeftIcon, ChartIcon } from '../icons';
  * their work panel, so it is never hidden inside the account menu.
  */
 export function BackToPanel({ user, text }: { user: User; text?: string }) {
-  const role = user.roles.includes('ROLE_SUPERADMIN')
-    ? roleLabel('ROLE_SUPERADMIN')
-    : roleLabel('ROLE_ADMIN');
+  const role = roleLabel(
+    ['ROLE_SUPERADMIN', 'ROLE_ADMIN', 'ROLE_SELLER'].find((item) => user.roles.includes(item)) ??
+      'ROLE_ADMIN',
+  );
   return (
     <div className="back-to-panel" role="region" aria-label="Acceso del personal">
       <div className="container back-to-panel-inner">

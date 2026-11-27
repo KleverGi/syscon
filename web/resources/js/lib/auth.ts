@@ -4,13 +4,14 @@ import type { User } from '../types';
 export const roleLabels: Record<string, string> = {
   ROLE_SUPERADMIN: 'Superadministrador',
   ROLE_ADMIN: 'Administrador',
+  ROLE_SELLER: 'Vendedor de tienda física',
   ROLE_CUSTOMER: 'Cliente',
 };
 
 /** Account states managed by the superadmin. */
 export const accountStatusLabels: Record<string, string> = {
   ACTIVE: 'Activa',
-  PENDING: 'Pendiente de validación',
+  PENDING: 'Sin activar',
   SUSPENDED: 'Suspendida',
   DELETED: 'Eliminada',
 };
@@ -43,7 +44,7 @@ export const canUseBackoffice = (user: User | null) =>
 
 /** Role chooses the landing page; permissions still control administrative access. */
 export const accountHome = (user: User | null) =>
-  user?.roles.some((role) => role === 'ROLE_ADMIN' || role === 'ROLE_SUPERADMIN') ||
+  user?.roles.some((role) => ['ROLE_ADMIN', 'ROLE_SUPERADMIN', 'ROLE_SELLER'].includes(role)) ||
   canUseBackoffice(user)
     ? '/admin'
     : '/cuenta';

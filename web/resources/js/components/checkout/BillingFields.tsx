@@ -21,8 +21,11 @@ export function BillingFields({
   onType,
   onChange,
   context = 'checkout',
+  showType = true,
 }: {
   context?: 'checkout' | 'staff';
+  /** False when the boleta / factura choice is made outside (Venta directa). */
+  showType?: boolean;
   type: BillingForm['type'];
   form: BillingForm;
   errors: Partial<Record<keyof BillingForm, string>>;
@@ -64,24 +67,26 @@ export function BillingFields({
 
   return (
     <fieldset className="billing-fields">
-      <legend>Tipo de comprobante</legend>
-      <div className="billing-choice">
-        {billingOptions.map(([value, title, text]) => (
-          <label key={value} className={`billing-option${type === value ? ' is-active' : ''}`}>
-            <input
-              type="radio"
-              name="billing-type"
-              value={value}
-              checked={type === value}
-              onChange={() => onType(value)}
-            />
-            <span>
-              <strong>{title}</strong>
-              {text}
-            </span>
-          </label>
-        ))}
-      </div>
+      <legend className={showType ? undefined : 'visually-hidden'}>Datos del comprobante</legend>
+      {showType && (
+        <div className="billing-choice">
+          {billingOptions.map(([value, title, text]) => (
+            <label key={value} className={`billing-option${type === value ? ' is-active' : ''}`}>
+              <input
+                type="radio"
+                name="billing-type"
+                value={value}
+                checked={type === value}
+                onChange={() => onType(value)}
+              />
+              <span>
+                <strong>{title}</strong>
+                {text}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
       <div className={`field-row${factura ? ' is-single' : ''}`}>
         {factura ? (
           <label className="field">

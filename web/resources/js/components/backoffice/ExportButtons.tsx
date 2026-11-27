@@ -7,7 +7,8 @@ import {
 } from '../../lib/spreadsheet';
 
 /**
- * Lets the administrator choose the export format (Excel or PDF) before downloading.
+ * Lets the administrator choose the export format (Excel or PDF) before downloading; `formats`
+ * limits the choice (Existencias, for example, only exports Excel).
  * `table` is built only when a button is pressed, so it always reflects the current filters;
  * it receives the chosen format, for pages whose PDF shows fewer columns than the Excel file.
  */
@@ -17,13 +18,19 @@ export function ExportButtons({
   label = 'Exportar',
   primary = false,
   disabled = false,
+  formats,
 }: {
   basename: string;
   table: (format: ExportFormat) => ExportTable;
   label?: string;
   primary?: boolean;
   disabled?: boolean;
+  /** Formats offered; all of them when omitted. */
+  formats?: ExportFormat[];
 }) {
+  const offered = formats
+    ? exportFormats.filter((format) => formats.includes(format.value))
+    : exportFormats;
   const [busy, setBusy] = useState<ExportFormat | null>(null);
   const [error, setError] = useState('');
 
@@ -40,8 +47,12 @@ export function ExportButtons({
   };
 
   return (
-    <div className="bo-export" role="group" aria-label={`${label} en Excel o PDF`}>
-      {exportFormats.map((format, index) => (
+    <div
+      className="bo-export"
+      role="group"
+      aria-label={`${label} en ${offered.map((format) => format.label).join(' o ')}`}
+    >
+      {offered.map((format, index) => (
         <button
           key={format.value}
           type="button"

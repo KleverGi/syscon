@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  * Venta directa registrada por el personal (canal STORE): pedido, cobro y entrega en una sola
  * operación. Reutiliza la creación de pedidos (precios, stock e IGV del servidor, idempotencia) y
  * la transición a pagado (consumo de stock); el pago queda aprobado por quien vende.
+ * Sin `billing` la venta es "sin comprobante": el pedido no guarda datos de facturación, así la
+ * emisión automática no le crea boleta ni factura (se puede emitir después desde Comprobantes).
  */
 class SaleController
 {
@@ -31,18 +33,18 @@ class SaleController
         $input['billing'] = is_array($input['billing'] ?? null) ? BillingData::normalize($input['billing']) : ($input['billing'] ?? null);
         $validator = Validator::make($input, [
             'items' => 'required|array|min:1|max:100', 'items.*.productId' => 'required|uuid|distinct', 'items.*.quantity' => 'required|integer|min:1|max:1000000',
-            'customerId' => 'nullable|uuid', 'billing' => 'required|array',
+            'customerId' => 'nullable|uuid', 'billing' => 'nullable|array',
             'payment' => 'required|array', 'payment.method' => 'required|in:'.implode(',', self::METHODS),
             'payment.reference' => 'nullable|required_unless:payment.method,CASH|string|max:255',
             'idempotencyKey' => 'required|uuid',
-        ] + BillingData::rules('billing.'));
+        ] + (is_array($input['billing']) ? BillingData::rules('billing.') : []));
         $validator->after(fn ($v) => is_array($input['billing']) && BillingData::check($v, $input['billing'], 'billing.'));
         $data = $validator->validate();
         $seller = $r->user()->id;
         $customer = $this->customer($data['customerId'] ?? null);
 
         return DB::transaction(function () use ($data, $input, $seller, $customer) {
-            $order = $this->orders->create($customer, $data['items'], $data['billing'], null, strtolower($data['idempotencyKey']), $seller);
+            $order = $this->orders->create($customer, $data['items'], $data['billing'] ?? null, null, strtolower($data['idempotencyKey']), $seller);
             // Reintento de la misma venta: ya se cobró y entregó, se devuelve tal cual.
             if ($order['replayed'] ?? false) {
                 unset($order['replayed']);
@@ -61,6 +63,9 @@ class SaleController
             // El cliente se lleva los productos: el pedido queda entregado.
             DB::table('orders')->where('id', $order['id'])->update(['status' => 'DELIVERED', 'updated_at' => now()]);
             $this->orders->record($order['id'], $seller, 'STATUS_CHANGED', 'PAID', 'DELIVERED', 'Entregado en tienda');
+            if (empty($data['billing'])) {
+                $this->orders->record($order['id'], $seller, 'NO_RECEIPT', null, null, 'Venta sin comprobante');
+            }
 
             return Api::ok('Venta registrada', $this->view($order['id']));
         }, 3);

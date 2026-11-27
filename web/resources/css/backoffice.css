@@ -2414,3 +2414,1026 @@
 .users-role-picker .users-permissions-groups > .link-button {
   justify-self: start;
 }
+
+/* Venta directa: product list with images beside the detail of the selected product. */
+.ds-browser {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+}
+.ds-browser h2 {
+  margin: 0;
+}
+.ds-browser-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: 18px;
+}
+.ds-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ds-products {
+  display: grid;
+  gap: 6px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ds-products button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #e6ebf2;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-products button:hover {
+  border-color: #b9cdf0;
+}
+.ds-products button.is-selected {
+  border-color: #0d6fd1;
+  background: #f2f7ff;
+  box-shadow: 0 0 0 1px #0d6fd1 inset;
+}
+.ds-thumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f2f4f9;
+}
+.ds-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ds-thumb .image-fallback small,
+.ds-detail-media .image-fallback small {
+  display: none;
+}
+.ds-product-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ds-product-text strong {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.ds-product-text small {
+  font-size: 12px;
+  color: #6b7380;
+}
+.ds-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  background: #fff;
+}
+.ds-detail-media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f7f8fa;
+}
+.ds-detail-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 12px;
+}
+.ds-detail-info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ds-detail-info > * {
+  margin: 0;
+}
+.ds-detail-meta {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #0d6fd1;
+}
+.ds-detail-info h3 {
+  font-size: 19px;
+  line-height: 1.3;
+  color: #1f2430;
+}
+.ds-detail-sku {
+  font-size: 12.5px;
+  color: #6b7380;
+}
+.ds-detail-price {
+  font-size: 26px;
+  font-weight: 500;
+  color: #1f2430;
+}
+.ds-detail-price small {
+  font-size: 13px;
+  color: #00a650;
+}
+.ds-detail-stock {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1f6e48;
+}
+.ds-detail-stock.is-out {
+  color: #b4473a;
+}
+.ds-detail-description {
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ds-detail-specs {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px !important;
+  font-size: 13px;
+  color: #45505f;
+}
+.ds-detail-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px !important;
+}
+
+/* With or without receipt */
+.ds-receipt {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ds-receipt button {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #d5deeb;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  color: #1f2430;
+  cursor: pointer;
+}
+.ds-receipt button small {
+  font-weight: 500;
+  font-size: 12px;
+  color: #6b7380;
+}
+.ds-receipt button[aria-checked='true'] {
+  border-color: #0d6fd1;
+  background: #f2f7ff;
+  box-shadow: 0 0 0 1px #0d6fd1 inset;
+}
+
+@media (max-width: 1100px) {
+  .ds-browser-grid,
+  .ds-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-detail-media {
+    max-width: 320px;
+  }
+}
+
+/* Venta registrada: a ticket with the total, what was sold and the receipt. */
+.sale-done {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+  padding: 0 0 22px;
+  overflow: hidden;
+}
+.sale-done-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 24px;
+  background: linear-gradient(120deg, #e8f7ee 0%, #f3fbf6 100%);
+  border-bottom: 1px solid #d3ecdd;
+}
+.sale-done-check {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #1f8a5b;
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(31 138 91 / 0.3);
+}
+.sale-done-head h2 {
+  margin: 0;
+  font-size: 22px;
+  color: #134e33;
+}
+.sale-done-head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #3d6b53;
+}
+.sale-done-total {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #134e33;
+  white-space: nowrap;
+}
+.sale-done-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0 24px;
+}
+.sale-done-facts div {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5f7fb;
+}
+.sale-done-facts div.is-change {
+  background: #fff4e5;
+}
+.sale-done-facts dt {
+  font-size: 12px;
+  color: #6b7380;
+}
+.sale-done-facts dd {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #1f2430;
+}
+.sale-done-lines {
+  display: grid;
+  gap: 8px;
+  padding: 0 24px;
+}
+.sale-done-lines h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 14px;
+  color: #00265d;
+}
+.sale-done-lines h3 span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6b7380;
+}
+.sale-done-lines ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px dashed #d5deeb;
+}
+.sale-done-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px dashed #d5deeb;
+  font-size: 14px;
+}
+.sale-done-lines li span {
+  display: grid;
+  gap: 2px;
+}
+.sale-done-lines li small {
+  font-size: 12px;
+  color: #6b7380;
+}
+.sale-done-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 24px;
+  padding: 12px 14px;
+  border: 1px solid #d5deeb;
+  border-radius: 12px;
+  background: #f5f7fb;
+  font-size: 13.5px;
+  color: #45505f;
+}
+.sale-done-receipt > svg {
+  flex: none;
+  color: #0d6fd1;
+}
+.sale-done-receipt > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.sale-done-receipt strong {
+  font-size: 14.5px;
+  color: #1f2430;
+}
+.sale-done-receipt.is-ok {
+  border-color: #bfe3cf;
+  background: #effaf3;
+}
+.sale-done-receipt.is-ok > svg {
+  color: #1f8a5b;
+}
+.sale-done-receipt.is-none {
+  border-color: #f0dcb8;
+  background: #fffaf0;
+}
+.sale-done-receipt.is-none > svg {
+  color: #b7791f;
+}
+.sale-done > .notice,
+.sale-done > [role='alert'] {
+  margin: 0 24px;
+}
+.sale-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 4px 24px 0;
+}
+@media (max-width: 640px) {
+  .sale-done-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sale-done-total {
+    grid-column: 1 / -1;
+  }
+  .sale-done-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+/* Venta directa: payment methods as cards with their logo. */
+.ds-pay {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ds-pay button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d5deeb;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ds-pay button:hover {
+  border-color: #b9cdf0;
+}
+.ds-pay button[aria-checked='true'] {
+  border-color: #0d6fd1;
+  background: #f2f7ff;
+  box-shadow: 0 0 0 1px #0d6fd1 inset;
+}
+.ds-pay button > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ds-pay strong {
+  font-size: 14px;
+  color: #1f2430;
+}
+.ds-pay small {
+  font-size: 11.5px;
+  color: #6b7380;
+}
+.ds-pay-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #eef3fb;
+  color: #00265d;
+  overflow: hidden;
+}
+.ds-pay-icon .payment-logo {
+  width: 34px;
+  height: 34px;
+}
+
+/* Venta directa in steps, in one screen: steps bar, the current step and the sale beside it. */
+.ds-page .bo-page-header {
+  margin-bottom: 8px;
+}
+.ds-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.ds-steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #dfe6f1;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #6b7380;
+  cursor: default;
+}
+.ds-steps button span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #dfe6f1;
+  font-size: 13px;
+  color: #45505f;
+}
+.ds-steps li.is-active button {
+  border-color: #0d6fd1;
+  background: #f2f7ff;
+  color: #00265d;
+}
+.ds-steps li.is-active button span {
+  background: #0d6fd1;
+  color: #fff;
+}
+.ds-steps li.is-done button {
+  color: #1f6e48;
+  cursor: pointer;
+}
+.ds-steps li.is-done button span {
+  background: #1f8a5b;
+  color: #fff;
+}
+.ds-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  gap: 14px;
+}
+.ds-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: min(560px, calc(100dvh - 300px));
+}
+.ds-stage .ds-browser-grid {
+  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.4fr);
+}
+.ds-stage .ds-products {
+  max-height: calc(100dvh - 400px);
+  min-height: 220px;
+}
+.ds-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  padding: 24px;
+  border: 2px dashed #d5deeb;
+  border-radius: 14px;
+  text-align: center;
+}
+.ds-placeholder p {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+  margin: 0;
+  font-size: 13.5px;
+  color: #6b7380;
+}
+.ds-placeholder strong {
+  font-size: 16px;
+  color: #00265d;
+}
+.ds-stage .ds-detail {
+  padding: 12px;
+}
+.ds-stage .ds-detail-media {
+  max-height: calc(100dvh - 460px);
+  min-height: 200px;
+}
+.ds-detail-added {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #effaf3;
+}
+.ds-detail-added p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1f6e48;
+}
+.ds-detail-added div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ds-customer,
+.ds-payment {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.ds-recap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f5f7fb;
+  font-size: 13.5px;
+}
+.ds-recap span {
+  font-weight: 700;
+  color: #59616e;
+}
+.ds-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #eef0f3;
+}
+.ds-summary {
+  position: sticky;
+  top: calc(var(--bo-header-height, 64px) + 12px);
+  display: grid;
+  gap: 10px;
+}
+.ds-summary h2 {
+  margin: 0;
+}
+.ds-summary-lines {
+  display: grid;
+  gap: 8px;
+  max-height: calc(100dvh - 380px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.ds-summary-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #d5deeb;
+}
+.ds-summary-name {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 2px;
+}
+.ds-summary-name strong {
+  font-size: 13.5px;
+}
+.ds-summary-name small {
+  font-size: 12px;
+  color: #6b7380;
+}
+.ds-summary-qty {
+  font-weight: 700;
+}
+.ds-summary-amount {
+  display: grid;
+  justify-items: end;
+  font-weight: 800;
+  color: #00265d;
+}
+.ds-summary-amount .link-button {
+  font-size: 12px;
+  font-weight: 600;
+}
+.ds-summary-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #00265d;
+  color: #fff;
+}
+.ds-summary-total span {
+  font-size: 13px;
+}
+.ds-summary-total strong {
+  font-size: 22px;
+}
+@media (max-width: 1100px) {
+  .ds-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-summary {
+    position: static;
+  }
+  .ds-stage .ds-browser-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Venta directa: compact so each step fits the screen. */
+.ds-stage {
+  min-height: 0;
+}
+.ds-stage .ds-detail {
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: 14px;
+}
+.ds-stage .ds-detail-media {
+  max-height: 230px;
+  min-height: 160px;
+}
+.ds-stage .ds-detail-info h3 {
+  font-size: 17px;
+}
+.ds-stage .ds-detail-price {
+  font-size: 22px;
+}
+.ds-stage .ds-detail-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}
+.ds-stage .ds-detail-specs {
+  font-size: 12.5px;
+}
+.ds-detail-added div {
+  flex-wrap: nowrap;
+}
+.ds-detail-added .button {
+  min-height: 38px;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+.ds-receipt {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ds-customer .billing-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ds-customer .flow-note,
+.ds-customer > .muted {
+  margin: 0;
+}
+
+/* Each step fits the window: the step scrolls inside its panel, the buttons stay visible. */
+.ds-stage {
+  height: max(420px, calc(100dvh - 250px));
+  padding-bottom: 14px;
+}
+.ds-stage-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.ds-stage .ds-browser-grid {
+  height: 100%;
+  align-items: stretch;
+}
+.ds-stage .ds-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ds-stage .ds-products {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+}
+.ds-stage .ds-detail,
+.ds-stage .ds-placeholder {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.ds-stage .ds-nav {
+  margin-top: 0;
+}
+.ds-page .bo-page-header p {
+  margin-top: 2px;
+}
+@media (max-width: 1100px) {
+  .ds-stage {
+    height: auto;
+  }
+  .ds-stage-body {
+    overflow: visible;
+  }
+}
+.ds-stage {
+  height: max(420px, calc(100dvh - 300px));
+}
+
+/* Usuarios: two lists, the staff and the store's customers. */
+.users-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 5px;
+  border-radius: 14px;
+  background: #eef2f8;
+}
+.users-tabs button {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.users-tabs button strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: #45505f;
+}
+.users-tabs button strong span {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #dfe6f1;
+  font-size: 12px;
+}
+.users-tabs button small {
+  font-size: 12px;
+  color: #6b7380;
+}
+.users-tabs button.is-active {
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 38 93 / 0.15);
+}
+.users-tabs button.is-active strong {
+  color: #00265d;
+}
+.users-tabs button.is-active strong span {
+  background: #00265d;
+  color: #fff;
+}
+
+/* Risk of a staff account by its modules */
+.users-risk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.users-risk::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.users-risk.is-bajo {
+  background: #e3f4ea;
+  color: #1f6e48;
+}
+.users-risk.is-medio {
+  background: #fff4d6;
+  color: #8a6100;
+}
+.users-risk.is-alto {
+  background: #ffe7d6;
+  color: #a4400c;
+}
+.users-risk.is-critico {
+  background: #fde2e1;
+  color: #b42318;
+}
+.users-risk-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.users-risk-box.is-critico {
+  border-color: #f6c6c2;
+  background: #fff6f5;
+}
+.users-risk-box.is-alto {
+  border-color: #f8d2b8;
+  background: #fffaf6;
+}
+.users-risk-box .users-risk {
+  flex: none;
+  margin-top: 1px;
+}
+.users-risk-box p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 13.5px;
+  color: #1f2430;
+}
+.users-risk-box small {
+  font-size: 12.5px;
+  color: #59616e;
+}
+.users-person {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+}
+.users-person legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #00265d;
+}
+
+/* The module risk sits beside the module name. */
+.users-permission strong .users-risk {
+  margin: 0 0 0 6px;
+  vertical-align: middle;
+  font-size: 10.5px;
+}
+
+/* Usuarios: a staff row opens its "Editar" view. */
+.users-row-link {
+  cursor: pointer;
+}
+.users-row-link:hover td {
+  background: #f2f7ff;
+}
+.users-row-link:focus-visible {
+  outline: 2px solid #0d6fd1;
+  outline-offset: -2px;
+}
+
+/* Usuarios > Editar: state of the account, applied at once. */
+.users-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.users-status-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #00265d;
+}
+.users-status > small {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: #59616e;
+}
+.users-status-toggle {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #eef2f8;
+}
+.users-status-toggle button {
+  min-width: 110px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #59616e;
+  cursor: pointer;
+}
+.users-status-toggle button:disabled {
+  cursor: default;
+}
+.users-status-toggle button.is-on[aria-checked='true'] {
+  background: #1f8a5b;
+  color: #fff;
+}
+.users-status-toggle button.is-off[aria-checked='true'] {
+  background: #b42318;
+  color: #fff;
+}
+/* The risk tag is inline beside the module name (not a grid like the other spans of the row). */
+.users-permission strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.users-permission strong .users-risk {
+  display: inline-flex;
+  margin: 0;
+}
+
+/* Fixed modules of a physical store seller */
+.users-seller-modules {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+.users-seller-modules p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #00265d;
+}
+.users-seller-modules ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.users-seller-modules li {
+  display: grid;
+  gap: 2px;
+}
+.users-seller-modules strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+.users-seller-modules strong .users-risk {
+  display: inline-flex;
+  margin: 0;
+  font-size: 10.5px;
+}
+.users-seller-modules small {
+  font-size: 12.5px;
+  color: #6b7380;
+}

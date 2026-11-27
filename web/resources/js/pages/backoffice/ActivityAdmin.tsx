@@ -15,11 +15,8 @@ export function ActivityAdmin() {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const staff = useData(async () => {
-    const [admins, supers] = await Promise.all([
-      api.users({ role: 'ADMIN' }),
-      api.users({ role: 'SUPERADMIN' }),
-    ]);
-    return [...supers.items, ...admins.items];
+    const all = await api.users({ role: 'STAFF' });
+    return all.items;
   });
   const { data, loading, error, reload } = useData(
     () => api.audit({ userId, role, from, to, page }),
@@ -59,6 +56,7 @@ export function ActivityAdmin() {
               <option value="">Todos</option>
               <option value="ADMIN">Administradores</option>
               <option value="SUPERADMIN">Superadministradores</option>
+              <option value="SELLER">Vendedores de tienda física</option>
             </select>
           </label>
           <label className="field">

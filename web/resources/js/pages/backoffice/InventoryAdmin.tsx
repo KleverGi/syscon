@@ -65,7 +65,9 @@ export function InventoryAdmin() {
         title="Existencias"
         description="Stock físico, reservado y disponible de todos los productos. Para sumar unidades, edita el stock físico del producto; los retiros por uso interno se registran en su sección."
         actions={
-          rows.length > 0 && <ExportButtons basename="existencias-syscon" table={stockTable} />
+          rows.length > 0 && (
+            <ExportButtons basename="existencias-syscon" table={stockTable} formats={['xlsx']} />
+          )
         }
       />
       {loading ? (

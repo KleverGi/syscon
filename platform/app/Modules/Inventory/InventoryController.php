@@ -82,15 +82,15 @@ class InventoryController
         if ($r->has('items')) {
             return $this->storeInternalUses($r);
         }
-        $data = $r->validate(['productId' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:100000', 'reason' => 'required|string|min:3|max:255']);
+        $data = $r->validate(['productId' => 'required|uuid', 'quantity' => 'required|integer|min:1|max:100000', 'reason' => 'nullable|string|max:255']);
 
         return DB::transaction(function () use ($r, $data) {
             $p = DB::table('products')->where('id', $data['productId'])->lockForUpdate()->first();
             abort_unless($p, 404, 'Producto no encontrado');
             abort_if($data['quantity'] > $p->stock - $p->reserved, 409, 'Solo hay '.max(0, $p->stock - $p->reserved).' unidades disponibles (las reservadas por pedidos no se pueden retirar)');
             $id = (string) Str::uuid();
-            DB::table('internal_uses')->insert(['id' => $id, 'product_id' => $p->id, 'quantity' => $data['quantity'], 'reason' => trim($data['reason']), 'created_by' => $r->user()->id, 'created_at' => now()]);
-            DB::table('products')->where('id', $p->id)->update(['stock' => $p->stock - $data['quantity'], 'updated_at' => now()]);
+            DB::table('internal_uses')->insert(['id' => $id, 'product_id' => $p->id, 'quantity' => $data['quantity'], 'reason' => self::reason($data), 'created_by' => $r->user()->id, 'created_at' => now()]);
+            DB::table('products')->where('id', $p->id)->update(self::afterWithdrawal($p, $data['quantity'], false));
             $row = DB::table('internal_uses')->join('products', 'products.id', '=', 'internal_uses.product_id')->join('users', 'users.id', '=', 'internal_uses.created_by')
                 ->where('internal_uses.id', $id)->first(['internal_uses.*', 'products.sku', 'products.name', 'products.cost', 'users.email']);
 
@@ -106,7 +106,7 @@ class InventoryController
     {
         $data = $r->validate(['items' => 'required|array|min:1|max:100', 'items.*.productId' => 'required|uuid|distinct',
             'items.*.quantity' => 'required|integer|min:1|max:100000', 'items.*.unpublish' => 'sometimes|boolean',
-            'reason' => 'required|string|min:3|max:255'],
+            'reason' => 'nullable|string|max:255'],
             ['items.*.productId.distinct' => 'Un producto aparece dos veces en la lista.']);
         $items = collect($data['items'])->sortBy('productId')->values();
 
@@ -119,11 +119,9 @@ class InventoryController
                 $available = max(0, $p->stock - $p->reserved);
                 abort_if($item['quantity'] > $available, 409, "{$p->name}: solo hay $available unidades disponibles (las reservadas por pedidos no se pueden retirar)");
                 $id = (string) Str::uuid();
-                DB::table('internal_uses')->insert(['id' => $id, 'product_id' => $p->id, 'quantity' => $item['quantity'], 'reason' => trim($data['reason']),
+                DB::table('internal_uses')->insert(['id' => $id, 'product_id' => $p->id, 'quantity' => $item['quantity'], 'reason' => self::reason($data),
                     'created_by' => $r->user()->id, 'created_at' => now()]);
-                // "Sacar del catálogo": además del retiro, el producto deja de publicarse en la tienda.
-                DB::table('products')->where('id', $p->id)->update(['stock' => $p->stock - $item['quantity'], 'updated_at' => now()]
-                    + (! empty($item['unpublish']) ? ['active' => false] : []));
+                DB::table('products')->where('id', $p->id)->update(self::afterWithdrawal($p, $item['quantity'], ! empty($item['unpublish'])));
                 $ids[] = $id;
             }
 
@@ -164,6 +162,26 @@ class InventoryController
 
             return Api::ok("Útil agregado: {$name}", $product, 201);
         });
+    }
+
+    /** El motivo es opcional: sin él, el historial lo dice así. */
+    private static function reason(array $data): string
+    {
+        $reason = trim((string) ($data['reason'] ?? ''));
+
+        return $reason === '' ? 'Sin motivo indicado' : $reason;
+    }
+
+    /**
+     * Lo retirado sale del stock, así que ni la tienda, ni la venta directa, ni un comprobante pueden
+     * usarlo (solo se vende y factura lo publicado con stock). El producto además deja el catálogo
+     * si se pidió ("Sacar del catálogo") o si el retiro se lleva todas sus unidades.
+     */
+    private static function afterWithdrawal(object $p, int $quantity, bool $unpublish): array
+    {
+        $stock = $p->stock - $quantity;
+
+        return ['stock' => $stock, 'updated_at' => now()] + ($unpublish || $stock < 1 ? ['active' => false] : []);
     }
 
     private static function purchaseView(object $p): array
