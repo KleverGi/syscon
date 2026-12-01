@@ -149,8 +149,9 @@ Route::middleware('jwt')->group(function () {
     Route::post('payments', [PaymentController::class, 'store']);
     Route::get('payments/{id}', [PaymentController::class, 'show'])->whereUuid('id');
     Route::post('payments/{id}/confirm', [PaymentController::class, 'confirm'])->middleware('permission:payments:confirm')->whereUuid('id');
-    // Transferencia, Yape o Plin: el cliente envía su comprobante; quien verifica lo ve y lo aprueba o rechaza.
+    // Yape: el cliente envía su comprobante; quien verifica lo ve y lo aprueba o rechaza.
     Route::post('payments/{id}/proof', [PaymentController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::post('payments/{id}/yape', [PaymentController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
     Route::get('payments/{id}/proof', [PaymentController::class, 'proof'])->whereUuid('id');
     Route::post('payments/{id}/reject', [PaymentController::class, 'reject'])->middleware('permission:payments:confirm')->whereUuid('id');
     Route::prefix('suppliers')->middleware('permission:suppliers:manage')->controller(SupplierController::class)->group(function () {

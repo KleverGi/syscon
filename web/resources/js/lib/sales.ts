@@ -13,7 +13,7 @@ export const paymentMethodLabel = (method: string) =>
   paymentMethods.find((item) => item.value === method)?.label ??
   (
     {
-      MANUAL: 'Transferencia, Yape o Plin',
+      MANUAL: 'Yape (con comprobante)',
       SANDBOX: 'Pasarela en línea (prueba)',
       MERCADOPAGO: 'Mercado Pago',
     } as Record<string, string>
@@ -22,12 +22,11 @@ export const paymentMethodLabel = (method: string) =>
 
 export type OnlineGateway = 'MERCADOPAGO' | 'SANDBOX';
 
-/** Paid by the customer outside the store, then checked by SYSCON with the proof. */
-export const manualMethods = [
-  { value: 'YAPE', label: 'Yape' },
-  { value: 'PLIN', label: 'Plin' },
-  { value: 'TRANSFER', label: 'Transferencia' },
-] as const;
+/**
+ * Paid by the customer of the online store outside it, then checked by SYSCON with the proof: only
+ * Yape (Plin and transfers were removed from the online store; the counter still takes them).
+ */
+export const manualMethods = [{ value: 'YAPE', label: 'Yape' }] as const;
 export type ManualMethod = (typeof manualMethods)[number]['value'];
 
 /** Online gateway the order page offers: the real one when enabled, otherwise the test one. */

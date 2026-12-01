@@ -13,11 +13,12 @@ use Illuminate\Support\Facades\DB;
  * - approved con el pedido pendiente: pago APPROVED y pedido PAID.
  * - approved con el pedido ya cancelado o vencido: pago REFUND_REQUIRED (hay que devolver el dinero).
  * - rejected: pago REJECTED; el pedido sigue pendiente y el cliente puede intentar de nuevo.
- * Pasarelas: SANDBOX (simulada, para pruebas) y MERCADOPAGO (Checkout Pro, ver MercadoPago).
+ * Pasarelas: SANDBOX (simulada, para pruebas), MERCADOPAGO (Checkout Pro, ver MercadoPago) e YAPE (Yape
+ * directo de Mercado Pago: celular y código de aprobación en la tienda, ver PaymentController::yape).
  */
 class GatewayPayments
 {
-    public const PROVIDERS = ['SANDBOX', MercadoPago::PROVIDER];
+    public const PROVIDERS = ['SANDBOX', MercadoPago::PROVIDER, MercadoPago::YAPE];
 
     public function __construct(private OrderService $orders) {}
 
@@ -26,6 +27,7 @@ class GatewayPayments
         return match ($provider) {
             'SANDBOX' => (bool) config('commerce.payments.sandbox.enabled') && self::secret($provider) !== '',
             MercadoPago::PROVIDER => MercadoPago::enabled(),
+            MercadoPago::YAPE => MercadoPago::yapeEnabled(),
             default => false,
         };
     }

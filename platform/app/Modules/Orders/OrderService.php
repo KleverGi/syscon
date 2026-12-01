@@ -16,7 +16,7 @@ class OrderService
     /** Estados que liberan la reserva de stock sin consumirla. */
     public const RELEASED = ['CANCELLED', 'EXPIRED'];
 
-    /** The customer sent a transfer/Yape/Plin proof: the stock is set aside while staff check it. */
+    /** The customer sent a Yape proof: the stock is set aside while staff check it. */
     public const REVIEW = 'PAYMENT_REVIEW';
 
     /**
@@ -186,7 +186,7 @@ class OrderService
             'recipientDocument' => $o->recipient_document ?? null];
 
         return ['id' => $o->id, 'customerId' => $o->customer_id, 'status' => $o->status, 'channel' => $o->channel ?? 'WEB', 'subtotal' => bcsub((string) $o->total, $deliveryCost, 2), 'total' => bcadd((string) $o->total, '0', 2),
-            // Antes de pagar por transferencia, Yape o Plin, el cliente ve si algo ya se agotó.
+            // Antes de pagar por Yape, el cliente ve si algo ya se agotó.
             'unavailable' => $o->status === 'PAYMENT_PENDING' ? $this->shortages($id) : [],
             'paymentMethods' => DB::table('payments')->where('order_id', $id)->where('status', 'APPROVED')->distinct()->pluck('provider')->all(),
             'manualPayment' => ($manual = DB::table('payments')->where('order_id', $id)->where('provider', 'MANUAL')->orderByDesc('attempt')->first()) ? PaymentController::view($manual) : null,

@@ -1,0 +1,79 @@
+/**
+ * Yape through Mercado Pago (Checkout API): the customer types the phone number of their Yape and the
+ * 6-digit approval code shown in the Yape app. Mercado Pago's script turns them into a single-use
+ * token in the browser; only the token reaches SYSCON, which charges it at once.
+ */
+
+export type YapeForm = { phone: string; otp: string };
+export type YapeErrors = Partial<Record<keyof YapeForm, string>>;
+
+export const emptyYape: YapeForm = { phone: '', otp: '' };
+
+/** Only digits: "987 654 321" is accepted as typed. */
+const digits = (text: string) => text.replace(/\D/g, '');
+
+export function validateYape(form: YapeForm): YapeErrors {
+  const errors: YapeErrors = {};
+  if (!/^9\d{8}$/.test(digits(form.phone)))
+    errors.phone = 'Escribe el celular de tu Yape: 9 dígitos que empiezan con 9.';
+  if (!/^\d{6}$/.test(digits(form.otp)))
+    errors.otp = 'Escribe el código de aprobación de 6 dígitos de tu app Yape.';
+  return errors;
+}
+
+const SDK_URL = 'https://sdk.mercadopago.com/js/v2';
+
+type MercadoPagoSdk = {
+  yape: (options: { otp: string; phoneNumber: string }) => {
+    create: () => Promise<{ id?: string } | string>;
+  };
+};
+type MercadoPagoConstructor = new (publicKey: string) => MercadoPagoSdk;
+declare global {
+  interface Window {
+    MercadoPago?: MercadoPagoConstructor;
+  }
+}
+
+let sdk: Promise<MercadoPagoConstructor> | null = null;
+
+/** Mercado Pago's script, loaded once and only when the customer pays with Yape. */
+function loadSdk(): Promise<MercadoPagoConstructor> {
+  if (window.MercadoPago) return Promise.resolve(window.MercadoPago);
+  sdk ??= new Promise<MercadoPagoConstructor>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = SDK_URL;
+    script.async = true;
+    script.onload = () =>
+      window.MercadoPago ? resolve(window.MercadoPago) : reject(new Error('sin MercadoPago'));
+    script.onerror = () => reject(new Error('no cargó'));
+    document.head.appendChild(script);
+  }).catch((error) => {
+    sdk = null;
+    throw error;
+  });
+  return sdk;
+}
+
+/** The single-use token of this payment. The approval code never leaves for SYSCON. */
+export async function yapeToken(publicKey: string, form: YapeForm): Promise<string> {
+  let MercadoPago: MercadoPagoConstructor;
+  try {
+    MercadoPago = await loadSdk();
+  } catch {
+    throw new Error('No pudimos conectar con Mercado Pago. Revisa tu conexión e intenta de nuevo.');
+  }
+  let result: { id?: string } | string;
+  try {
+    result = await new MercadoPago(publicKey)
+      .yape({ otp: digits(form.otp), phoneNumber: digits(form.phone) })
+      .create();
+  } catch {
+    throw new Error(
+      'Yape no aceptó el celular o el código. Revisa el número y genera un código nuevo en tu app.',
+    );
+  }
+  const token = typeof result === 'string' ? result : result?.id;
+  if (!token) throw new Error('Mercado Pago no devolvió el pago de Yape. Intenta de nuevo.');
+  return token;
+}

@@ -8,20 +8,20 @@ use Illuminate\Support\Facades\DB;
  * Los pedidos impagos creados antes de que existiera el vencimiento de reservas quedaron con
  * expires_at vacío: orders:expire nunca los toma y su stock sigue reservado para siempre. Se les
  * da el mismo plazo que a un pedido nuevo, contado desde su creación; el scheduler los vence en
- * su siguiente vuelta y libera las reservas. Si las reservas no vencen (reservation_hours = 0),
+ * su siguiente vuelta y libera las reservas. Si las compras no vencen (ORDER_PAYMENT_MINUTES = 0),
  * no se toca nada.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        // Migración ya aplicada; hoy el plazo se configura en minutos (ORDER_PAYMENT_MINUTES).
-        $hours = intdiv((int) config('commerce.orders.payment_minutes'), 60);
-        if ($hours <= 0) {
+        // El plazo se configura en minutos (ORDER_PAYMENT_MINUTES); 0 = sin vencimiento.
+        $minutes = (int) config('commerce.orders.payment_minutes');
+        if ($minutes <= 0) {
             return;
         }
         DB::table('orders')->where('status', 'PAYMENT_PENDING')->whereNull('expires_at')->orderBy('id')->get(['id', 'created_at'])
-            ->each(fn ($o) => DB::table('orders')->where('id', $o->id)->update(['expires_at' => Carbon::parse($o->created_at)->addHours($hours)]));
+            ->each(fn ($o) => DB::table('orders')->where('id', $o->id)->update(['expires_at' => Carbon::parse($o->created_at)->addMinutes($minutes)]));
     }
 
     public function down(): void

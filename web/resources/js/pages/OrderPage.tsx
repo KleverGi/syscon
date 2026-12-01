@@ -7,6 +7,7 @@ import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
+import { YapePay } from '../components/orders/YapePay';
 import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
@@ -28,7 +29,7 @@ import { useData, ErrorBox, Loading } from '../ui';
 const nextSteps = [
   {
     title: '1. Confirmación del pago',
-    text: 'Mercado Pago lo confirma al instante; con transferencia, Yape o Plin lo verificamos con tu comprobante.',
+    text: 'Mercado Pago confirma tu pago con tarjeta o Yape al instante.',
   },
   {
     title: '2. Preparación del pedido',
@@ -46,12 +47,14 @@ export function OrderPage() {
   const { data, error, loading, reload } = useData(() => api.order(id), [id]);
   // Not paid yet: a purchase to pay (while loading, a just-created one counts as unpaid).
   const unpaid = data ? data.status === 'PAYMENT_PENDING' : isNew;
-  // Yape, Plin or transfer picked at checkout preselects the proof form.
+  // The method picked at checkout preselects the proof form.
   const chosenMethod = (location.state as { method?: ManualMethod } | null)?.method;
   // The payment opened at checkout, if any, to show its details.
   const [payment] = useState<Payment | null>(
     (location.state as { payment?: Payment | null } | null)?.payment ?? null,
   );
+  // Yape rejected at checkout (expired code, over the limit): shown on the retry form.
+  const yapeError = (location.state as { yapeError?: string } | null)?.yapeError ?? '';
   const [payError, setPayError] = useState('');
   const [busy, setBusy] = useState(false);
   const methods = useData(api.paymentMethods);
@@ -79,6 +82,9 @@ export function OrderPage() {
   }, [fromGateway, id]);
 
   const gateway = onlineGateway(methods.data?.gateways);
+  const yapeKey = methods.data?.gateways.includes('YAPE')
+    ? (methods.data.mercadoPagoPublicKey ?? null)
+    : null;
 
   const payOnline = async (provider: OnlineGateway) => {
     setBusy(true);
@@ -215,7 +221,7 @@ export function OrderPage() {
                       ) : (
                         <p className="flow-note">
                           <Link to="/contacto">Escríbenos</Link> para recibir los datos de pago por
-                          transferencia, Yape o Plin.
+                          Yape.
                         </p>
                       )}
                       <p className="flow-note">
@@ -244,11 +250,19 @@ export function OrderPage() {
                         ` Si no pagas antes del ${formatDateTime(data.expiresAt)}, el pedido vence.`}
                     </p>
                   )}
+                  {yapeKey && !data.manualPayment && !data.unavailable?.length && (
+                    <YapePay
+                      orderId={data.id}
+                      publicKey={yapeKey}
+                      initialError={yapeError}
+                      onPaid={reload}
+                    />
+                  )}
                   {payError && <ErrorBox message={payError} />}
                   {gateway && !data.unavailable?.length && (
                     <button
                       type="button"
-                      className={`flow-button${data.manualPayment ? ' is-secondary' : ''}`}
+                      className={`flow-button${data.manualPayment || yapeKey ? ' is-secondary' : ''}`}
                       disabled={busy}
                       onClick={() => payOnline(gateway.provider)}
                     >
@@ -256,7 +270,9 @@ export function OrderPage() {
                         ? 'Redirigiendo…'
                         : data.manualPayment
                           ? 'Prefiero pagar con Mercado Pago'
-                          : gateway.label}
+                          : yapeKey && gateway.provider === 'MERCADOPAGO'
+                            ? 'Pagar con tarjeta (Mercado Pago)'
+                            : gateway.label}
                     </button>
                   )}
                 </>

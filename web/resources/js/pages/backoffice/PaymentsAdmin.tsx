@@ -12,7 +12,7 @@ import { useShop } from '../../state';
 import type { Payment } from '../../types';
 import { useData, Empty, ErrorBox, Loading } from '../../ui';
 
-/** Transfer/Yape/Plin proofs waiting to be checked come first. */
+/** Yape proofs waiting to be checked come first. */
 const paymentTabs = [
   { value: 'IN_REVIEW', label: 'En verificación' },
   { value: 'PENDING', label: 'Sin comprobante' },
@@ -223,7 +223,7 @@ export function PaymentsAdmin() {
     <>
       <PageHeader
         title="Pagos"
-        description="Verifica los comprobantes de transferencia, Yape y Plin en el banco o la app y confírmalos o recházalos."
+        description="Verifica los comprobantes de Yape en la app y confírmalos o recházalos."
       />
       {!id && methods.error ? (
         <ErrorBox
@@ -235,7 +235,7 @@ export function PaymentsAdmin() {
           <summary>Medios de pago habilitados</summary>
           <p className="notice">
             {methods.data.manual &&
-              'Transferencia, Yape y Plin habilitados: el cliente envía número de operación y captura, y el personal lo verifica. '}
+              'Yape habilitado: el cliente envía número de operación y captura, y el personal lo verifica. '}
             {methods.data.gateways.includes('MERCADOPAGO')
               ? 'Mercado Pago está habilitado para este entorno; sus pagos se confirman consultando al proveedor.'
               : 'Mercado Pago no está habilitado en este entorno.'}

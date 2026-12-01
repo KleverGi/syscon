@@ -3,14 +3,15 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BillingFields } from '../components/checkout/BillingFields';
 import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
+import { YapeFields } from '../components/checkout/YapeFields';
 import { ProductImage } from '../components/ProductImage';
 import { StoreIcon, TruckIcon } from '../components/icons';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
+import { emptyYape, validateYape, yapeToken } from '../lib/yape';
 import {
   billingFromProfile,
   billingPayload,
-  billingSummary,
   validateBilling,
   type BillingForm,
 } from '../lib/billing';
@@ -32,24 +33,17 @@ import type { CartLine, DeliveryMethod, DeliveryOptions, Payment, Profile } from
 import { ErrorBox, useData } from '../ui';
 import '../../css/checkout-steps.css';
 
-/** What the customer pays with: the online gateway, or Yape, Plin or a transfer checked by SYSCON. */
-type PayChoice = 'GATEWAY' | ManualMethod;
+/**
+ * What the customer pays with: Mercado Pago's page (cards), Yape through Mercado Pago (phone and
+ * approval code, confirmed at once) or, if still enabled, Yape checked by SYSCON with a screenshot.
+ */
+type PayChoice = 'GATEWAY' | 'YAPE_MP' | ManualMethod;
 
 const manualText: Record<ManualMethod, { title: string; text: string; icon: ReactNode }> = {
   YAPE: {
     title: 'Yape',
     text: 'Pagas desde tu app y nos envías el comprobante.',
     icon: <PaymentLogo brand="YAPE" />,
-  },
-  PLIN: {
-    title: 'Plin',
-    text: 'Pagas desde tu app y nos envías el comprobante.',
-    icon: <PaymentLogo brand="PLIN" />,
-  },
-  TRANSFER: {
-    title: 'Transferencia bancaria',
-    text: 'Transfieres desde tu banco y nos envías la constancia.',
-    icon: <PaymentLogo brand="TRANSFER" />,
   },
 };
 
@@ -60,48 +54,36 @@ const costText = (cost: number | null) =>
 const methodCostText = (method: DeliveryMethod, cost: number | null) =>
   method === 'AGENCY' && cost !== null ? 'Pago en destino' : costText(cost);
 
-type StepNumber = 1 | 2 | 3 | 4;
-
 /**
- * One step of the checkout: the current one shows its form, a finished one a summary that can be
- * reopened, and a later one only its title until the previous steps are done.
+ * One required section of the checkout. All of them are open at once, in order, and can be filled
+ * in any order; the number turns into a check when the section is complete.
  */
 function Step({
   number,
-  current,
   title,
-  summary,
-  onEdit,
+  complete,
   children,
 }: {
-  number: StepNumber;
-  current: StepNumber;
+  number: number;
   title: string;
-  summary?: ReactNode;
-  onEdit: () => void;
+  complete: boolean;
   children: ReactNode;
 }) {
-  const state = number === current ? 'active' : number < current ? 'done' : 'todo';
   return (
     <section
-      className={`co-card co-step is-${state}`}
-      aria-label={`Paso ${number}: ${title}`}
-      aria-current={state === 'active' ? 'step' : undefined}
+      className={`co-card co-step is-${complete ? 'done' : 'active'}`}
+      aria-label={`${number}. ${title} (obligatorio${complete ? ', completo' : ''})`}
     >
       <div className="co-card-head">
         <h2>
           <span className="co-step-number" aria-hidden="true">
-            {state === 'done' ? '✓' : number}
+            {complete ? '✓' : number}
           </span>
           {title}
         </h2>
-        {state === 'done' && (
-          <button type="button" className="co-link" onClick={onEdit}>
-            Modificar
-          </button>
-        )}
+        {!complete && <span className="co-required">Obligatorio</span>}
       </div>
-      {state === 'active' ? children : state === 'done' && summary}
+      {children}
     </section>
   );
 }
@@ -123,15 +105,30 @@ export function Checkout() {
   const methods = useData(api.paymentMethods);
   const gateway = onlineGateway(methods.data?.gateways);
   const manual = Boolean(methods.data?.manual);
+  // Yape through Mercado Pago needs the public key to make the token in the browser.
+  const yapeKey = methods.data?.gateways.includes('YAPE')
+    ? (methods.data.mercadoPagoPublicKey ?? null)
+    : null;
   const [choice, setChoice] = useState<PayChoice>('GATEWAY');
+  const available: PayChoice[] = [
+    ...(gateway ? (['GATEWAY'] as const) : []),
+    ...(yapeKey ? (['YAPE_MP'] as const) : []),
+    ...(manual ? manualMethods.map(({ value }) => value) : []),
+  ];
   // The chosen option, or the first one available.
-  const pay: PayChoice | null =
-    choice === 'GATEWAY' ? (gateway ? 'GATEWAY' : manual ? 'YAPE' : null) : manual ? choice : null;
-  const provider = pay === null ? null : pay === 'GATEWAY' ? gateway!.provider : 'MANUAL';
+  const pay: PayChoice | null = available.includes(choice) ? choice : (available[0] ?? null);
+  const provider =
+    pay === null
+      ? null
+      : pay === 'GATEWAY'
+        ? gateway!.provider
+        : pay === 'YAPE_MP'
+          ? 'YAPE'
+          : 'MANUAL';
+  const [yape, setYape] = useState(emptyYape);
   const [forms, setForms] = useState(() => initialForms(user));
   // The boleta comes selected; the customer can switch to a factura.
   const [type, setType] = useState<BillingForm['type']>('03');
-  const [step, setStep] = useState<StepNumber>(1);
   const [delivery, setDelivery] = useState<DeliveryForm>(() =>
     deliveryFromProfile({ firstName: user?.firstName ?? null, lastName: user?.lastName ?? null }),
   );
@@ -174,27 +171,9 @@ export function Checkout() {
   const split = splitDeliveryErrors(deliveryErrors);
   const placeInvalid = Object.keys(split.place).length > 0;
   const contactInvalid = Object.keys(split.contact).length > 0;
-  const invalid = billingInvalid || placeInvalid || contactInvalid;
-  /** Moves to the next step once this one is complete; otherwise points at what is missing. */
-  const advance = () => {
-    const missing =
-      (step === 1 && (placeInvalid || shipping === null)) ||
-      (step === 3 && billingInvalid) ||
-      (step === 4 && contactInvalid);
-    if (missing) {
-      setValidationAttempt((attempt) => attempt + 1);
-      return;
-    }
-    if (step === 2 && !provider) return;
-    setValidationAttempt(0);
-    setStep((current) => (current < 4 ? ((current + 1) as StepNumber) : current));
-  };
-  const payTitle =
-    pay === null
-      ? ''
-      : pay === 'GATEWAY'
-        ? gateway!.label.replace(/^Pagar con /, '')
-        : manualText[pay].title;
+  const yapeErrors = pay === 'YAPE_MP' ? validateYape(yape) : {};
+  const yapeInvalid = Object.keys(yapeErrors).length > 0;
+  const invalid = billingInvalid || placeInvalid || contactInvalid || yapeInvalid;
   const updateBilling = (patch: Partial<BillingForm>) => {
     edited.current = true;
     setForms((current) => ({ ...current, [type]: { ...current[type], ...patch } }));
@@ -206,19 +185,25 @@ export function Checkout() {
 
   const submit = async () => {
     if (busy || blocked || !provider) return;
-    if (step < 4) {
-      advance();
-      return;
-    }
     if (invalid) {
-      // An earlier step can only be wrong here if its options changed: go back to it.
-      if (placeInvalid) setStep(1);
-      else if (billingInvalid) setStep(3);
+      // Every section is required: mark what is missing and go to the first one, in page order.
       setValidationAttempt((attempt) => attempt + 1);
       return;
     }
     setBusy(true);
     setError('');
+    // Yape: the approval code becomes a token first, so a wrong code is fixed here, before buying.
+    let token = '';
+    if (pay === 'YAPE_MP') {
+      try {
+        token = await yapeToken(yapeKey!, yape);
+      } catch (e) {
+        setError((e as Error).message);
+        setYape((current) => ({ ...current, otp: '' }));
+        setBusy(false);
+        return;
+      }
+    }
     const payload = {
       items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
       billing: billingPayload(billing),
@@ -238,6 +223,19 @@ export function Checkout() {
         payment = await api.createPayment(order.id, provider);
       } catch {
         payment = null;
+      }
+      if (pay === 'YAPE_MP') {
+        // Charged at once. If Yape rejects it, the purchase page lets the customer try a new code.
+        let yapeError = '';
+        if (payment) {
+          try {
+            payment = await api.payWithYape(payment.id, token);
+          } catch (e) {
+            yapeError = (e as Error).message;
+          }
+        }
+        navigate(`/pedido/${order.id}?nuevo=1`, { state: { payment, yapeError } });
+        return;
       }
       if (provider !== 'MANUAL' && payment?.paymentUrl) {
         window.location.assign(payment.paymentUrl);
@@ -299,16 +297,8 @@ export function Checkout() {
 
         <Step
           number={1}
-          current={step}
           title="Forma de entrega"
-          onEdit={() => setStep(1)}
-          summary={
-            <p className="co-summary-line">
-              {delivery.method === 'PICKUP'
-                ? `Retiro en tienda · ${options?.pickup.address ?? 'Tienda SYSCON'}`
-                : `Envío a provincia · ${agencyName(delivery) || 'Agencia'} · ${[delivery.city, delivery.department].filter((part) => part.trim()).join(', ')}`}
-            </p>
-          }
+          complete={Boolean(options) && shipping !== null && !placeInvalid}
         >
           {deliveryOptions.error ? (
             <ErrorBox
@@ -384,20 +374,11 @@ export function Checkout() {
                   part="place"
                 />
               )}
-              <button type="button" className="co-next" onClick={advance}>
-                Continuar
-              </button>
             </>
           )}
         </Step>
 
-        <Step
-          number={2}
-          current={step}
-          title="Medio de pago"
-          onEdit={() => setStep(2)}
-          summary={<p className="co-summary-line">{payTitle}</p>}
-        >
+        <Step number={2} title="Medio de pago" complete={provider !== null && !yapeInvalid}>
           <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
             {gateway && (
               <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
@@ -413,9 +394,25 @@ export function Checkout() {
                 <span>
                   <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
                   <strong>{gateway.label.replace(/^Pagar con /, '')}</strong>
-                  <small>
-                    Tarjeta de crédito o débito y otros medios, en la página segura de pago.
-                  </small>
+                  <small>Tarjeta de crédito o débito, en la página segura de Mercado Pago.</small>
+                </span>
+              </label>
+            )}
+            {yapeKey && (
+              <label className={`co-pay-option${pay === 'YAPE_MP' ? ' is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="pay"
+                  checked={pay === 'YAPE_MP'}
+                  onChange={() => setChoice('YAPE_MP')}
+                />
+                <span className="co-pay-icon">
+                  <PaymentLogo brand="YAPE" />
+                </span>
+                <span>
+                  <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
+                  <strong>Yape</strong>
+                  <small>Con tu celular y el código de aprobación de tu app Yape.</small>
                 </span>
               </label>
             )}
@@ -436,7 +433,14 @@ export function Checkout() {
                 </label>
               ))}
           </div>
-          {pay !== null && pay !== 'GATEWAY' && (
+          {pay === 'YAPE_MP' && (
+            <YapeFields
+              form={yape}
+              errors={showErrors ? yapeErrors : {}}
+              onChange={(patch) => setYape((current) => ({ ...current, ...patch }))}
+            />
+          )}
+          {pay !== null && pay !== 'GATEWAY' && pay !== 'YAPE_MP' && (
             <p className="co-note">
               Al finalizar te mostramos los datos para pagar. Envías tu número de operación y la
               captura; apartamos tus productos y tu pedido se confirma cuando verificamos el pago.
@@ -453,20 +457,9 @@ export function Checkout() {
               </button>
             </p>
           )}
-          {provider && (
-            <button type="button" className="co-next" onClick={advance}>
-              Continuar
-            </button>
-          )}
         </Step>
 
-        <Step
-          number={3}
-          current={step}
-          title="Datos de facturación"
-          onEdit={() => setStep(3)}
-          summary={<p className="co-summary-line">{billingSummary(billing)}</p>}
-        >
+        <Step number={3} title="Datos de facturación" complete={!billingInvalid}>
           <p className="co-note">
             Los usamos para emitir tu comprobante electrónico. Quedan guardados para tus próximas
             compras y puedes cambiarlos cuando quieras.
@@ -481,27 +474,12 @@ export function Checkout() {
             }}
             onChange={updateBilling}
           />
-          <button type="button" className="co-next" onClick={advance}>
-            Continuar
-          </button>
         </Step>
 
         <Step
           number={4}
-          current={step}
           title={delivery.method === 'AGENCY' ? 'Quién recoge' : 'Quién retira'}
-          onEdit={() => setStep(4)}
-          summary={
-            <p className="co-summary-line">
-              {[
-                delivery.contactName.trim(),
-                `DNI ${delivery.recipientDocument.trim()}`,
-                delivery.contactPhone.trim(),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          }
+          complete={!contactInvalid}
         >
           <DeliveryFields
             form={delivery}
@@ -536,9 +514,9 @@ export function Checkout() {
           <span>Total</span>
           <strong>{money(subtotal + (shipping ?? 0))}</strong>
         </div>
-        {showErrors && invalid && step === 4 && (
+        {showErrors && invalid && (
           <p className="notice error" role="alert">
-            Completa los datos marcados para continuar.
+            Completa los datos obligatorios marcados para pagar.
           </p>
         )}
         {options && !deliveryOptions.loading && !deliveryOptions.error && shipping === null && (
@@ -566,9 +544,7 @@ export function Checkout() {
                   ? 'Elige una forma de entrega'
                   : !provider
                     ? 'Pago no disponible'
-                    : step < 4
-                      ? 'Continuar'
-                      : 'Pagar y finalizar'}
+                    : 'Pagar y finalizar'}
         </button>
       </aside>
     </div>

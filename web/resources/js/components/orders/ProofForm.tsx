@@ -10,7 +10,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
 
 /**
- * After paying by transfer, Yape or Plin, the customer sends the operation number and a
+ * After paying by Yape, the customer sends the operation number and a
  * screenshot. The stock is set aside then, and SYSCON checks the payment.
  */
 export function ProofForm({
@@ -20,7 +20,7 @@ export function ProofForm({
 }: {
   payment: Payment;
   onSent: () => void;
-  /** What the customer picked at checkout (Yape, Plin or transfer). */
+  /** What the customer picked at checkout. */
   initialMethod?: ManualMethod;
 }) {
   const [method, setMethod] = useState<ManualMethod>(initialMethod);
@@ -51,22 +51,25 @@ export function ProofForm({
   return (
     <form className="proof-form form-stack" onSubmit={(event) => void submit(event)} noValidate>
       <h3 className="flow-subtitle">¿Ya pagaste? Envía tu comprobante</h3>
-      <fieldset className="proof-methods">
-        <legend>¿Cómo pagaste?</legend>
-        {manualMethods.map((item) => (
-          <label key={item.value} className="proof-method">
-            <input
-              type="radio"
-              name="proof-method"
-              value={item.value}
-              checked={method === item.value}
-              onChange={() => setMethod(item.value)}
-            />
-            <PaymentLogo brand={item.value} size={26} />
-            {item.label}
-          </label>
-        ))}
-      </fieldset>
+      {/* With a single method there is nothing to choose. */}
+      {manualMethods.length > 1 && (
+        <fieldset className="proof-methods">
+          <legend>¿Cómo pagaste?</legend>
+          {manualMethods.map((item) => (
+            <label key={item.value} className="proof-method">
+              <input
+                type="radio"
+                name="proof-method"
+                value={item.value}
+                checked={method === item.value}
+                onChange={() => setMethod(item.value)}
+              />
+              <PaymentLogo brand={item.value} size={26} />
+              {item.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <label className="field">
         <span>Número de operación</span>
         <input

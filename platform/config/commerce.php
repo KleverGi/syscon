@@ -22,21 +22,26 @@ return [
         'agencies' => env('SHIPPING_AGENCIES', 'Shalom,Olva Courier,Marvisur,Cruz del Sur Cargo'),
     ],
     // Minutos para pagar una compra; luego el intento vence solo. No reserva stock. 0 = sin vencimiento.
-    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 60)],
+    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 10)],
     // Texto que ve el cliente en su solicitud de pago manual (cuentas, CCI, a quién avisar).
     // Web de la tienda: los correos enlazan al detalle del pedido ({web_url}/pedido/{id}).
     'web_url' => env('WEB_URL', ''),
     // Automatizaciones con n8n: URL de producción de un nodo Webhook; vacía desactiva el envío.
     // N8N_WEBHOOK_TOKEN viaja en la cabecera X-Syscon-Token (credencial "Header Auth" en n8n).
     'n8n' => ['url' => (string) env('N8N_WEBHOOK_URL', ''), 'token' => (string) env('N8N_WEBHOOK_TOKEN', ''), 'timeout' => (int) env('N8N_TIMEOUT', 5)],
-    // Transferencia, Yape y Plin en la tienda online: el cliente envía número de operación y captura,
+    // Pago manual con comprobante (Yape a la cuenta de la tienda, verificado por el personal). Apagado por
+    // defecto desde el 01/12/2026: la tienda online cobra todo con Mercado Pago, sin verificación manual.
     // y un administrador lo verifica. No hay pago en persona en la web (eso va por Caja / Venta directa).
-    'payments' => ['manual' => (bool) env('MANUAL_PAYMENTS', true),
+    'payments' => ['manual' => (bool) env('MANUAL_PAYMENTS', false),
         'manual_instructions' => str_replace('\\n', "\n", (string) env('MANUAL_PAYMENT_INSTRUCTIONS', '')),
         // Pasarela simulada para pruebas: nunca activarla en producción.
         'sandbox' => ['enabled' => (bool) env('PAYMENT_SANDBOX', false), 'secret' => (string) env('PAYMENT_SANDBOX_SECRET', '')],
         // Mercado Pago Checkout Pro: se habilita con el Access Token de producción (APP_USR-…); para pruebas, el de una cuenta vendedora de prueba.
+        // Public Key de la misma aplicación: la usa la tienda para tokenizar Yape (celular + código de aprobación).
         'mercadopago' => ['access_token' => (string) env('MERCADOPAGO_ACCESS_TOKEN', ''), 'webhook_secret' => (string) env('MERCADOPAGO_WEBHOOK_SECRET', ''),
+            'public_key' => (string) env('MERCADOPAGO_PUBLIC_KEY', ''),
+            // Solo para pruebas de Yape: credenciales TEST- de la cuenta real (vacías = las de arriba).
+            'yape_public_key' => (string) env('MERCADOPAGO_YAPE_PUBLIC_KEY', ''), 'yape_access_token' => (string) env('MERCADOPAGO_YAPE_ACCESS_TOKEN', ''),
             'api_url' => env('MERCADOPAGO_API_URL', 'https://api.mercadopago.com')]],
     // Los precios del catálogo y el envío incluyen IGV; esta tasa separa base e impuesto de cada venta.
     // Consulta de RUC: migo (proveedor real, necesita token), fake (datos de prueba) o none.

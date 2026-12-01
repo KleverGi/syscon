@@ -12,8 +12,16 @@ class PaymentGatewayController extends GatewayController
     {
         if ($error = $this->requireLogin()) return $error;
         // Online gateways (SANDBOX is simulated): the platform rejects any that is not enabled.
-        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,SANDBOX,MERCADOPAGO']);
+        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,SANDBOX,MERCADOPAGO,YAPE']);
         return $this->reply($this->api->authenticated('POST', '/api/payments', $data));
+    }
+
+    /** Yape through Mercado Pago: the browser already turned phone + approval code into a token. */
+    public function yape(string $id, Request $request): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        $data = $request->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
+        return $this->reply($this->api->authenticated('POST', "/api/payments/$id/yape", $data));
     }
 
     /** Payment methods the checkout can offer (manual and enabled online gateways). */

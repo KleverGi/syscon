@@ -69,12 +69,13 @@ class MercadoPagoController
         if ($event === null) {
             return;
         }
-        $orderId = DB::table('payments')->where('id', $event['paymentId'])->where('provider', MercadoPago::PROVIDER)->value('order_id');
-        if (! $orderId) {
+        // Checkout Pro o Yape directo: los dos son cobros de Mercado Pago con nuestro id de pago como referencia.
+        $local = DB::table('payments')->where('id', $event['paymentId'])->whereIn('provider', [MercadoPago::PROVIDER, MercadoPago::YAPE])->first(['order_id', 'provider']);
+        if (! $local) {
             Log::warning('Pago de Mercado Pago sin pago local', ['payment' => $mercadoPagoId, 'external_reference' => $event['paymentId']]);
 
             return;
         }
-        $this->payments->apply(MercadoPago::PROVIDER, ['orderId' => $orderId] + $event);
+        $this->payments->apply($local->provider, ['orderId' => $local->order_id] + $event);
     }
 }

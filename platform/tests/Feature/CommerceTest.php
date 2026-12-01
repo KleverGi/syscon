@@ -1504,6 +1504,8 @@ class CommerceTest extends TestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/checkout/preferences') && $request->hasHeader('Authorization', 'Bearer TEST-token')
             && $request['external_reference'] === $payment['id'] && $request['items'][0]['unit_price'] === 20.3 && $request['items'][0]['currency_id'] === 'PEN'
             && $request['binary_mode'] === true && $request['expires'] === true && isset($request['expiration_date_to'])
+            // PagoEfectivo (atm) y PayCash (ticket) se pagan después con un código: no se ofrecen.
+            && $request['payment_methods']['excluded_payment_types'] === [['id' => 'atm'], ['id' => 'ticket']]
             // En local (http) no se pide notificación ni retorno automático: Mercado Pago solo los acepta con HTTPS.
             && ! isset($request['notification_url']) && ! isset($request['auto_return'])
             && $request['back_urls']['success'] === 'http://127.0.0.1:8000/payments/mercadopago/return');
@@ -1573,6 +1575,62 @@ class CommerceTest extends TestCase
         // Mercado Pago caído: 503 para que reintente la notificación.
         Http::fake(fn () => throw new ConnectionException('timeout'));
         $this->mercadoPagoWebhook('777')->assertStatus(503);
+    }
+
+    public function test_yape_charges_the_token_at_once_and_confirms_only_what_mercadopago_approves(): void
+    {
+        $payments = [];
+        config(['commerce.payments.mercadopago' => ['access_token' => 'TEST-token', 'webhook_secret' => 'mp-secret', 'api_url' => 'https://api.mercadopago.com'],
+            'commerce.web_url' => 'https://tienda.test', 'app.url' => 'http://127.0.0.1:8000']);
+        $customer = $this->token();
+        $order = $this->order($customer, $this->product());
+        // Sin Public Key no hay Yape directo (la tienda no podría tokenizar el código).
+        $this->getJson('/api/payments/methods')->assertJsonPath('data.gateways', ['MERCADOPAGO'])->assertJsonPath('data.mercadoPagoPublicKey', null);
+        $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'YAPE'], $customer)->assertUnprocessable();
+        config(['commerce.payments.mercadopago.public_key' => 'TEST-public']);
+        $this->getJson('/api/payments/methods')->assertJsonPath('data.gateways', ['MERCADOPAGO', 'YAPE'])->assertJsonPath('data.mercadoPagoPublicKey', 'TEST-public');
+
+        $payment = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'YAPE'], $customer)->assertOk()
+            ->assertJsonPath('data.paymentUrl', null)->json('data');
+        // Mercado Pago responde según el token: uno rechazado y otro aprobado.
+        $charges = 0;
+        Http::fake(function ($request) use (&$payments, &$charges, $payment) {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/v1/payments')) {
+                $charges++;
+                if ($request['token'] === 'tok-bad') {
+                    return Http::response(['id' => 900, 'status' => 'rejected', 'status_detail' => 'cc_rejected_bad_filled_security_code'], 201);
+                }
+                $payments['901'] = ['status' => 'approved', 'transaction_amount' => 20.3, 'external_reference' => $payment['id']];
+
+                return Http::response(['id' => 901, 'status' => 'approved', 'status_detail' => 'accredited'], 201);
+            }
+            $id = basename(parse_url($request->url(), PHP_URL_PATH));
+
+            return isset($payments[$id]) ? Http::response(['id' => (int) $id, 'currency_id' => 'PEN'] + $payments[$id]) : Http::response(['message' => 'not_found'], 404);
+        });
+        // Solo el dueño, y con un token con forma de token.
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok'], $this->token())->assertForbidden();
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => '<script>'], $customer)->assertUnprocessable();
+
+        // Código vencido: el cliente ve el motivo y el pago sigue pendiente para otro intento.
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-bad'], $customer)->assertUnprocessable()
+            ->assertJsonPath('message', 'El código de aprobación no es correcto o ya venció. Genera uno nuevo en tu app Yape.');
+        $this->assertDatabaseHas('payments', ['id' => $payment['id'], 'status' => 'PENDING']);
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAYMENT_PENDING']);
+
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok'], $customer)->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/v1/payments') && $request['token'] === 'tok-ok'
+            && $request['payment_method_id'] === 'yape' && $request['installments'] === 1 && $request['transaction_amount'] === 20.3
+            && $request['external_reference'] === $payment['id'] && is_string($request['payer']['email']) && $request->hasHeader('X-Idempotency-Key'));
+        $this->assertSame(2, $charges);
+        $this->assertDatabaseHas('payments', ['id' => $payment['id'], 'status' => 'APPROVED', 'external_reference' => 'MP-901']);
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAID']);
+        $this->assertDatabaseHas('products', ['sku' => 'SKU-1', 'stock' => 3, 'reserved' => 0]);
+        // Ya pagado: no se cobra otra vez, y el webhook del mismo cobro no repite nada.
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok'], $customer)->assertConflict();
+        $this->mercadoPagoWebhook('901')->assertOk();
+        $this->assertSame(1, DB::table('order_events')->where('order_id', $order['id'])->where('type', 'PAYMENT_CONFIRMED')->count());
+        $this->getJson('/api/orders/'.$order['id'], $customer)->assertJsonPath('data.paymentMethods', ['YAPE']);
     }
 
     public function test_boleta_without_customer_document_only_below_700(): void

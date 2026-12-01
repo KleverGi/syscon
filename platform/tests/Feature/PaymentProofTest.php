@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Transferencia, Yape y Plin: the customer pays outside the store and sends the operation number
+ * Yape: the customer pays outside the store and sends the operation number
  * and a screenshot. The stock is set aside only then (never more than there is) and staff
  * approve or reject the payment.
  */
@@ -50,7 +50,7 @@ class PaymentProofTest extends TestCase
         return app(CatalogService::class)->upsert(['sku' => 'SKU-'.Str::random(6), 'name' => 'Router AX3000', 'price' => '250.00', 'stock' => $stock, 'active' => true]);
     }
 
-    /** A purchase to pay by transfer/Yape/Plin and its payment request. */
+    /** A purchase to pay by Yape and its payment request. */
     private function purchase(array $customer, array $product, int $quantity = 1): array
     {
         $order = $this->postJson('/api/orders', ['items' => [['productId' => $product['id'], 'quantity' => $quantity]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $customer)->assertOk()->json('data');
@@ -62,6 +62,18 @@ class PaymentProofTest extends TestCase
     private function proof(array $customer, array $payment, string $operation = 'OP123456', string $method = 'YAPE', string $file = self::PNG)
     {
         return $this->postJson('/api/payments/'.$payment['id'].'/proof', ['method' => $method, 'operationNumber' => $operation, 'proof' => ['data' => $file]], $customer);
+    }
+
+    public function test_the_online_store_only_takes_yape_proofs(): void
+    {
+        $customer = $this->token();
+        [$order, $payment] = $this->purchase($customer, $this->product(1));
+        // Plin and transfers were removed from the online store (the counter still takes them).
+        foreach (['PLIN', 'TRANSFER'] as $method) {
+            $this->proof($customer, $payment, 'OP-77', $method)->assertUnprocessable();
+        }
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAYMENT_PENDING']);
+        $this->proof($customer, $payment, 'OP-77')->assertOk()->assertJsonPath('data.method', 'YAPE');
     }
 
     public function test_sending_the_proof_sets_the_stock_aside_until_staff_approve_it(): void
@@ -112,7 +124,7 @@ class PaymentProofTest extends TestCase
         $this->assertNotNull($detail['expiresAt']);
         $this->assertSame('No encontramos el pago en Yape.', $detail['manualPayment']['reviewNote']);
 
-        $this->proof($customer, $payment, 'OP-2', 'PLIN')->assertOk()->assertJsonPath('data.reviewNote', null);
+        $this->proof($customer, $payment, 'OP-2')->assertOk()->assertJsonPath('data.reviewNote', null);
         $this->assertDatabaseHas('products', ['id' => $product['id'], 'stock' => 2, 'reserved' => 2]);
         $this->assertSame(['PAYMENT_SUBMITTED', 'PAYMENT_REJECTED', 'PAYMENT_SUBMITTED'],
             array_values(array_intersect(DB::table('order_events')->where('order_id', $order['id'])->orderBy('id')->pluck('type')->all(), ['PAYMENT_SUBMITTED', 'PAYMENT_REJECTED'])));

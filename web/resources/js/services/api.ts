@@ -170,9 +170,20 @@ export const api = {
     idempotencyKey: string;
   }) => request<Order>('/orders', { method: 'POST', body: json(order) }),
   /** MANUAL returns the order's existing request; a gateway reuses its pending attempt or opens a new one. */
-  createPayment: (orderId: string, provider: 'MANUAL' | 'SANDBOX' | 'MERCADOPAGO' = 'MANUAL') =>
-    request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
-  paymentMethods: () => request<{ manual: boolean; gateways: string[] }>('/payment-methods'),
+  createPayment: (
+    orderId: string,
+    provider: 'MANUAL' | 'SANDBOX' | 'MERCADOPAGO' | 'YAPE' = 'MANUAL',
+  ) => request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
+  /** Charges a Yape token at once: approved confirms the purchase, rejected explains why. */
+  payWithYape: (id: string, token: string) =>
+    request<Payment>(`/payments/${encodeURIComponent(id)}/yape`, {
+      method: 'POST',
+      body: json({ token }),
+    }),
+  paymentMethods: () =>
+    request<{ manual: boolean; gateways: string[]; mercadoPagoPublicKey?: string | null }>(
+      '/payment-methods',
+    ),
   payment: (id: string) => request<Payment>(`/payments/${encodeURIComponent(id)}`),
   /** Uploads a product photo (JPG, PNG or WebP up to 3 MB) and returns its public URL. */
   uploadProductImage: (image: File) => {
@@ -233,7 +244,7 @@ export const api = {
       body: form,
     });
   },
-  /** The screenshot or PDF of a transfer/Yape/Plin payment, opened in a new tab. */
+  /** The screenshot or PDF of a Yape payment, opened in a new tab. */
   paymentProofUrl: (id: string) => `/web-api/payments/${encodeURIComponent(id)}/proof`,
   rejectPayment: (id: string, reason: string) =>
     request<Payment>(`/admin/payments/${encodeURIComponent(id)}/reject`, {

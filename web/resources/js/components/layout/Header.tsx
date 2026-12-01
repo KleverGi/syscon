@@ -1,17 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import cartIcon from '../../../images/header/cart.svg';
 import logo from '../../../images/header/logo-grupo-syscon.jpg';
 import wordmark from '../../../images/header/logo-syscon-palabra.png';
-import searchIcon from '../../../images/header/search.svg';
 import { cartTotal } from '../../lib/cart';
-import { catalogSearchQuery } from '../../lib/catalog';
 import { canUseBackoffice, initials } from '../../lib/auth';
 import { AccountMenu, fullName } from './AccountMenu';
 import { money, useShop } from '../../state';
 import { CloseIcon, MenuIcon } from '../icons';
 import { CategoryMenu } from './CategoryMenu';
 import { BackToPanel } from './BackToPanel';
+import { SearchBox } from './SearchBox';
 
 /** Company contact data shown in the footer and the contact page. */
 export const company = {
@@ -63,13 +62,10 @@ export function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const staff = canUseBackoffice(user);
 
   useEffect(() => {
     setOpen(false);
-    if (location.pathname === '/catalogo')
-      setQuery(new URLSearchParams(location.search).get('q') ?? '');
   }, [location.pathname, location.search, location.hash]);
 
   useEffect(() => {
@@ -81,13 +77,6 @@ export function Header() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    navigate({
-      pathname: '/catalogo',
-      search: catalogSearchQuery(location.pathname === '/catalogo' ? location.search : '', query),
-    });
-  };
   // Leave at once for the home page (a protected page would otherwise jump to the sign-in
   // form), then close the session.
   const signOut = async () => {
@@ -104,20 +93,7 @@ export function Header() {
         <div className="store-mainbar">
           <div className="container store-mainbar-row">
             <Brand clear />
-            <form className="store-search" role="search" onSubmit={search}>
-              <img src={searchIcon} alt="" />
-              <label className="visually-hidden" htmlFor="store-search-input">
-                Buscar productos
-              </label>
-              <input
-                id="store-search-input"
-                type="search"
-                placeholder="Buscar productos, marcas o categorías..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <button type="submit">Buscar</button>
-            </form>
+            <SearchBox />
             <div className="store-actions">
               <nav className="store-account" aria-label="Cuenta">
                 {user ? (

@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 class PaymentController
 {
-    public function __construct(private OrderService $orders, private MercadoPago $mercadoPago) {}
+    public function __construct(private OrderService $orders, private MercadoPago $mercadoPago, private GatewayPayments $gateway) {}
 
     public function store(Request $r)
     {
@@ -70,11 +70,59 @@ class PaymentController
     /** Medios de pago que el checkout puede ofrecer. */
     public function methods()
     {
-        return Api::ok('Medios de pago', ['manual' => (bool) config('commerce.payments.manual'), 'gateways' => array_values(array_filter(GatewayPayments::PROVIDERS, fn ($p) => GatewayPayments::enabled($p)))]);
+        return Api::ok('Medios de pago', ['manual' => (bool) config('commerce.payments.manual'), 'gateways' => array_values(array_filter(GatewayPayments::PROVIDERS, fn ($p) => GatewayPayments::enabled($p))),
+            // La Public Key es pública por diseño: la tienda la usa para tokenizar Yape en el navegador.
+            'mercadoPagoPublicKey' => MercadoPago::yapeEnabled() ? MercadoPago::publicKey() : null]);
     }
 
-    /** Transferencia, Yape o Plin: medios que el cliente paga por su cuenta y luego acredita. */
-    public const MANUAL_METHODS = ['TRANSFER', 'YAPE', 'PLIN'];
+    /**
+     * Yape directo: la tienda ya convirtió el celular y el código de aprobación en un token de Mercado
+     * Pago (el código nunca llega aquí). Se cobra al instante: aprobado confirma la compra igual que
+     * Checkout Pro; rechazado deja el pago pendiente para reintentar con un código nuevo.
+     */
+    public function yape(Request $r, string $id)
+    {
+        $data = $r->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
+        abort_unless(MercadoPago::yapeEnabled(), 422, 'Medio de pago no disponible');
+        $p = DB::table('payments')->where('id', $id)->first();
+        abort_unless($p, 404, 'Pago no encontrado');
+        abort_unless($p->customer_id === $r->user()->id, 403, 'Pago ajeno');
+        abort_unless($p->provider === MercadoPago::YAPE && $p->status === 'PENDING', 409, 'Este pago ya no espera un cobro con Yape.');
+        $order = DB::table('orders')->where('id', $p->order_id)->first();
+        abort_unless($order->status === 'PAYMENT_PENDING', 409, 'Esta compra ya no está pendiente de pago.');
+        $short = $this->orders->shortages($order->id);
+        abort_if($short !== [], 409, 'Se agotó: '.implode(', ', $short).'. Actualiza tu carrito y vuelve a comprar.');
+
+        try {
+            $charge = $this->mercadoPago->chargeYape($p, $data['token'], (string) $r->user()->email);
+        } catch (PaymentGatewayUnavailable $e) {
+            Log::warning('No se pudo cobrar con Yape', ['payment' => $p->id, 'error' => $e->getMessage()]);
+            abort(502, 'Mercado Pago no respondió; intenta de nuevo en unos minutos.');
+        }
+        if ($charge['status'] === 'rejected') {
+            $this->orders->record($order->id, $r->user()->id, 'PAYMENT_REJECTED', null, null, $charge['id'] !== '' ? 'MP-'.$charge['id'] : null);
+            abort(422, MercadoPago::yapeRejection($charge['statusDetail']));
+        }
+        if ($charge['status'] === 'approved') {
+            // Se vuelve a leer el pago en la API, como con el webhook: solo se aplica lo que Mercado Pago confirma.
+            try {
+                $event = $this->mercadoPago->fetch($charge['id'], yape: true);
+            } catch (PaymentGatewayUnavailable $e) {
+                $event = null; // El webhook lo aplicará; la tienda muestra "confirmando".
+            }
+            if ($event !== null && $event['paymentId'] === $p->id) {
+                $this->gateway->apply(MercadoPago::YAPE, ['orderId' => $order->id] + $event);
+            }
+        }
+
+        return Api::ok('Pago con Yape', self::view(DB::table('payments')->where('id', $p->id)->first()));
+    }
+
+    /**
+     * Medios que el cliente de la tienda online paga por su cuenta y luego acredita: solo Yape
+     * (Plin y transferencia se quitaron el 01/12/2026; la venta directa los sigue aceptando).
+     */
+    public const MANUAL_METHODS = ['YAPE'];
 
     /** Captura o PDF del pago: hasta 5 MB. */
     private const PROOF_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
@@ -82,7 +130,7 @@ class PaymentController
     private const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 
     /**
-     * El cliente ya pagó por transferencia, Yape o Plin y envía el número de operación y la captura.
+     * El cliente ya pagó por Yape y envía el número de operación y la captura.
      * La compra pasa a "Pago en verificación" y su stock se aparta; si ya no hay stock, no se acepta.
      */
     public function submitProof(Request $r, string $id)

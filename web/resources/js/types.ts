@@ -65,7 +65,7 @@ export type DeliveryOptions = {
   };
 };
 export type Order = {
-  /** Transfer/Yape/Plin request of the purchase, if the customer chose it. */
+  /** Yape request of the purchase, if the customer chose it. */
   manualPayment?: Payment | null;
   /** Unpaid purchase: products that no longer have enough stock (do not pay for them). */
   unavailable?: string[];

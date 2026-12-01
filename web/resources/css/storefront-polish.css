@@ -669,6 +669,11 @@
 .store-header .store-search:focus-within {
   box-shadow: 0 0 0 3px var(--syscon-brand-cyan);
 }
+/* The whole bar already shows the cyan focus ring: no second outline on the input inside it. */
+.store-header .store-search input:focus,
+.store-header .store-search input:focus-visible {
+  outline: none;
+}
 .store-header .store-search button {
   background: var(--syscon-brand-cyan);
   color: #00265d;
@@ -2085,4 +2090,44 @@ img.is-reference-photo {
   letter-spacing: 0.01em;
   pointer-events: none;
   box-shadow: 0 1px 3px #0f172a26;
+}
+
+/* Suggestions while typing in the header search. */
+.store-header .store-search {
+  position: relative;
+}
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 60;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px #00265d33;
+}
+.search-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 18px;
+  font-size: 15px;
+  color: #3f4652;
+  cursor: pointer;
+}
+.search-suggestions li.is-active {
+  background: #f1f7fb;
+}
+.search-suggestions img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  opacity: 0.45;
+}
+.search-suggestions b {
+  font-weight: 700;
+  color: #111c2d;
 }
