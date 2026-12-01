@@ -81,7 +81,7 @@ class UserController
             'first_name' => trim($data['firstName']), 'last_name' => trim($data['lastName']), 'document_type' => $data['documentType'],
             'document_number' => trim($data['documentNumber']), 'phone' => $data['phone'], 'created_by' => $r->user()->id,
             // The model casts permissions to JSON itself: it gets the array.
-            'permissions' => $role === 'ADMIN' && ! empty($data['permissions']) ? User::adminPermissions($data['permissions']) : null]);
+            'permissions' => $role !== 'CUSTOMER' && ! empty($data['permissions']) ? User::adminPermissions($data['permissions']) : null]);
         $message = match ($role) { 'CUSTOMER' => 'Cliente registrado', 'SELLER' => 'Vendedor registrado', default => 'Administrador registrado' };
 
         return Api::ok($message, ['user' => self::view(DB::table('users')->where('id', $user->id)->first()), 'temporaryPassword' => $temporary], 201);
@@ -145,7 +145,7 @@ class UserController
                 'ADMIN' => 'La cuenta ya es de administrador', 'SELLER' => 'La cuenta ya es de vendedor', default => 'La cuenta ya es de cliente',
             });
             DB::table('users')->where('id', $id)->update(['role' => $data['role'],
-                'permissions' => $data['role'] === 'ADMIN' ? self::chosenPermissions($data) : null, 'updated_at' => now()]);
+                'permissions' => $data['role'] !== 'CUSTOMER' ? self::chosenPermissions($data) : null, 'updated_at' => now()]);
             // Another role means other modules: its sessions start again with the new ones.
             DB::table('refresh_tokens')->where('user_id', $id)->update(['revoked' => true]);
             $message = match ($data['role']) {
@@ -207,7 +207,7 @@ class UserController
 
         // Solo un administrador tiene módulos elegidos: un superadmin los tiene todos.
         return $this->change($r, $id, function (object $u) use ($chosen) {
-            abort_unless($u->role === 'ADMIN', 403, 'Solo se eligen permisos de un administrador');
+            abort_unless(in_array($u->role, ['ADMIN', 'SELLER'], true), 403, 'Solo se eligen módulos de un administrador o un vendedor');
 
             return ['permissions' => $chosen];
         }, 'Permisos actualizados');
@@ -296,11 +296,10 @@ class UserController
             // Permisos efectivos del personal y si el superadmin los personalizó.
             'permissions' => match ($u->role) {
                 'SUPERADMIN' => User::SUPERADMIN_PERMISSIONS,
-                'ADMIN' => User::adminPermissions($u->permissions ?? null),
-                'SELLER' => User::SELLER_PERMISSIONS,
+                'ADMIN', 'SELLER' => User::staffPermissions($u->role, $u->permissions ?? null),
                 default => [],
             },
-            'customPermissions' => $u->role === 'ADMIN' && ($u->permissions ?? null) !== null, 'createdBy' => $names[$u->created_by] ?? null, 'validatedBy' => $names[$u->validated_by] ?? null,
+            'customPermissions' => in_array($u->role, ['ADMIN', 'SELLER'], true) && ($u->permissions ?? null) !== null, 'createdBy' => $names[$u->created_by] ?? null, 'validatedBy' => $names[$u->validated_by] ?? null,
             'validatedAt' => OrderService::iso($u->validated_at), 'lastLoginAt' => OrderService::iso($u->last_login_at), 'createdAt' => OrderService::iso($u->created_at),
             'deletionRequestedAt' => OrderService::iso($u->deletion_requested_at ?? null), 'deletionReason' => $u->deletion_reason ?? null];
     }

@@ -197,16 +197,15 @@ class RolesTest extends TestCase
             ->assertJsonPath('data.permissions', ['catalog:write', 'reports:view']);
     }
 
-    public function test_a_physical_store_seller_sells_and_charges_and_nothing_else(): void
+    public function test_a_physical_store_seller_sells_and_charges_by_default_and_its_modules_can_change(): void
     {
         $super = $this->token('SUPERADMIN');
         $profile = ['email' => 'mostrador@syscon.pe', 'firstName' => 'Luis', 'lastName' => 'Quispe', 'documentType' => 'DNI',
-            'documentNumber' => '45678913', 'phone' => '987654322', 'role' => 'SELLER', 'permissions' => ['reports:view']];
+            'documentNumber' => '45678913', 'phone' => '987654322', 'role' => 'SELLER'];
         $created = $this->postJson('/api/admin/users', $profile, $super)->assertCreated()->json('data');
-        // Fixed modules: whatever is sent, a seller has sales, cash and receipts.
-        $this->assertSame(['SELLER', 'ACTIVE'], [$created['user']['role'], $created['user']['status']]);
+        // By default: sales, cash and receipts.
+        $this->assertSame(['SELLER', 'ACTIVE', false], [$created['user']['role'], $created['user']['status'], $created['user']['customPermissions']]);
         $this->assertSame(User::SELLER_PERMISSIONS, $created['user']['permissions']);
-        $this->putJson("/api/admin/users/{$created['user']['id']}/permissions", ['permissions' => ['reports:view']], $super)->assertForbidden();
 
         $first = $this->login('mostrador@syscon.pe', $created['temporaryPassword']);
         $changed = $this->postJson('/api/auth/password', ['currentPassword' => $created['temporaryPassword'], 'newPassword' => 'Luis-nueva-clave-2026'],
@@ -218,6 +217,13 @@ class RolesTest extends TestCase
         foreach (['/api/admin/orders', '/api/admin/reports/summary', '/api/admin/users', '/api/catalog/admin/products', '/api/admin/internal-uses'] as $path) {
             $this->getJson($path, $seller)->assertForbidden();
         }
+
+        // Its modules can be changed like an admin's, and go back to the seller's default.
+        $this->putJson("/api/admin/users/{$created['user']['id']}/permissions", ['permissions' => ['sales:create', 'reports:view']], $super)->assertOk()
+            ->assertJsonPath('data.customPermissions', true)
+            ->assertJsonPath('data.permissions', ['cash:manage', 'invoices:submit', 'sales:create', 'reports:view']);
+        $this->putJson("/api/admin/users/{$created['user']['id']}/permissions", ['default' => true], $super)->assertOk()
+            ->assertJsonPath('data.permissions', User::SELLER_PERMISSIONS);
 
         // Staff like an admin: edited, suspended, and its role can change (its sessions start again).
         $this->getJson('/api/admin/users?role=STAFF', $super)->assertOk()->assertJsonPath('data.counts.staff', 2);

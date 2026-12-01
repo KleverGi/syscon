@@ -18,8 +18,8 @@ class User extends Authenticatable
     public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN', 'SELLER'];
 
     /**
-     * Vendedor de tienda física: módulos fijos para vender y cobrar en mostrador (venta directa con
-     * su caja y la boleta o factura). No ve pedidos web, catálogo, reportes ni usuarios.
+     * Vendedor de tienda física: por defecto los módulos para vender y cobrar en mostrador (venta
+     * directa con su caja y la boleta o factura). El superadmin puede cambiarlos, como los de un admin.
      */
     public const SELLER_PERMISSIONS = ['cash:manage', 'invoices:submit', 'sales:create'];
 
@@ -59,10 +59,25 @@ class User extends Authenticatable
 
         return match ($this->role) {
             'SUPERADMIN' => self::SUPERADMIN_PERMISSIONS,
-            'ADMIN' => self::adminPermissions($this->getAttribute('permissions')),
-            'SELLER' => self::SELLER_PERMISSIONS,
+            'ADMIN', 'SELLER' => self::staffPermissions($this->role, $this->getAttribute('permissions')),
             default => [],
         };
+    }
+
+    /**
+     * Módulos de un administrador o un vendedor: los que eligió el superadmin (solo asignables, con lo
+     * que sus tareas necesitan) o, si no eligió, los de su rol por defecto.
+     */
+    public static function staffPermissions(string $role, mixed $chosen): array
+    {
+        if (is_string($chosen)) {
+            $chosen = json_decode($chosen, true);
+        }
+        if (is_array($chosen)) {
+            return self::withRequirements($chosen);
+        }
+
+        return $role === 'SELLER' ? self::SELLER_PERMISSIONS : self::ADMIN_PERMISSIONS;
     }
 
     /** Permisos elegidos por el superadmin (solo los asignables) o, si no eligió, los estándar. */
