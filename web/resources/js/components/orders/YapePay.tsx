@@ -55,17 +55,16 @@ export function YapeScreen({
  * phone and a new code to try again with "Pagar", or "Pagar de otra forma" (card).
  */
 export function YapeRejected({
-  phone = '',
   busy = false,
   onPay,
   onOther,
 }: {
-  phone?: string;
   busy?: boolean;
   onPay: (form: YapeForm) => void;
   onOther: () => void;
 }) {
-  const [form, setForm] = useState<YapeForm>({ ...emptyYape, phone });
+  // Both start empty: the retry may be with another person's Yape, not the same number.
+  const [form, setForm] = useState<YapeForm>(emptyYape);
   const errors = validateYape(form);
   const ready = Object.keys(errors).length === 0;
   const shown = {
@@ -150,7 +149,6 @@ export function YapePay({
     return (
       <YapeRejected
         key={attempt.key}
-        phone={attempt.form.phone}
         busy={busy}
         onPay={(form) => void pay(form)}
         onOther={onOther}

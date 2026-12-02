@@ -282,7 +282,6 @@ export function Checkout() {
     return (
       <div className="container yape-page">
         <YapeRejected
-          phone={yapeScreen.phone}
           busy={busy}
           onPay={(form) => {
             setYape(form);
