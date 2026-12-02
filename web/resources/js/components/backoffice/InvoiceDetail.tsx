@@ -90,7 +90,11 @@ function InvoiceLines({ invoice }: { invoice: Invoice }) {
 
 export function InvoiceDetail({ id, notice }: { id: string; notice: string }) {
   const { user } = useShop();
-  const { data, loading, error, reload } = useData<Invoice>(() => api.invoice(id), [id]);
+  // SUNAT's answer and the automatic issue change the status on their own: refreshed quietly.
+  const { data, loading, error, reload } = useData<Invoice>(() => api.invoice(id), [id], {
+    keepPreviousData: true,
+    refreshEvery: 30,
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(notice);
   const [submitError, setSubmitError] = useState('');

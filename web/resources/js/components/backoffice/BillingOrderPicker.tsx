@@ -18,7 +18,7 @@ export function BillingOrderPicker() {
   const { data, loading, refreshing, error, reload } = useData(
     () => api.adminOrders({ status, q: query, page }),
     [status, query, page],
-    { keepPreviousData: true },
+    { keepPreviousData: true, refreshEvery: 30 },
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();

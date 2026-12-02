@@ -31,6 +31,8 @@ export function OrdersAdmin() {
   const { data, loading, error, reload } = useData(
     () => api.adminOrders({ status, q, from, to, page }),
     [status, q, from, to, page],
+    // New purchases and payments confirmed meanwhile show up without reloading.
+    { keepPreviousData: true, refreshEvery: 30 },
   );
 
   const update = (changes: Record<string, string>) => {

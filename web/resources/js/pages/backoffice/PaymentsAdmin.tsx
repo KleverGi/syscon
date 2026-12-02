@@ -202,7 +202,7 @@ export function PaymentsAdmin() {
   const { data, loading, refreshing, error, reload } = useData(
     () => api.adminPayments({ status, q, page }),
     [status, q, page],
-    { keepPreviousData: true },
+    { keepPreviousData: true, refreshEvery: 30 },
   );
 
   const update = (changes: Record<string, string>) => {
