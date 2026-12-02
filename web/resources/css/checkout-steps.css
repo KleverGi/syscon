@@ -192,22 +192,52 @@
   flex-direction: column;
 }
 .co-pay-option {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 48px minmax(0, 1fr);
+  grid-template-columns: 20px 48px minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--syscon-border-default);
+  gap: 18px;
+  padding: 18px 0;
   cursor: pointer;
 }
-.co-pay-option:last-child {
-  border-bottom: 0;
-}
+/* The real radio stays for keyboard and screen readers; the circle beside it is what is seen. */
 .co-pay-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.co-radio {
   width: 20px;
   height: 20px;
-  margin: 0;
-  accent-color: #3483fa;
+  border: 1.5px solid #8f9bab;
+  border-radius: 999px;
+  background: #fff;
+}
+.co-pay-option.is-active .co-radio {
+  border: 6px solid #3483fa;
+}
+/* Card not chosen yet: a plus, as in "add a card". */
+.co-radio.is-add {
+  position: relative;
+  border-color: #b5bdc8;
+}
+.co-pay-option:not(.is-active) .co-radio.is-add::before,
+.co-pay-option:not(.is-active) .co-radio.is-add::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 1.5px;
+  background: #8f9bab;
+  transform: translate(-50%, -50%);
+}
+.co-pay-option:not(.is-active) .co-radio.is-add::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.co-pay-option input:focus-visible + .co-radio {
+  outline: 2px solid #3483fa;
+  outline-offset: 2px;
 }
 .co-pay-icon {
   display: grid;
@@ -245,19 +275,11 @@
   background: #e8eef8;
   color: #0d3b82;
 }
-.co-pay-option > span:last-child {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
+
 .co-pay-option strong {
-  font-size: 16px;
-  font-weight: 500;
-}
-.co-pay-option small {
-  font-size: 13px;
-  color: var(--syscon-text-secondary);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--syscon-text-primary);
 }
 
 /* Billing */
@@ -427,8 +449,4 @@
 .co-page .field input[aria-invalid='true'],
 .co-page .field select[aria-invalid='true'] {
   border-color: #f23d4f;
-}
-
-.co-pay-option.is-active strong {
-  font-weight: 600;
 }

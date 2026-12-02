@@ -4,7 +4,7 @@ import { BillingFields } from '../components/checkout/BillingFields';
 import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
-import { StoreIcon, TruckIcon } from '../components/icons';
+import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
 import {
@@ -98,10 +98,11 @@ export function Checkout() {
   const yapeKey = methods.data?.gateways.includes('YAPE')
     ? (methods.data.mercadoPagoPublicKey ?? null)
     : null;
-  const [choice, setChoice] = useState<PayChoice>('GATEWAY');
+  // Yape first and chosen by default, then the card; the order of the list on screen.
+  const [choice, setChoice] = useState<PayChoice>('YAPE_MP');
   const available: PayChoice[] = [
-    ...(gateway ? (['GATEWAY'] as const) : []),
     ...(yapeKey ? (['YAPE_MP'] as const) : []),
+    ...(gateway ? (['GATEWAY'] as const) : []),
     ...(manual ? manualMethods.map(({ value }) => value) : []),
   ];
   // The chosen option, or the first one available.
@@ -361,23 +362,6 @@ export function Checkout() {
 
         <Step title="Medios de pago">
           <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
-            {gateway && (
-              <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
-                <input
-                  type="radio"
-                  name="pay"
-                  checked={pay === 'GATEWAY'}
-                  onChange={() => setChoice('GATEWAY')}
-                />
-                <span className="co-pay-icon">
-                  <PaymentLogo brand={gateway.provider} />
-                </span>
-                <span>
-                  <strong>Tarjeta de crédito o débito</strong>
-                  <small>Pagas en la página segura de Mercado Pago.</small>
-                </span>
-              </label>
-            )}
             {yapeKey && (
               <label className={`co-pay-option${pay === 'YAPE_MP' ? ' is-active' : ''}`}>
                 <input
@@ -386,13 +370,31 @@ export function Checkout() {
                   checked={pay === 'YAPE_MP'}
                   onChange={() => setChoice('YAPE_MP')}
                 />
+                <span className="co-radio" aria-hidden="true" />
                 <span className="co-pay-icon">
                   <PaymentLogo brand="YAPE" />
                 </span>
-                <span>
-                  <strong>Yape</strong>
-                  <small>Con tu celular y el código de aprobación de tu app Yape.</small>
+                <strong>Yape</strong>
+              </label>
+            )}
+            {gateway && (
+              <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
+                <input
+                  type="radio"
+                  name="pay"
+                  checked={pay === 'GATEWAY'}
+                  onChange={() => setChoice('GATEWAY')}
+                />
+                {/* Like "add a card": a plus until it is chosen. */}
+                <span className="co-radio is-add" aria-hidden="true" />
+                <span className="co-pay-icon">
+                  <CardIcon size={24} />
                 </span>
+                <strong>
+                  {gateway.provider === 'MERCADOPAGO'
+                    ? 'Tarjeta de crédito o débito'
+                    : gateway.label.replace(/^Pagar /, '').replace(/^en/, 'En')}
+                </strong>
               </label>
             )}
             {manual &&
@@ -404,11 +406,9 @@ export function Checkout() {
                     checked={pay === value}
                     onChange={() => setChoice(value)}
                   />
+                  <span className="co-radio" aria-hidden="true" />
                   <span className="co-pay-icon">{manualText[value].icon}</span>
-                  <span>
-                    <strong>{manualText[value].title}</strong>
-                    <small>{manualText[value].text}</small>
-                  </span>
+                  <strong>{manualText[value].title}</strong>
                 </label>
               ))}
           </div>
