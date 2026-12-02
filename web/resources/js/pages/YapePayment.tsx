@@ -43,6 +43,7 @@ export function YapePayment() {
             publicKey={publicKey}
             initialError={rejected}
             onPaid={() => navigate(`/pedido/${id}?nuevo=1`, { replace: true })}
+            onOther={() => navigate(`/pedido/${id}`)}
           />
         </div>
       )}

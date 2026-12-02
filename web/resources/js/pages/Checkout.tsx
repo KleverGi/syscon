@@ -5,7 +5,7 @@ import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
 import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
-import { YapeScreen } from '../components/orders/YapePay';
+import { YapeRejected, YapeScreen } from '../components/orders/YapePay';
 import { emptyYape, yapeToken, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
@@ -191,14 +191,16 @@ export function Checkout() {
     setDelivery((current) => ({ ...current, ...patch }));
   };
 
-  const submit = async () => {
+  /** @param yapeNow Yape data typed on the rejection screen, paid right away with "Pagar". */
+  const submit = async (yapeNow?: YapeForm) => {
     if (busy || blocked || !provider) return;
+    const yapeData = yapeNow ?? yape;
     if (invalid) {
       // Every section is required: mark what is missing and go to the first one, in page order.
       setValidationAttempt((attempt) => attempt + 1);
       return;
     }
-    if (pay === 'YAPE_MP' && !yape) {
+    if (pay === 'YAPE_MP' && !yapeData) {
       openYape();
       return;
     }
@@ -207,9 +209,9 @@ export function Checkout() {
     // The approval code becomes a single-use token before buying: an expired code is fixed on the
     // Yape screen without creating a purchase.
     let token = '';
-    if (pay === 'YAPE_MP' && yape) {
+    if (pay === 'YAPE_MP' && yapeData) {
       try {
-        token = await yapeToken(yapeKey!, yape);
+        token = await yapeToken(yapeKey!, yapeData);
       } catch (e) {
         setYape(null);
         setBusy(false);
@@ -276,6 +278,26 @@ export function Checkout() {
   // SYSCON does not deliver to homes: pickup in the store or shipping through an agency.
   const methodsList: DeliveryMethod[] = ['PICKUP', 'AGENCY'];
 
+  if (yapeScreen.open && yapeScreen.error)
+    return (
+      <div className="container yape-page">
+        <YapeRejected
+          phone={yapeScreen.phone}
+          busy={busy}
+          onPay={(form) => {
+            setYape(form);
+            setYapeScreen({ open: false, error: '', phone: form.phone });
+            void submit(form);
+          }}
+          onOther={() => {
+            // Back to the purchase with the card chosen.
+            setYape(null);
+            setChoice('GATEWAY');
+            setYapeScreen({ open: false, error: '', phone: yapeScreen.phone });
+          }}
+        />
+      </div>
+    );
   if (yapeScreen.open)
     return (
       <div className="container yape-page">
@@ -615,7 +637,12 @@ export function Checkout() {
             <Link to={backTo}>{buyNow ? 'Volver al producto' : 'Revisar carrito'}</Link>
           </p>
         )}
-        <button type="button" className="co-submit" disabled={busy || blocked} onClick={submit}>
+        <button
+          type="button"
+          className="co-submit"
+          disabled={busy || blocked}
+          onClick={() => void submit()}
+        >
           {busy
             ? 'Procesando…'
             : deliveryOptions.error

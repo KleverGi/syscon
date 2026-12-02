@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PaymentLogo } from '../checkout/PaymentLogo';
 import { YapeFields } from '../checkout/YapeFields';
 import { emptyYape, validateYape, yapeToken, type YapeForm } from '../../lib/yape';
 import { api } from '../../services/api';
@@ -50,6 +51,64 @@ export function YapeScreen({
 }
 
 /**
+ * Yape could not take the payment: "Se rechazó el pago con Yape / Elige otro medio de pago", the
+ * phone and a new code to try again with "Pagar", or "Pagar de otra forma" (card).
+ */
+export function YapeRejected({
+  phone = '',
+  busy = false,
+  onPay,
+  onOther,
+}: {
+  phone?: string;
+  busy?: boolean;
+  onPay: (form: YapeForm) => void;
+  onOther: () => void;
+}) {
+  const [form, setForm] = useState<YapeForm>({ ...emptyYape, phone });
+  const errors = validateYape(form);
+  const ready = Object.keys(errors).length === 0;
+  const shown = {
+    phone: form.phone.replace(/\D/g, '').length >= 9 ? errors.phone : undefined,
+  };
+
+  return (
+    <div className="yape-rejected">
+      <div className="yape-rejected-head" role="alert">
+        <span className="yape-rejected-icon" aria-hidden="true">
+          <PaymentLogo brand="YAPE" size={44} />
+          <b>!</b>
+        </span>
+        <p>Se rechazó el pago con Yape</p>
+        <h1>Elige otro medio de pago</h1>
+      </div>
+      <form
+        className="yape-rejected-retry"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          if (!busy && ready) onPay(form);
+        }}
+        noValidate
+      >
+        <YapeFields
+          form={form}
+          errors={shown}
+          onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+          codeLabel="Ingresa nuevamente el código"
+          info={false}
+        />
+        <button type="submit" className="yape-continue" disabled={!ready || busy}>
+          {busy ? 'Pagando…' : 'Pagar'}
+        </button>
+      </form>
+      <button type="button" className="yape-other-way" onClick={onOther} disabled={busy}>
+        Pagar de otra forma
+      </button>
+    </div>
+  );
+}
+
+/**
  * Pays an existing purchase with Yape (the purchase page, or a retry after a rejected code): the
  * data is charged as soon as the customer presses "Continuar".
  */
@@ -58,11 +117,14 @@ export function YapePay({
   publicKey,
   initialError = '',
   onPaid,
+  onOther,
 }: {
   orderId: string;
   publicKey: string;
   initialError?: string;
   onPaid: () => void;
+  /** "Pagar de otra forma" after a rejection. */
+  onOther: () => void;
 }) {
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
@@ -71,7 +133,6 @@ export function YapePay({
 
   const pay = async (form: YapeForm) => {
     setBusy(true);
-    setError('');
     try {
       const token = await yapeToken(publicKey, form);
       const payment = await api.createPayment(orderId, 'YAPE');
@@ -84,6 +145,17 @@ export function YapePay({
     }
   };
 
+  // After a rejection, the model screen: try again with a new code or pay another way.
+  if (error)
+    return (
+      <YapeRejected
+        key={attempt.key}
+        phone={attempt.form.phone}
+        busy={busy}
+        onPay={(form) => void pay(form)}
+        onOther={onOther}
+      />
+    );
   return (
     <YapeScreen
       key={attempt.key}

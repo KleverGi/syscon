@@ -153,3 +153,103 @@
     margin-left: 8px;
   }
 }
+
+/* Yape rejected the payment: a card with the logo and "!" on its top edge, the retry card with
+   "Pagar" on the right, and "Pagar de otra forma" below. */
+.yape-card:has(.yape-rejected) {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.yape-rejected {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: min(100%, 680px);
+  margin-top: 36px;
+}
+.yape-rejected-head {
+  position: relative;
+  padding: 64px 24px 30px;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 8px;
+  background: #fff;
+  text-align: center;
+}
+.yape-rejected-icon {
+  position: absolute;
+  top: -38px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 3px solid #ff7733;
+  border-radius: 999px;
+  background: #fff;
+  transform: translateX(-50%);
+}
+.yape-rejected-icon b {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #ff7733;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+}
+.yape-rejected-head p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--syscon-text-primary);
+}
+.yape-rejected-head h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--syscon-text-primary);
+}
+.yape-rejected-retry {
+  display: flex;
+  flex-direction: column;
+  padding: 30px 30px 32px;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 8px;
+  background: #fff;
+}
+.yape-rejected-retry .yape-continue {
+  align-self: flex-end;
+  margin-top: 6px;
+}
+.yape-other-way {
+  align-self: flex-end;
+  min-width: 240px;
+  margin-top: -12px;
+  padding: 16px 28px;
+  border: 0;
+  border-radius: 6px;
+  background: #e3edfb;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: #3483fa;
+  cursor: pointer;
+}
+.yape-other-way:hover:not(:disabled) {
+  background: #d3e3f8;
+}
+@media (max-width: 560px) {
+  .yape-rejected-retry {
+    padding: 24px 18px;
+  }
+  .yape-other-way {
+    align-self: stretch;
+  }
+}

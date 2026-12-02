@@ -82,10 +82,16 @@ export function YapeFields({
   form,
   errors,
   onChange,
+  codeLabel = 'Código de aprobación',
+  info = true,
 }: {
   form: YapeForm;
   errors: YapeErrors;
   onChange: (patch: Partial<YapeForm>) => void;
+  /** "Ingresa nuevamente el código" after a rejection. */
+  codeLabel?: string;
+  /** The "Compras por internet" note; left out on the rejection screen. */
+  info?: boolean;
 }) {
   return (
     <div className="yape-fields">
@@ -109,7 +115,7 @@ export function YapeFields({
           {errors.phone}
         </p>
       )}
-      <span className="yape-label">Código de aprobación</span>
+      <span className="yape-label">{codeLabel}</span>
       <CodeBoxes
         value={form.otp}
         invalid={Boolean(errors.otp)}
@@ -117,10 +123,12 @@ export function YapeFields({
       />
       <p className="yape-hint">Encuéntralo en tu app de Yape.</p>
       {errors.otp && <p className="field-error">{errors.otp}</p>}
-      <p className="yape-info">
-        Verifica en Yape que la opción "Compras por internet" esté activada y que tu límite diario
-        es suficiente.
-      </p>
+      {info && (
+        <p className="yape-info">
+          Verifica en Yape que la opción "Compras por internet" esté activada y que tu límite diario
+          es suficiente.
+        </p>
+      )}
     </div>
   );
 }
