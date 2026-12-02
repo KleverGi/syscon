@@ -161,7 +161,7 @@ class MercadoPago
      * Cobra la tarjeta que el cliente llenó en los campos seguros de Mercado Pago: aquí llega solo el
      * token de un uso, la marca, el emisor, las cuotas y el documento del titular; nunca el número.
      *
-     * @param  array{token: string, paymentMethodId: string, issuerId?: ?string, installments: int, identificationType?: ?string, identificationNumber?: ?string}  $card
+     * @param  array{token: string, paymentMethodId: string, issuerId?: ?string, installments: int, identificationType?: ?string, identificationNumber?: ?string, customerId?: ?string}  $card
      * @return array{id: string, status: string, statusDetail: string, message: string}
      *
      * @throws PaymentGatewayUnavailable
@@ -169,7 +169,10 @@ class MercadoPago
     public function chargeCard(object $payment, array $card, string $email): array
     {
         $payer = ['email' => $email];
-        if (! empty($card['identificationType']) && ! empty($card['identificationNumber'])) {
+        // Tarjeta guardada: el token sale de esa tarjeta del cliente de Mercado Pago y su código de seguridad.
+        if (! empty($card['customerId'])) {
+            $payer = ['type' => 'customer', 'id' => $card['customerId'], 'email' => $email];
+        } elseif (! empty($card['identificationType']) && ! empty($card['identificationNumber'])) {
             $payer['identification'] = ['type' => $card['identificationType'], 'number' => $card['identificationNumber']];
         }
 

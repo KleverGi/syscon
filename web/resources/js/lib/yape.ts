@@ -45,6 +45,13 @@ type MercadoPagoSdk = {
   yape: (options: { otp: string; phoneNumber: string }) => {
     create: () => Promise<{ id?: string } | string>;
   };
+  fields: {
+    create: (
+      field: 'securityCode',
+      options?: { placeholder?: string },
+    ) => { mount: (containerId: string) => unknown; unmount: () => void };
+    createCardToken: (data: { cardId: string }) => Promise<{ id?: string } | undefined>;
+  };
   bricks: () => {
     create: (
       brick: 'cardPayment',

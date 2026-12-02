@@ -35,8 +35,23 @@ class PaymentGatewayController extends GatewayController
             'installments' => ['required', 'integer', 'min:1', 'max:12'],
             'identificationType' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z]+$/'],
             'identificationNumber' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+            'savedCardId' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'saveCard' => ['nullable', 'boolean'],
         ]);
         return $this->reply($this->api->authenticated('POST', "/api/payments/$id/card", $data));
+    }
+
+    /** Saved cards of the account in Mercado Pago's vault: brand, last 4 digits, expiry. */
+    public function cards(): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        return $this->reply($this->api->authenticated('GET', '/api/me/cards'));
+    }
+
+    public function deleteCard(string $cardId): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        return $this->reply($this->api->authenticated('DELETE', '/api/me/cards/'.rawurlencode($cardId)));
     }
 
     /** Payment methods the checkout can offer (manual and enabled online gateways). */

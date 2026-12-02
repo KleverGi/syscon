@@ -75,6 +75,8 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::get('/payments/{id}/proof', [PaymentGatewayController::class, 'proof'])->whereUuid('id');
     Route::post('/payments/{id}/yape', [PaymentGatewayController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
     Route::post('/payments/{id}/card', [PaymentGatewayController::class, 'card'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::get('/me/cards', [PaymentGatewayController::class, 'cards']);
+    Route::delete('/me/cards/{cardId}', [PaymentGatewayController::class, 'deleteCard'])->middleware('throttle:20,1')->where('cardId', '[A-Za-z0-9_-]{1,40}');
     Route::post('/admin/invoices', [InvoiceGatewayController::class, 'create']);
     Route::match(['get', 'post'], '/admin/invoice-series', [InvoiceGatewayController::class, 'series']);
     Route::patch('/admin/invoice-series/{id}', [InvoiceGatewayController::class, 'updateSeries'])->whereNumber('id');

@@ -154,6 +154,9 @@ Route::middleware('jwt')->group(function () {
     Route::post('payments/{id}/proof', [PaymentController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
     Route::post('payments/{id}/yape', [PaymentController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
     Route::post('payments/{id}/card', [PaymentController::class, 'card'])->middleware('throttle:10,1')->whereUuid('id');
+    // Tarjetas guardadas en la bóveda de Mercado Pago (solo marca, últimos 4 dígitos y vencimiento).
+    Route::get('me/cards', [PaymentController::class, 'myCards']);
+    Route::delete('me/cards/{cardId}', [PaymentController::class, 'deleteCard'])->middleware('throttle:20,1');
     Route::get('payments/{id}/proof', [PaymentController::class, 'proof'])->whereUuid('id');
     Route::post('payments/{id}/reject', [PaymentController::class, 'reject'])->middleware('permission:payments:confirm')->whereUuid('id');
     Route::prefix('suppliers')->middleware('permission:suppliers:manage')->controller(SupplierController::class)->group(function () {

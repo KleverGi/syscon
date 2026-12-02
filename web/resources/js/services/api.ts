@@ -49,6 +49,16 @@ import type {
   User,
 } from '../types';
 
+/** A card kept in Mercado Pago's vault for the next purchases. */
+export type SavedCard = {
+  id: string;
+  paymentMethodId: string;
+  lastFour: string;
+  expirationMonth: number;
+  expirationYear: number;
+  issuerId: string | null;
+};
+
 type Envelope<T> = { success: boolean; message?: string; data: T };
 export class ApiError extends Error {
   constructor(
@@ -190,12 +200,18 @@ export const api = {
       installments: number;
       identificationType: string | null;
       identificationNumber: string | null;
+      savedCardId?: string | null;
+      saveCard?: boolean;
     },
   ) =>
-    request<Payment>(`/payments/${encodeURIComponent(id)}/card`, {
+    request<Payment & { cardSaved?: boolean }>(`/payments/${encodeURIComponent(id)}/card`, {
       method: 'POST',
       body: json(card),
     }),
+  /** Cards the account saved in Mercado Pago (never their numbers). */
+  savedCards: () => request<SavedCard[]>('/me/cards'),
+  deleteSavedCard: (id: string) =>
+    request<SavedCard[]>(`/me/cards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   paymentMethods: () =>
     request<{ manual: boolean; gateways: string[]; mercadoPagoPublicKey?: string | null }>(
       '/payment-methods',

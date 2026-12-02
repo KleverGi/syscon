@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 
 class PaymentController
 {
-    public function __construct(private OrderService $orders, private MercadoPago $mercadoPago, private GatewayPayments $gateway) {}
+    public function __construct(private OrderService $orders, private MercadoPago $mercadoPago, private GatewayPayments $gateway, private SavedCards $savedCards) {}
 
     public function store(Request $r)
     {
@@ -106,10 +106,37 @@ class PaymentController
             'installments' => ['required', 'integer', 'min:1', 'max:12'],
             'identificationType' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z]+$/'],
             'identificationNumber' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+            // Pagar con una tarjeta guardada de esta cuenta, o guardar la nueva si el cobro se aprueba.
+            'savedCardId' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'saveCard' => ['nullable', 'boolean'],
         ]);
         abort_unless(MercadoPago::cardEnabled(), 422, 'Medio de pago no disponible');
+        $userId = $r->user()->id;
+        if (! empty($data['savedCardId'])) {
+            abort_unless($this->savedCards->owns($userId, $data['savedCardId']), 422, 'Esa tarjeta guardada ya no está disponible. Elige otra o ingresa una nueva.');
+            $data['customerId'] = $this->savedCards->customerOf($userId);
+        }
+        $email = (string) $r->user()->email;
+        // Solo con el cobro aprobado se guarda la tarjeta nueva; si guardarla falla, la compra sigue.
+        $save = ! empty($data['saveCard']) && empty($data['savedCardId'])
+            ? fn () => $this->savedCards->save($userId, $email, $data['token'])
+            : null;
 
-        return $this->chargeNow($r, $id, MercadoPago::CARD, fn (object $p) => $this->mercadoPago->chargeCard($p, $data, (string) $r->user()->email));
+        return $this->chargeNow($r, $id, MercadoPago::CARD, fn (object $p) => $this->mercadoPago->chargeCard($p, $data, $email), $save);
+    }
+
+    /** Tarjetas guardadas de la cuenta (marca, últimos 4 dígitos y vencimiento; nunca el número). */
+    public function myCards(Request $r)
+    {
+        return Api::ok('Tarjetas guardadas', MercadoPago::cardEnabled() ? $this->savedCards->list($r->user()->id) : []);
+    }
+
+    public function deleteCard(Request $r, string $cardId)
+    {
+        abort_unless(preg_match('/^[A-Za-z0-9_-]{1,40}$/', $cardId) && $this->savedCards->owns($r->user()->id, $cardId), 404, 'Tarjeta no encontrada');
+        abort_unless($this->savedCards->delete($r->user()->id, $cardId), 502, 'Mercado Pago no respondió; intenta de nuevo en unos minutos.');
+
+        return Api::ok('Tarjeta eliminada', $this->savedCards->list($r->user()->id));
     }
 
     /**
@@ -117,8 +144,9 @@ class PaymentController
      * stock; corta tras demasiados rechazos; aprobado se confirma releyendo el pago en Mercado Pago.
      *
      * @param  callable(object): array{id: string, status: string, statusDetail: string, message: string}  $charge
+     * @param  (callable(): bool)|null  $afterApproved  Lo que sigue a un cobro aprobado (guardar la tarjeta); su fallo no anula la compra.
      */
-    private function chargeNow(Request $r, string $id, string $provider, callable $charge)
+    private function chargeNow(Request $r, string $id, string $provider, callable $charge, ?callable $afterApproved = null)
     {
         $yape = $provider === MercadoPago::YAPE;
         $name = $yape ? 'Yape' : 'tarjeta';
@@ -163,6 +191,14 @@ class PaymentController
             }
             if ($event !== null && $event['paymentId'] === $p->id) {
                 $this->gateway->apply($provider, ['orderId' => $order->id] + $event);
+            }
+            if ($afterApproved) {
+                $saved = $afterApproved();
+                if (! $saved) {
+                    Log::warning('Tarjeta no guardada en Mercado Pago', ['customer' => $r->user()->id, 'payment' => $p->id]);
+                }
+
+                return Api::ok('Pago con '.$name, self::view(DB::table('payments')->where('id', $p->id)->first()) + ['cardSaved' => $saved]);
             }
         }
 
