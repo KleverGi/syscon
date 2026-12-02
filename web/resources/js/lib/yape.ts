@@ -28,12 +28,35 @@ export function validateYape(form: YapeForm): YapeErrors {
 
 const SDK_URL = 'https://sdk.mercadopago.com/js/v2';
 
+/** What the card fields of Mercado Pago (Card Payment Brick) hand over: a token, never the number. */
+export type CardFormData = {
+  token: string;
+  payment_method_id: string;
+  issuer_id?: string | number | null;
+  installments?: number | string;
+  payer?: { email?: string; identification?: { type?: string; number?: string } };
+};
+export type CardBrickController = {
+  unmount: () => void;
+  getFormData: () => Promise<CardFormData | undefined>;
+  getAdditionalData?: () => Promise<{ lastFourDigits?: string } | undefined>;
+};
 type MercadoPagoSdk = {
   yape: (options: { otp: string; phoneNumber: string }) => {
     create: () => Promise<{ id?: string } | string>;
   };
+  bricks: () => {
+    create: (
+      brick: 'cardPayment',
+      containerId: string,
+      settings: Record<string, unknown>,
+    ) => Promise<CardBrickController>;
+  };
 };
-type MercadoPagoConstructor = new (publicKey: string) => MercadoPagoSdk;
+export type MercadoPagoConstructor = new (
+  publicKey: string,
+  options?: { locale?: string },
+) => MercadoPagoSdk;
 declare global {
   interface Window {
     MercadoPago?: MercadoPagoConstructor;
@@ -42,8 +65,8 @@ declare global {
 
 let sdk: Promise<MercadoPagoConstructor> | null = null;
 
-/** Mercado Pago's script, loaded once and only when the customer pays with Yape. */
-function loadSdk(): Promise<MercadoPagoConstructor> {
+/** Mercado Pago's script, loaded once and only when the customer pays with Yape or a card. */
+export function loadSdk(): Promise<MercadoPagoConstructor> {
   if (window.MercadoPago) return Promise.resolve(window.MercadoPago);
   sdk ??= new Promise<MercadoPagoConstructor>((resolve, reject) => {
     const script = document.createElement('script');

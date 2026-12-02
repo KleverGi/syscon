@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class GatewayPayments
 {
-    public const PROVIDERS = ['SANDBOX', MercadoPago::PROVIDER, MercadoPago::YAPE];
+    public const PROVIDERS = ['SANDBOX', MercadoPago::PROVIDER, MercadoPago::YAPE, MercadoPago::CARD];
 
     public function __construct(private OrderService $orders) {}
 
@@ -28,6 +28,7 @@ class GatewayPayments
             'SANDBOX' => (bool) config('commerce.payments.sandbox.enabled') && self::secret($provider) !== '',
             MercadoPago::PROVIDER => MercadoPago::enabled(),
             MercadoPago::YAPE => MercadoPago::yapeEnabled(),
+            MercadoPago::CARD => MercadoPago::cardEnabled(),
             default => false,
         };
     }

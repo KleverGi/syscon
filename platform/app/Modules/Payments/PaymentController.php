@@ -89,47 +89,84 @@ class PaymentController
     {
         $data = $r->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
         abort_unless(MercadoPago::yapeEnabled(), 422, 'Medio de pago no disponible');
+
+        return $this->chargeNow($r, $id, MercadoPago::YAPE, fn (object $p) => $this->mercadoPago->chargeYape($p, $data['token'], (string) $r->user()->email));
+    }
+
+    /**
+     * Tarjeta en la tienda: los campos seguros de Mercado Pago ya convirtieron la tarjeta en un token
+     * (el número nunca llega aquí). Se cobra al instante, con los mismos límites que Yape.
+     */
+    public function card(Request $r, string $id)
+    {
+        $data = $r->validate([
+            'token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'paymentMethodId' => ['required', 'string', 'max:40', 'regex:/^[a-z0-9_]+$/'],
+            'issuerId' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'installments' => ['required', 'integer', 'min:1', 'max:12'],
+            'identificationType' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z]+$/'],
+            'identificationNumber' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+        ]);
+        abort_unless(MercadoPago::cardEnabled(), 422, 'Medio de pago no disponible');
+
+        return $this->chargeNow($r, $id, MercadoPago::CARD, fn (object $p) => $this->mercadoPago->chargeCard($p, $data, (string) $r->user()->email));
+    }
+
+    /**
+     * Cobro inmediato con Checkout API (Yape o tarjeta): solo el dueño, con la compra pendiente y con
+     * stock; corta tras demasiados rechazos; aprobado se confirma releyendo el pago en Mercado Pago.
+     *
+     * @param  callable(object): array{id: string, status: string, statusDetail: string, message: string}  $charge
+     */
+    private function chargeNow(Request $r, string $id, string $provider, callable $charge)
+    {
+        $yape = $provider === MercadoPago::YAPE;
+        $name = $yape ? 'Yape' : 'tarjeta';
         $p = DB::table('payments')->where('id', $id)->first();
         abort_unless($p, 404, 'Pago no encontrado');
         abort_unless($p->customer_id === $r->user()->id, 403, 'Pago ajeno');
-        abort_unless($p->provider === MercadoPago::YAPE && $p->status === 'PENDING', 409, 'Este pago ya no espera un cobro con Yape.');
+        abort_unless($p->provider === $provider && $p->status === 'PENDING', 409, 'Este pago ya no espera un cobro con '.$name.'.');
         $order = DB::table('orders')->where('id', $p->order_id)->first();
         abort_unless($order->status === 'PAYMENT_PENDING', 409, 'Esta compra ya no está pendiente de pago.');
         $short = $this->orders->shortages($order->id);
         abort_if($short !== [], 409, 'Se agotó: '.implode(', ', $short).'. Actualiza tu carrito y vuelve a comprar.');
-        abort_unless(MercadoPago::yapeAllows((string) $p->amount), 422, self::YAPE_TOO_HIGH);
+        abort_if($yape && ! MercadoPago::yapeAllows((string) $p->amount), 422, self::YAPE_TOO_HIGH);
         // Demasiados rechazos: no se sigue intentando (ni contra Mercado Pago) hasta que pase la hora.
-        $orderKey = 'yape-rechazos-compra:'.$order->id;
-        $accountKey = 'yape-rechazos-cuenta:'.$r->user()->id;
-        abort_if(RateLimiter::tooManyAttempts($orderKey, MercadoPago::YAPE_REJECTIONS_PER_ORDER), 429,
-            'Yape rechazó el pago de esta compra '.MercadoPago::YAPE_REJECTIONS_PER_ORDER.' veces. Paga con tarjeta o vuelve a intentarlo más tarde con una nueva compra.');
-        abort_if(RateLimiter::tooManyAttempts($accountKey, MercadoPago::YAPE_REJECTIONS_PER_ACCOUNT), 429,
-            'Tuviste demasiados pagos con Yape rechazados. Inténtalo dentro de una hora o paga con tarjeta.');
+        // Probar tarjetas o Yapes ajenos es la forma más común de abuso de una tienda.
+        $prefix = $yape ? 'yape' : 'tarjeta';
+        $orderKey = $prefix.'-rechazos-compra:'.$order->id;
+        $accountKey = $prefix.'-rechazos-cuenta:'.$r->user()->id;
+        abort_if(RateLimiter::tooManyAttempts($orderKey, MercadoPago::YAPE_REJECTIONS_PER_ORDER), 429, $yape
+            ? 'Yape rechazó el pago de esta compra '.MercadoPago::YAPE_REJECTIONS_PER_ORDER.' veces. Paga con tarjeta o vuelve a intentarlo más tarde con una nueva compra.'
+            : 'La tarjeta fue rechazada '.MercadoPago::YAPE_REJECTIONS_PER_ORDER.' veces en esta compra. Usa otro medio de pago o inténtalo más tarde.');
+        abort_if(RateLimiter::tooManyAttempts($accountKey, MercadoPago::YAPE_REJECTIONS_PER_ACCOUNT), 429, $yape
+            ? 'Tuviste demasiados pagos con Yape rechazados. Inténtalo dentro de una hora o paga con tarjeta.'
+            : 'Tuviste demasiados pagos con tarjeta rechazados. Inténtalo dentro de una hora o usa otro medio de pago.');
 
         try {
-            $charge = $this->mercadoPago->chargeYape($p, $data['token'], (string) $r->user()->email);
+            $result = $charge($p);
         } catch (PaymentGatewayUnavailable $e) {
-            Log::warning('No se pudo cobrar con Yape', ['payment' => $p->id, 'error' => $e->getMessage()]);
+            Log::warning('No se pudo cobrar con '.$name, ['payment' => $p->id, 'error' => $e->getMessage()]);
             abort(502, 'Mercado Pago no respondió; intenta de nuevo en unos minutos.');
         }
-        if ($charge['status'] === 'rejected') {
-            $this->orders->record($order->id, $r->user()->id, 'PAYMENT_REJECTED', null, null, $charge['id'] !== '' ? 'MP-'.$charge['id'] : null);
-            $this->yapeRejected($r->user()->id, $order->id, $p->id, $charge['statusDetail'], $charge['message'], $orderKey, $accountKey);
-            abort(422, MercadoPago::yapeRejection($charge['statusDetail']));
+        if ($result['status'] === 'rejected') {
+            $this->orders->record($order->id, $r->user()->id, 'PAYMENT_REJECTED', null, null, $result['id'] !== '' ? 'MP-'.$result['id'] : null);
+            $this->rejected($provider, $r->user()->id, $order->id, $p->id, $result['statusDetail'], $result['message'], $orderKey, $accountKey);
+            abort(422, $yape ? MercadoPago::yapeRejection($result['statusDetail']) : MercadoPago::cardRejection($result['statusDetail']));
         }
-        if ($charge['status'] === 'approved') {
+        if ($result['status'] === 'approved') {
             // Se vuelve a leer el pago en la API, como con el webhook: solo se aplica lo que Mercado Pago confirma.
             try {
-                $event = $this->mercadoPago->fetch($charge['id'], yape: true);
+                $event = $this->mercadoPago->fetch($result['id'], yape: true);
             } catch (PaymentGatewayUnavailable $e) {
                 $event = null; // El webhook lo aplicará; la tienda muestra "confirmando".
             }
             if ($event !== null && $event['paymentId'] === $p->id) {
-                $this->gateway->apply(MercadoPago::YAPE, ['orderId' => $order->id] + $event);
+                $this->gateway->apply($provider, ['orderId' => $order->id] + $event);
             }
         }
 
-        return Api::ok('Pago con Yape', self::view(DB::table('payments')->where('id', $p->id)->first()));
+        return Api::ok('Pago con '.$name, self::view(DB::table('payments')->where('id', $p->id)->first()));
     }
 
     /**
@@ -249,15 +286,16 @@ class PaymentController
      * Cuenta el rechazo para los límites y lo deja en el log con su motivo (sin celular ni código). Al
      * llegar al límite de la cuenta avisa por n8n: puede ser alguien probando Yapes ajenos.
      */
-    private function yapeRejected(string $userId, string $orderId, string $paymentId, string $detail, string $message, string $orderKey, string $accountKey): void
+    private function rejected(string $provider, string $userId, string $orderId, string $paymentId, string $detail, string $message, string $orderKey, string $accountKey): void
     {
+        $yape = $provider === MercadoPago::YAPE;
         RateLimiter::hit($orderKey, 3600);
         $count = RateLimiter::hit($accountKey, 3600);
-        Log::warning('Pago con Yape rechazado', ['customer' => $userId, 'order' => $orderId, 'payment' => $paymentId, 'detail' => $detail,
+        Log::warning($yape ? 'Pago con Yape rechazado' : 'Pago con tarjeta rechazado', ['customer' => $userId, 'order' => $orderId, 'payment' => $paymentId, 'detail' => $detail,
             'message' => $message, 'rejections_last_hour' => $count]);
         if ($count === MercadoPago::YAPE_REJECTIONS_PER_ACCOUNT) {
-            app(N8n::class)->emit('payment.alert', 'yape-rechazos:'.$userId.':'.now()->format('YmdH'), [
-                'type' => 'yape_rejections', 'customerId' => $userId, 'email' => DB::table('users')->where('id', $userId)->value('email'),
+            app(N8n::class)->emit('payment.alert', ($yape ? 'yape' : 'tarjeta').'-rechazos:'.$userId.':'.now()->format('YmdH'), [
+                'type' => $yape ? 'yape_rejections' : 'card_rejections', 'customerId' => $userId, 'email' => DB::table('users')->where('id', $userId)->value('email'),
                 'rejections' => $count, 'window' => '1 hora', 'lastDetail' => $detail, 'orderId' => $orderId,
             ]);
         }

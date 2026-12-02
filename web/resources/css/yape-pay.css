@@ -265,3 +265,18 @@
   font-size: 14px;
   color: var(--syscon-text-secondary);
 }
+
+/* Card screen: Mercado Pago's secure fields inside the SYSCON card, "Volver" and "Continuar". */
+.yape-card.card-card {
+  width: min(100%, 560px);
+}
+.card-brick {
+  width: 100%;
+  min-height: 120px;
+}
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}

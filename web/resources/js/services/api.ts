@@ -172,13 +172,29 @@ export const api = {
   /** MANUAL returns the order's existing request; a gateway reuses its pending attempt or opens a new one. */
   createPayment: (
     orderId: string,
-    provider: 'MANUAL' | 'SANDBOX' | 'MERCADOPAGO' | 'YAPE' = 'MANUAL',
+    provider: 'MANUAL' | 'SANDBOX' | 'MERCADOPAGO' | 'YAPE' | 'CARD' = 'MANUAL',
   ) => request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
   /** Charges a Yape token at once: approved confirms the purchase, rejected explains why. */
   payWithYape: (id: string, token: string) =>
     request<Payment>(`/payments/${encodeURIComponent(id)}/yape`, {
       method: 'POST',
       body: json({ token }),
+    }),
+  /** Charges a card token from Mercado Pago's secure fields at once. */
+  payWithCard: (
+    id: string,
+    card: {
+      token: string;
+      paymentMethodId: string;
+      issuerId: string | null;
+      installments: number;
+      identificationType: string | null;
+      identificationNumber: string | null;
+    },
+  ) =>
+    request<Payment>(`/payments/${encodeURIComponent(id)}/card`, {
+      method: 'POST',
+      body: json(card),
     }),
   paymentMethods: () =>
     request<{ manual: boolean; gateways: string[]; mercadoPagoPublicKey?: string | null }>(

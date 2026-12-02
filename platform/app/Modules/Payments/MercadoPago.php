@@ -21,6 +21,9 @@ class MercadoPago
     /** Yape directo: el cliente escribe su celular y el código de aprobación en la tienda (Checkout API). */
     public const YAPE = 'YAPE';
 
+    /** Tarjeta en la tienda: los campos seguros de Mercado Pago (Card Payment Brick) dan un token (Checkout API). */
+    public const CARD = 'CARD';
+
     /**
      * Medios que no se confirman al instante (PagoEfectivo es "atm", PayCash "ticket"): el cliente paga un
      * código después, cuando la compra ya pudo vencer, y ese cobro habría que devolverlo a mano.
@@ -53,6 +56,12 @@ class MercadoPago
         return self::enabled() && self::publicKey() !== '';
     }
 
+    /** La tarjeta en la tienda usa las mismas credenciales de Checkout API que Yape. */
+    public static function cardEnabled(): bool
+    {
+        return self::yapeEnabled();
+    }
+
     /** Public Key con la que la tienda tokeniza Yape: la de Yape si se configuró una aparte, si no la general. */
     public static function publicKey(): string
     {
@@ -71,7 +80,7 @@ class MercadoPago
      * porque Mercado Pago no deja cobrar por API con las credenciales de una cuenta vendedora de
      * prueba (las que usa Checkout Pro) y pide las credenciales TEST- de la cuenta real.
      */
-    private static function yapeToken(): string
+    private static function apiToken(): string
     {
         $yape = (string) config('commerce.payments.mercadopago.yape_access_token');
 
@@ -81,7 +90,7 @@ class MercadoPago
     private static function api(bool $yape = false): PendingRequest
     {
         return Http::baseUrl(rtrim((string) config('commerce.payments.mercadopago.api_url'), '/'))
-            ->acceptJson()->withToken($yape ? self::yapeToken() : self::token())->connectTimeout(5)->timeout(15);
+            ->acceptJson()->withToken($yape ? self::apiToken() : self::token())->connectTimeout(5)->timeout(15);
     }
 
     /** URL de retorno en esta API; desde ahí se consulta el pago y se devuelve al cliente a la tienda. */
@@ -140,21 +149,63 @@ class MercadoPago
      */
     public function chargeYape(object $payment, string $token, string $email): array
     {
-        $public = str_starts_with(self::returnUrl(), 'https://');
-        $body = array_filter([
+        return $this->charge($payment, [
             'token' => $token,
-            'transaction_amount' => (float) $payment->amount,
-            'description' => 'Pedido SYSCON '.strtoupper(substr($payment->order_id, 0, 8)),
             'installments' => 1,
             'payment_method_id' => 'yape',
             'payer' => ['email' => $email],
+        ], 'yape-'.$payment->id.'-'.substr(hash('sha256', $token), 0, 32), 'Yape');
+    }
+
+    /**
+     * Cobra la tarjeta que el cliente llenó en los campos seguros de Mercado Pago: aquí llega solo el
+     * token de un uso, la marca, el emisor, las cuotas y el documento del titular; nunca el número.
+     *
+     * @param  array{token: string, paymentMethodId: string, issuerId?: ?string, installments: int, identificationType?: ?string, identificationNumber?: ?string}  $card
+     * @return array{id: string, status: string, statusDetail: string, message: string}
+     *
+     * @throws PaymentGatewayUnavailable
+     */
+    public function chargeCard(object $payment, array $card, string $email): array
+    {
+        $payer = ['email' => $email];
+        if (! empty($card['identificationType']) && ! empty($card['identificationNumber'])) {
+            $payer['identification'] = ['type' => $card['identificationType'], 'number' => $card['identificationNumber']];
+        }
+
+        return $this->charge($payment, array_filter([
+            'token' => $card['token'],
+            'installments' => (int) $card['installments'],
+            'payment_method_id' => $card['paymentMethodId'],
+            'issuer_id' => ! empty($card['issuerId']) && ctype_digit((string) $card['issuerId']) ? (int) $card['issuerId'] : ($card['issuerId'] ?? null),
+            'payer' => $payer,
+            // Solo aprobado o rechazado, como Checkout Pro: nada queda "en revisión" con la compra por vencer.
+            'binary_mode' => true,
+            'statement_descriptor' => 'SYSCON',
+        ], fn ($v) => $v !== null && $v !== ''), 'card-'.$payment->id.'-'.substr(hash('sha256', $card['token']), 0, 32), 'la tarjeta');
+    }
+
+    /**
+     * Crea el cobro en /v1/payments con las credenciales de Checkout API. La clave de idempotencia
+     * incluye el token (de un solo uso): repetir la petición no cobra dos veces y un token nuevo es
+     * un intento nuevo.
+     *
+     * @return array{id: string, status: string, statusDetail: string, message: string}
+     *
+     * @throws PaymentGatewayUnavailable
+     */
+    private function charge(object $payment, array $body, string $idempotencyKey, string $what): array
+    {
+        $public = str_starts_with(self::returnUrl(), 'https://');
+        $body = array_filter($body + [
+            'transaction_amount' => (float) $payment->amount,
+            'description' => 'Pedido SYSCON '.strtoupper(substr($payment->order_id, 0, 8)),
             'external_reference' => $payment->id,
             'notification_url' => $public ? rtrim((string) config('app.url'), '/').'/api/payments/webhooks/mercadopago' : null,
         ], fn ($v) => $v !== null);
 
         try {
-            $response = self::api(yape: true)->withHeaders(['X-Idempotency-Key' => 'yape-'.$payment->id.'-'.substr(hash('sha256', $token), 0, 32)])
-                ->post('/v1/payments', $body);
+            $response = self::api(yape: true)->withHeaders(['X-Idempotency-Key' => $idempotencyKey])->post('/v1/payments', $body);
         } catch (ConnectionException $e) {
             throw new PaymentGatewayUnavailable('Mercado Pago no respondió: '.$e->getMessage());
         }
@@ -166,7 +217,7 @@ class MercadoPago
                 return ['id' => '', 'status' => 'rejected', 'statusDetail' => (string) ($response->json('cause.0.code') ?? $response->json('message', 'invalid')),
                     'message' => trim((string) ($response->json('cause.0.description') ?? '').' / '.(string) $response->json('message', ''), ' /')];
             }
-            throw new PaymentGatewayUnavailable('Mercado Pago respondió '.$response->status().' al cobrar con Yape.');
+            throw new PaymentGatewayUnavailable('Mercado Pago respondió '.$response->status().' al cobrar con '.$what.'.');
         }
 
         return ['id' => (string) $id, 'status' => (string) $response->json('status'), 'statusDetail' => (string) $response->json('status_detail'), 'message' => ''];
@@ -181,7 +232,24 @@ class MercadoPago
             'cc_rejected_max_attempts' => 'Hiciste demasiados intentos. Espera unos minutos o paga con otro medio.',
             'cc_rejected_bad_filled_security_code' => 'El código de aprobación no es correcto o ya venció. Genera uno nuevo en tu app Yape.',
             'cc_unsupported_unsupported', 'cc_rejected_card_type_not_allowed' => 'Este Yape no puede usarse para esta compra. Paga con otro medio.',
+            'cc_rejected_high_risk' => 'Mercado Pago rechazó el pago por seguridad. Prueba con otro Yape o paga con tarjeta.',
             default => 'Yape no aprobó el pago. Revisa tu número de celular y genera un nuevo código de aprobación.',
+        };
+    }
+
+    /** Lo que ve el cliente cuando su banco o Mercado Pago rechazan la tarjeta. */
+    public static function cardRejection(string $detail): string
+    {
+        return match ($detail) {
+            'cc_rejected_insufficient_amount' => 'La tarjeta no tiene saldo suficiente. Usa otra tarjeta u otro medio de pago.',
+            'cc_rejected_bad_filled_card_number', 'cc_rejected_bad_filled_date', 'cc_rejected_bad_filled_security_code',
+            'cc_rejected_bad_filled_other' => 'Revisa los datos de la tarjeta (número, vencimiento y código de seguridad) e intenta de nuevo.',
+            'cc_rejected_call_for_authorize' => 'Tu banco pide autorizar este pago. Llama a tu banco o usa otra tarjeta.',
+            'cc_rejected_card_disabled' => 'Tu tarjeta no está activada para compras por internet. Actívala con tu banco o usa otra.',
+            'cc_rejected_duplicated_payment' => 'Ya hiciste un pago igual hace un momento. Revisa tus compras antes de intentar de nuevo.',
+            'cc_rejected_high_risk' => 'El pago fue rechazado por seguridad. Usa otra tarjeta u otro medio de pago.',
+            'cc_rejected_max_attempts' => 'Hiciste demasiados intentos con esta tarjeta. Usa otra o espera unos minutos.',
+            default => 'Tu tarjeta no aprobó el pago. Revisa los datos o usa otra tarjeta.',
         };
     }
 

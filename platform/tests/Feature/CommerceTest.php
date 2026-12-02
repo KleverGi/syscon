@@ -1588,7 +1588,7 @@ class CommerceTest extends TestCase
         $this->getJson('/api/payments/methods')->assertJsonPath('data.gateways', ['MERCADOPAGO'])->assertJsonPath('data.mercadoPagoPublicKey', null);
         $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'YAPE'], $customer)->assertUnprocessable();
         config(['commerce.payments.mercadopago.public_key' => 'TEST-public']);
-        $this->getJson('/api/payments/methods')->assertJsonPath('data.gateways', ['MERCADOPAGO', 'YAPE'])->assertJsonPath('data.mercadoPagoPublicKey', 'TEST-public');
+        $this->getJson('/api/payments/methods')->assertJsonPath('data.gateways', ['MERCADOPAGO', 'YAPE', 'CARD'])->assertJsonPath('data.mercadoPagoPublicKey', 'TEST-public');
 
         $payment = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'YAPE'], $customer)->assertOk()
             ->assertJsonPath('data.paymentUrl', null)->json('data');
@@ -1631,6 +1631,43 @@ class CommerceTest extends TestCase
         $this->mercadoPagoWebhook('901')->assertOk();
         $this->assertSame(1, DB::table('order_events')->where('order_id', $order['id'])->where('type', 'PAYMENT_CONFIRMED')->count());
         $this->getJson('/api/orders/'.$order['id'], $customer)->assertJsonPath('data.paymentMethods', ['YAPE']);
+    }
+
+    public function test_a_card_filled_in_the_store_is_charged_with_its_token_and_never_its_number(): void
+    {
+        $payments = [];
+        config(['commerce.payments.mercadopago' => ['access_token' => 'TEST-token', 'webhook_secret' => 'mp-secret', 'public_key' => 'TEST-public',
+            'api_url' => 'https://api.mercadopago.com'], 'commerce.web_url' => 'https://tienda.test', 'app.url' => 'http://127.0.0.1:8000']);
+        $customer = $this->token();
+        $order = $this->order($customer, $this->product());
+        $payment = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'CARD'], $customer)->assertOk()->json('data');
+        Http::fake(function ($request) use (&$payments, $payment) {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/v1/payments')) {
+                if ($request['token'] === 'card-bad') {
+                    return Http::response(['id' => 700, 'status' => 'rejected', 'status_detail' => 'cc_rejected_insufficient_amount'], 201);
+                }
+                $payments['701'] = ['status' => 'approved', 'transaction_amount' => 20.3, 'external_reference' => $payment['id']];
+
+                return Http::response(['id' => 701, 'status' => 'approved', 'status_detail' => 'accredited'], 201);
+            }
+            $id = basename(parse_url($request->url(), PHP_URL_PATH));
+
+            return isset($payments[$id]) ? Http::response(['id' => (int) $id, 'currency_id' => 'PEN'] + $payments[$id]) : Http::response(['message' => 'not_found'], 404);
+        });
+        $card = ['paymentMethodId' => 'visa', 'issuerId' => '310', 'installments' => 1, 'identificationType' => 'DNI', 'identificationNumber' => '12345678'];
+        // A card number is never accepted: only the token of Mercado Pago's secure fields.
+        $this->postJson('/api/payments/'.$payment['id'].'/card', ['token' => '4509 9535 6623 3704'] + $card, $customer)->assertUnprocessable();
+        $this->postJson('/api/payments/'.$payment['id'].'/card', ['token' => 'card-bad'] + $card, $customer)->assertUnprocessable()
+            ->assertJsonPath('message', 'La tarjeta no tiene saldo suficiente. Usa otra tarjeta u otro medio de pago.');
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAYMENT_PENDING']);
+
+        $this->postJson('/api/payments/'.$payment['id'].'/card', ['token' => 'card-ok'] + $card, $customer)->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/v1/payments') && $request['token'] === 'card-ok'
+            && $request['payment_method_id'] === 'visa' && $request['issuer_id'] === 310 && $request['installments'] === 1 && $request['binary_mode'] === true
+            && $request['transaction_amount'] === 20.3 && $request['external_reference'] === $payment['id']
+            && $request['payer']['identification'] === ['type' => 'DNI', 'number' => '12345678']);
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAID']);
+        $this->getJson('/api/orders/'.$order['id'], $customer)->assertJsonPath('data.paymentMethods', ['CARD']);
     }
 
     public function test_boleta_without_customer_document_only_below_700(): void

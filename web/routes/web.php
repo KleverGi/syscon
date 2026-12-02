@@ -74,6 +74,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/payments/{id}/proof', [PaymentGatewayController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
     Route::get('/payments/{id}/proof', [PaymentGatewayController::class, 'proof'])->whereUuid('id');
     Route::post('/payments/{id}/yape', [PaymentGatewayController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::post('/payments/{id}/card', [PaymentGatewayController::class, 'card'])->middleware('throttle:10,1')->whereUuid('id');
     Route::post('/admin/invoices', [InvoiceGatewayController::class, 'create']);
     Route::match(['get', 'post'], '/admin/invoice-series', [InvoiceGatewayController::class, 'series']);
     Route::patch('/admin/invoice-series/{id}', [InvoiceGatewayController::class, 'updateSeries'])->whereNumber('id');

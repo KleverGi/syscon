@@ -12,7 +12,7 @@ class PaymentGatewayController extends GatewayController
     {
         if ($error = $this->requireLogin()) return $error;
         // Online gateways (SANDBOX is simulated): the platform rejects any that is not enabled.
-        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,SANDBOX,MERCADOPAGO,YAPE']);
+        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,SANDBOX,MERCADOPAGO,YAPE,CARD']);
         return $this->reply($this->api->authenticated('POST', '/api/payments', $data));
     }
 
@@ -22,6 +22,21 @@ class PaymentGatewayController extends GatewayController
         if ($error = $this->requireLogin()) return $error;
         $data = $request->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
         return $this->reply($this->api->authenticated('POST', "/api/payments/$id/yape", $data));
+    }
+
+    /** Card filled in Mercado Pago's secure fields: only its token and data about it, never the number. */
+    public function card(string $id, Request $request): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        $data = $request->validate([
+            'token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'paymentMethodId' => ['required', 'string', 'max:40', 'regex:/^[a-z0-9_]+$/'],
+            'issuerId' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'installments' => ['required', 'integer', 'min:1', 'max:12'],
+            'identificationType' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z]+$/'],
+            'identificationNumber' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
+        ]);
+        return $this->reply($this->api->authenticated('POST', "/api/payments/$id/card", $data));
     }
 
     /** Payment methods the checkout can offer (manual and enabled online gateways). */

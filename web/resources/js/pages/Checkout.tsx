@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BillingFields } from '../components/checkout/BillingFields';
 import { PaymentLogo } from '../components/checkout/PaymentLogo';
+import { CardScreen, cardLabel, type CardData } from '../components/checkout/CardScreen';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
 import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
@@ -45,7 +46,7 @@ import '../../css/checkout-steps.css';
  * What the customer pays with: Mercado Pago's page (cards), Yape through Mercado Pago (phone and
  * approval code, confirmed at once) or, if still enabled, Yape checked by SYSCON with a screenshot.
  */
-type PayChoice = 'GATEWAY' | 'YAPE_MP' | ManualMethod;
+type PayChoice = 'GATEWAY' | 'YAPE_MP' | 'CARD_MP' | ManualMethod;
 
 const manualText: Record<ManualMethod, { title: string; text: string; icon: ReactNode }> = {
   YAPE: {
@@ -114,13 +115,21 @@ export function Checkout() {
   const [choice, setChoice] = useState<PayChoice | null>(
     () => lastPayMethod(user?.id) as PayChoice | null,
   );
+  // The card is filled in here (Mercado Pago's secure fields) when Checkout API is enabled;
+  // otherwise "Tarjeta" goes to Mercado Pago's own page.
+  const cardKey = methods.data?.gateways.includes('CARD')
+    ? (methods.data.mercadoPagoPublicKey ?? null)
+    : null;
+  const cardChoice: PayChoice | null = cardKey ? 'CARD_MP' : gateway ? 'GATEWAY' : null;
   const available: PayChoice[] = [
     ...(yapeKey && !yapeOverLimit ? (['YAPE_MP'] as const) : []),
-    ...(gateway ? (['GATEWAY'] as const) : []),
+    ...(cardChoice ? [cardChoice] : []),
     ...(manual ? manualMethods.map(({ value }) => value) : []),
   ];
+  // A card remembered either way is the card option available now.
+  const wanted = choice === 'GATEWAY' || choice === 'CARD_MP' ? cardChoice : choice;
   // The chosen option while it is available; otherwise none (the customer picks one).
-  const pay: PayChoice | null = choice && available.includes(choice) ? choice : null;
+  const pay: PayChoice | null = wanted && available.includes(wanted) ? wanted : null;
   const noPayMethods = !methods.loading && available.length === 0;
   const provider =
     pay === null
@@ -129,7 +138,16 @@ export function Checkout() {
         ? gateway!.provider
         : pay === 'YAPE_MP'
           ? 'YAPE'
-          : 'MANUAL';
+          : pay === 'CARD_MP'
+            ? 'CARD'
+            : 'MANUAL';
+  // The card filled in its own screen, kept until "Pagar y finalizar" (a token, not the number).
+  const [card, setCard] = useState<CardData | null>(null);
+  const [cardScreen, setCardScreen] = useState({ open: false, error: '' });
+  const openCard = (error = '') => {
+    setCardScreen({ open: true, error });
+    window.scrollTo({ top: 0 });
+  };
   // Yape: its own screen asks for the phone and approval code; "Continuar" keeps them here and
   // brings the customer back to the purchase, where "Pagar y finalizar" charges them.
   const [yape, setYape] = useState<YapeForm | null>(null);
@@ -215,6 +233,10 @@ export function Checkout() {
       setValidationAttempt((attempt) => attempt + 1);
       return;
     }
+    if (pay === 'CARD_MP' && !card) {
+      openCard();
+      return;
+    }
     if (pay === 'YAPE_MP' && !yapeData) {
       openYape();
       return;
@@ -270,6 +292,20 @@ export function Checkout() {
         navigate(`/pedido/${order.id}?nuevo=1`);
         return;
       }
+      if (pay === 'CARD_MP' && card) {
+        try {
+          await api.payWithCard(payment.id, card);
+        } catch (e) {
+          // The token served once: the card is typed again, the rest of the checkout stays.
+          setCard(null);
+          setBusy(false);
+          openCard((e as Error).message);
+          return;
+        }
+        finish();
+        navigate(`/pedido/${order.id}?nuevo=1`);
+        return;
+      }
       if (provider !== 'MANUAL' && payment.paymentUrl) {
         // The cart is emptied when Mercado Pago confirms the payment, not before.
         if (!buyNow) emptyCartWhenPaid(order.id);
@@ -301,6 +337,25 @@ export function Checkout() {
   // SYSCON does not deliver to homes: pickup in the store or shipping through an agency.
   const methodsList: DeliveryMethod[] = ['PICKUP', 'AGENCY'];
 
+  if (cardScreen.open && cardKey)
+    return (
+      <div className="container yape-page">
+        <div className="yape-card card-card">
+          <CardScreen
+            publicKey={cardKey}
+            amount={subtotal + (shipping ?? 0)}
+            email={user?.email}
+            error={cardScreen.error}
+            onContinue={(filled) => {
+              setCard(filled);
+              setChoice('CARD_MP');
+              setCardScreen({ open: false, error: '' });
+            }}
+            onCancel={() => setCardScreen({ open: false, error: '' })}
+          />
+        </div>
+      </div>
+    );
   if (yapeScreen.open && yapeScreen.error)
     return (
       <div className="container yape-page">
@@ -490,13 +545,17 @@ export function Checkout() {
                 </button>
               </p>
             )}
-            {gateway && (
-              <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
+            {cardChoice && (
+              <label className={`co-pay-option${pay === cardChoice ? ' is-active' : ''}`}>
                 <input
                   type="radio"
                   name="pay"
-                  checked={pay === 'GATEWAY'}
-                  onChange={() => setChoice('GATEWAY')}
+                  checked={pay === cardChoice}
+                  onChange={() => {
+                    setChoice(cardChoice);
+                    // "Nueva tarjeta": its fields open right away.
+                    if (cardChoice === 'CARD_MP' && !card) openCard();
+                  }}
                 />
                 {/* Like "add a card": a plus until it is chosen. */}
                 <span className="co-radio is-add" aria-hidden="true" />
@@ -504,11 +563,19 @@ export function Checkout() {
                   <CardIcon size={24} />
                 </span>
                 <strong>
-                  {gateway.provider === 'MERCADOPAGO'
+                  {cardChoice === 'CARD_MP' || gateway?.provider === 'MERCADOPAGO'
                     ? 'Tarjeta de crédito o débito'
-                    : gateway.label.replace(/^Pagar /, '').replace(/^en/, 'En')}
+                    : (gateway?.label ?? '').replace(/^Pagar /, '').replace(/^en/, 'En')}
                 </strong>
               </label>
+            )}
+            {pay === 'CARD_MP' && card && (
+              <p className="co-pay-chosen">
+                {cardLabel(card)}
+                <button type="button" className="co-link" onClick={() => openCard()}>
+                  Modificar
+                </button>
+              </p>
             )}
             {manual &&
               manualMethods.map(({ value }) => (
@@ -525,7 +592,7 @@ export function Checkout() {
                 </label>
               ))}
           </div>
-          {pay !== null && pay !== 'GATEWAY' && pay !== 'YAPE_MP' && (
+          {pay !== null && pay !== 'GATEWAY' && pay !== 'YAPE_MP' && pay !== 'CARD_MP' && (
             <p className="co-note">
               Al finalizar te mostramos los datos para pagar. Envías tu número de operación y la
               captura; apartamos tus productos y tu pedido se confirma cuando verificamos el pago.
