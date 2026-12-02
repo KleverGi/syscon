@@ -3,12 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BillingFields } from '../components/checkout/BillingFields';
 import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
-import { YapeFields } from '../components/checkout/YapeFields';
 import { ProductImage } from '../components/ProductImage';
 import { StoreIcon, TruckIcon } from '../components/icons';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
-import { emptyYape, validateYape, yapeToken } from '../lib/yape';
 import {
   billingFromProfile,
   billingPayload,
@@ -116,7 +114,6 @@ export function Checkout() {
         : pay === 'YAPE_MP'
           ? 'YAPE'
           : 'MANUAL';
-  const [yape, setYape] = useState(emptyYape);
   // Billing and who picks up fold into one line once complete; "Modificar" opens them again.
   const [editBilling, setEditBilling] = useState(false);
   const [editContact, setEditContact] = useState(false);
@@ -165,9 +162,7 @@ export function Checkout() {
   const split = splitDeliveryErrors(deliveryErrors);
   const placeInvalid = Object.keys(split.place).length > 0;
   const contactInvalid = Object.keys(split.contact).length > 0;
-  const yapeErrors = pay === 'YAPE_MP' ? validateYape(yape) : {};
-  const yapeInvalid = Object.keys(yapeErrors).length > 0;
-  const invalid = billingInvalid || placeInvalid || contactInvalid || yapeInvalid;
+  const invalid = billingInvalid || placeInvalid || contactInvalid;
   // Typing keeps the section open until "Listo", so it never folds in the middle of a word.
   const billingOpen = editBilling || billingInvalid;
   const contactOpen = editContact || contactInvalid;
@@ -190,18 +185,6 @@ export function Checkout() {
     }
     setBusy(true);
     setError('');
-    // Yape: the approval code becomes a token first, so a wrong code is fixed here, before buying.
-    let token = '';
-    if (pay === 'YAPE_MP') {
-      try {
-        token = await yapeToken(yapeKey!, yape);
-      } catch (e) {
-        setError((e as Error).message);
-        setYape((current) => ({ ...current, otp: '' }));
-        setBusy(false);
-        return;
-      }
-    }
     const payload = {
       items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
       billing: billingPayload(billing),
@@ -223,16 +206,8 @@ export function Checkout() {
         payment = null;
       }
       if (pay === 'YAPE_MP') {
-        // Charged at once. If Yape rejects it, the purchase page lets the customer try a new code.
-        let yapeError = '';
-        if (payment) {
-          try {
-            payment = await api.payWithYape(payment.id, token);
-          } catch (e) {
-            yapeError = (e as Error).message;
-          }
-        }
-        navigate(`/pedido/${order.id}?nuevo=1`, { state: { payment, yapeError } });
+        // Next screen: the Yape phone and approval code, charged at once.
+        navigate(`/pagar/yape/${order.id}`);
         return;
       }
       if (provider !== 'MANUAL' && payment?.paymentUrl) {
@@ -419,15 +394,6 @@ export function Checkout() {
                   <small>Con tu celular y el código de aprobación de tu app Yape.</small>
                 </span>
               </label>
-            )}
-            {yapeKey && pay === 'YAPE_MP' && (
-              <div className="co-pay-detail">
-                <YapeFields
-                  form={yape}
-                  errors={showErrors ? yapeErrors : {}}
-                  onChange={(patch) => setYape((current) => ({ ...current, ...patch }))}
-                />
-              </div>
             )}
             {manual &&
               manualMethods.map(({ value }) => (

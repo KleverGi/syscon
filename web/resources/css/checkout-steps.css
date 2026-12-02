@@ -260,7 +260,6 @@
   color: var(--syscon-text-secondary);
 }
 
-
 /* Billing */
 .co-summary-line {
   margin: 0;
@@ -374,23 +373,6 @@
   }
 }
 
-/* Yape through Mercado Pago: phone and approval code side by side, the hint below. */
-.yape-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin-top: 14px;
-}
-.yape-fields .co-note {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-@media (max-width: 560px) {
-  .yape-fields {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Delivery: what happens next and its cost, under the chosen place. */
 .co-place-note {
   display: flex;
@@ -404,23 +386,6 @@
   font-weight: 600;
   color: #00a650;
   white-space: nowrap;
-}
-
-/* The chosen payment method opens its own fields right under it (Yape: phone and code). */
-.co-pay-option.is-active strong {
-  font-weight: 600;
-}
-.co-pay-detail {
-  padding: 4px 4px 18px 84px;
-  border-bottom: 1px solid var(--syscon-border-default);
-}
-.co-pay-detail .yape-fields {
-  margin-top: 0;
-}
-@media (max-width: 560px) {
-  .co-pay-detail {
-    padding-left: 4px;
-  }
 }
 
 /* Fields and dropdowns of the checkout: same height, soft border, blue focus, own arrow. */
@@ -462,4 +427,8 @@
 .co-page .field input[aria-invalid='true'],
 .co-page .field select[aria-invalid='true'] {
   border-color: #f23d4f;
+}
+
+.co-pay-option.is-active strong {
+  font-weight: 600;
 }

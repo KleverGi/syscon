@@ -7,7 +7,6 @@ import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
-import { YapePay } from '../components/orders/YapePay';
 import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
@@ -53,8 +52,6 @@ export function OrderPage() {
   const [payment] = useState<Payment | null>(
     (location.state as { payment?: Payment | null } | null)?.payment ?? null,
   );
-  // Yape rejected at checkout (expired code, over the limit): shown on the retry form.
-  const yapeError = (location.state as { yapeError?: string } | null)?.yapeError ?? '';
   const [payError, setPayError] = useState('');
   const [busy, setBusy] = useState(false);
   const methods = useData(api.paymentMethods);
@@ -251,12 +248,9 @@ export function OrderPage() {
                     </p>
                   )}
                   {yapeKey && !data.manualPayment && !data.unavailable?.length && (
-                    <YapePay
-                      orderId={data.id}
-                      publicKey={yapeKey}
-                      initialError={yapeError}
-                      onPaid={reload}
-                    />
+                    <Link className="flow-button" to={`/pagar/yape/${data.id}`}>
+                      Pagar con Yape
+                    </Link>
                   )}
                   {payError && <ErrorBox message={payError} />}
                   {gateway && !data.unavailable?.length && (

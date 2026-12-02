@@ -1,0 +1,168 @@
+/* Yape payment screen: "Ingresa la información para pagar" in a white card, phone and the
+   approval code in six boxes (three and three), an info note and "Continuar". */
+.yape-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 40px;
+  margin-bottom: 64px;
+}
+.yape-order {
+  margin: 0;
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+  text-align: center;
+}
+.yape-order strong {
+  color: var(--syscon-text-primary);
+}
+.yape-card {
+  width: min(100%, 600px);
+  padding: 56px 80px 48px;
+  border: 1px solid var(--syscon-border-default);
+  border-radius: 8px;
+  background: #fff;
+}
+.yape-pay {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+.yape-pay h1 {
+  margin: 0;
+  max-width: 380px;
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 600;
+  color: var(--syscon-text-primary);
+}
+.yape-fields {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.yape-label {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--syscon-text-primary);
+}
+.yape-phone {
+  width: 100%;
+  min-height: 56px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid #c9d1db;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--syscon-text-primary);
+}
+.yape-phone::placeholder {
+  color: #8f9bab;
+}
+.yape-phone:focus,
+.yape-code input:focus {
+  border-color: #3483fa;
+  outline: none;
+  box-shadow: 0 0 0 1px #3483fa;
+}
+.yape-phone[aria-invalid='true'],
+.yape-code input[aria-invalid='true'] {
+  border-color: #f23d4f;
+}
+.yape-code {
+  display: flex;
+  gap: 8px;
+}
+.yape-code input {
+  width: 48px;
+  height: 62px;
+  padding: 0;
+  border: 1px solid #c9d1db;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--syscon-text-primary);
+}
+.yape-code input.is-second-half {
+  margin-left: 12px;
+}
+.yape-hint {
+  margin: 10px 0 0 6px;
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+}
+.yape-fields .field-error {
+  margin: 6px 0 0;
+}
+.yape-info {
+  position: relative;
+  margin: 14px 0 0;
+  padding: 16px 20px 16px 56px;
+  border-left: 4px solid #3483fa;
+  border-radius: 6px;
+  background: #f5f5f5;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--syscon-text-primary);
+}
+.yape-info::before {
+  content: 'i';
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #3483fa;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+.yape-continue {
+  min-width: 148px;
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 6px;
+  background: #3483fa;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+.yape-continue:hover:not(:disabled) {
+  background: #2968c8;
+}
+.yape-continue:disabled {
+  background: #e5e5e5;
+  color: #a6a6a6;
+  cursor: default;
+}
+.yape-other {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0d6fd1;
+}
+@media (max-width: 560px) {
+  .yape-card {
+    padding: 32px 20px;
+  }
+  .yape-code {
+    gap: 6px;
+  }
+  .yape-code input {
+    width: 40px;
+    height: 54px;
+  }
+  .yape-code input.is-second-half {
+    margin-left: 8px;
+  }
+}

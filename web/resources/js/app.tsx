@@ -23,6 +23,9 @@ const Auth = lazy(() => import('./pages/Auth').then((module) => ({ default: modu
 const Checkout = lazy(() =>
   import('./pages/Checkout').then((module) => ({ default: module.Checkout })),
 );
+const YapePayment = lazy(() =>
+  import('./pages/YapePayment').then((module) => ({ default: module.YapePayment })),
+);
 const OrderPage = lazy(() =>
   import('./pages/OrderPage').then((module) => ({ default: module.OrderPage })),
 );
@@ -91,6 +94,14 @@ function StoreRoutes() {
             element={
               <RequireAuth>
                 <Checkout />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/pagar/yape/:id"
+            element={
+              <RequireAuth>
+                <YapePayment />
               </RequireAuth>
             }
           />

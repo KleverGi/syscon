@@ -5,33 +5,32 @@ import { api } from '../../services/api';
 import { ErrorBox } from '../../ui';
 
 /**
- * Pays a purchase still waiting for payment with Yape through Mercado Pago: a new approval code is
- * a new attempt, so a rejected code (expired, over the limit) can be retried here.
+ * "Ingresa la información para pagar": the Yape phone and approval code of a purchase waiting for
+ * payment. "Continuar" stays off until both are complete; a rejected code is cleared so the
+ * customer types a new one.
  */
 export function YapePay({
   orderId,
   publicKey,
-  initialError = '',
   onPaid,
 }: {
   orderId: string;
   publicKey: string;
-  initialError?: string;
   onPaid: () => void;
 }) {
   const [form, setForm] = useState(emptyYape);
-  const [showErrors, setShowErrors] = useState(false);
-  const [error, setError] = useState(initialError);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const errors = validateYape(form);
+  const ready = Object.keys(errors).length === 0;
+  // The phone is checked once it has its 9 digits, not while it is being typed.
+  const shown = {
+    phone: form.phone.replace(/\D/g, '').length >= 9 ? errors.phone : undefined,
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    if (Object.keys(errors).length) {
-      setShowErrors(true);
-      return;
-    }
+    if (busy || !ready) return;
     setBusy(true);
     setError('');
     try {
@@ -43,22 +42,21 @@ export function YapePay({
       setError((e as Error).message);
       // A used or rejected code cannot be sent again.
       setForm((current) => ({ ...current, otp: '' }));
-    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form className="yape-pay form-stack" onSubmit={(event) => void submit(event)} noValidate>
-      <h3 className="flow-subtitle">Paga con Yape</h3>
-      {error && <ErrorBox message={error} />}
+    <form className="yape-pay" onSubmit={(event) => void submit(event)} noValidate>
+      <h1>Ingresa la información para pagar</h1>
       <YapeFields
         form={form}
-        errors={showErrors ? errors : {}}
+        errors={shown}
         onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
       />
-      <button type="submit" className="flow-button" disabled={busy}>
-        {busy ? 'Confirmando con Yape…' : 'Pagar con Yape'}
+      {error && <ErrorBox message={error} />}
+      <button type="submit" className="yape-continue" disabled={!ready || busy}>
+        {busy ? 'Confirmando con Yape…' : 'Continuar'}
       </button>
     </form>
   );
