@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { YapePay } from '../components/orders/YapePay';
 import { api } from '../services/api';
 import { ErrorBox, Loading, useData } from '../ui';
@@ -11,6 +11,8 @@ import { ErrorBox, Loading, useData } from '../ui';
 export function YapePayment() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  // Yape rejected the code sent from the checkout: shown above a fresh form.
+  const rejected = (useLocation().state as { error?: string } | null)?.error ?? '';
   const order = useData(() => api.order(id), [id]);
   const methods = useData(api.paymentMethods);
   const publicKey = methods.data?.gateways.includes('YAPE')
@@ -39,6 +41,7 @@ export function YapePayment() {
           <YapePay
             orderId={id}
             publicKey={publicKey}
+            initialError={rejected}
             onPaid={() => navigate(`/pedido/${id}?nuevo=1`, { replace: true })}
           />
         </div>

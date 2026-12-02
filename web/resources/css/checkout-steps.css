@@ -450,3 +450,18 @@
 .co-page .field select[aria-invalid='true'] {
   border-color: #f23d4f;
 }
+
+/* Yape already filled in on its screen: the phone under the option, with "Modificar". */
+.co-pay-chosen {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: -10px 0 8px 104px;
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+}
+@media (max-width: 560px) {
+  .co-pay-chosen {
+    margin-left: 0;
+  }
+}

@@ -5,6 +5,8 @@ import { PaymentLogo } from '../components/checkout/PaymentLogo';
 import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
 import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
+import { YapeScreen } from '../components/orders/YapePay';
+import { emptyYape, yapeToken, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
 import {
@@ -115,6 +117,18 @@ export function Checkout() {
         : pay === 'YAPE_MP'
           ? 'YAPE'
           : 'MANUAL';
+  // Yape: its own screen asks for the phone and approval code; "Continuar" keeps them here and
+  // brings the customer back to the purchase, where "Pagar y finalizar" charges them.
+  const [yape, setYape] = useState<YapeForm | null>(null);
+  const [yapeScreen, setYapeScreen] = useState<{ open: boolean; error: string; phone: string }>({
+    open: false,
+    error: '',
+    phone: '',
+  });
+  const openYape = (error = '') => {
+    setYapeScreen({ open: true, error, phone: yape?.phone ?? yapeScreen.phone });
+    window.scrollTo({ top: 0 });
+  };
   // Billing and who picks up fold into one line once complete; "Modificar" opens them again.
   const [editBilling, setEditBilling] = useState(false);
   const [editContact, setEditContact] = useState(false);
@@ -184,8 +198,25 @@ export function Checkout() {
       setValidationAttempt((attempt) => attempt + 1);
       return;
     }
+    if (pay === 'YAPE_MP' && !yape) {
+      openYape();
+      return;
+    }
     setBusy(true);
     setError('');
+    // The approval code becomes a single-use token before buying: an expired code is fixed on the
+    // Yape screen without creating a purchase.
+    let token = '';
+    if (pay === 'YAPE_MP' && yape) {
+      try {
+        token = await yapeToken(yapeKey!, yape);
+      } catch (e) {
+        setYape(null);
+        setBusy(false);
+        openYape((e as Error).message);
+        return;
+      }
+    }
     const payload = {
       items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
       billing: billingPayload(billing),
@@ -207,8 +238,14 @@ export function Checkout() {
         payment = null;
       }
       if (pay === 'YAPE_MP') {
-        // Next screen: the Yape phone and approval code, charged at once.
-        navigate(`/pagar/yape/${order.id}`);
+        // Charged at once. If Yape rejects it, the Yape screen of this purchase asks for a new code.
+        try {
+          if (!payment) throw new Error('No pudimos iniciar el pago con Yape. Intenta de nuevo.');
+          await api.payWithYape(payment.id, token);
+          navigate(`/pedido/${order.id}?nuevo=1`);
+        } catch (e) {
+          navigate(`/pagar/yape/${order.id}`, { state: { error: (e as Error).message } });
+        }
         return;
       }
       if (provider !== 'MANUAL' && payment?.paymentUrl) {
@@ -238,6 +275,23 @@ export function Checkout() {
   const units = cartUnits(cart);
   // SYSCON does not deliver to homes: pickup in the store or shipping through an agency.
   const methodsList: DeliveryMethod[] = ['PICKUP', 'AGENCY'];
+
+  if (yapeScreen.open)
+    return (
+      <div className="container yape-page">
+        <div className="yape-card">
+          <YapeScreen
+            initial={{ ...emptyYape, phone: yapeScreen.phone }}
+            error={yapeScreen.error}
+            onContinue={(form) => {
+              setYape(form);
+              setChoice('YAPE_MP');
+              setYapeScreen({ open: false, error: '', phone: form.phone });
+            }}
+          />
+        </div>
+      </div>
+    );
 
   return (
     <div className="container co-page" ref={checkoutRef}>
@@ -376,6 +430,14 @@ export function Checkout() {
                 </span>
                 <strong>Yape</strong>
               </label>
+            )}
+            {yapeKey && pay === 'YAPE_MP' && yape && (
+              <p className="co-pay-chosen">
+                Celular {formatPhone(yape.phone)}
+                <button type="button" className="co-link" onClick={() => openYape()}>
+                  Modificar
+                </button>
+              </p>
             )}
             {gateway && (
               <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
@@ -570,6 +632,13 @@ export function Checkout() {
     </div>
   );
 }
+
+/** "980806947" → "980 806 947". */
+const formatPhone = (phone: string) =>
+  phone
+    .replace(/\D/g, '')
+    .replace(/(\d{3})(?=\d)/g, '$1 ')
+    .trim();
 
 type Forms = Record<BillingForm['type'], BillingForm>;
 type Identity = { firstName?: string | null; lastName?: string | null } | null;
