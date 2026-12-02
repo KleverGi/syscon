@@ -13,7 +13,14 @@ import { isServicePlan, planInquiryUrl, planPriceSuffix } from './lib/servicePla
 export function useData<T>(
   load: () => Promise<T>,
   deps: unknown[] = [],
-  options: { keepPreviousData?: boolean } = {},
+  options: {
+    keepPreviousData?: boolean;
+    /**
+     * Seconds between quiet refreshes while the tab is visible (also when the tab comes back):
+     * new data replaces the old without "Cargando…", and a failed refresh keeps what is shown.
+     */
+    refreshEvery?: number;
+  } = {},
 ) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
@@ -37,6 +44,30 @@ export function useData<T>(
       live = false;
     };
   }, [...deps, retry]);
+  const refreshEvery = options.refreshEvery ?? 0;
+  useEffect(() => {
+    if (!refreshEvery) return;
+    let live = true;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      load()
+        .then((value) => {
+          if (live) setData(value);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refresh, refreshEvery * 1000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+    // The same inputs as the main load: a new filter or page restarts the refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, refreshEvery]);
   return {
     data,
     error,

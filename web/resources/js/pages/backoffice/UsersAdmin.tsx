@@ -706,6 +706,8 @@ export function UsersAdmin() {
         page,
       }),
     [audience, role, status, q, page],
+    // New sign-ups and changes made by others show up without reloading the page.
+    { keepPreviousData: true, refreshEvery: 30 },
   );
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
   // "Registrar usuario" opens its own view, like "Rol y permisos" of one account.
