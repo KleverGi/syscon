@@ -138,11 +138,6 @@
   color: #a6a6a6;
   cursor: default;
 }
-.yape-other {
-  font-size: 15px;
-  font-weight: 600;
-  color: #0d6fd1;
-}
 @media (max-width: 560px) {
   .yape-card {
     padding: 26px 18px;

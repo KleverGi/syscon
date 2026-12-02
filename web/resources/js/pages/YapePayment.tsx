@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { YapePay } from '../components/orders/YapePay';
 import { api } from '../services/api';
 import { ErrorBox, Loading, useData } from '../ui';
@@ -43,9 +43,6 @@ export function YapePayment() {
           />
         </div>
       )}
-      <Link className="yape-other" to={`/pedido/${id}`}>
-        Pagar con otro medio
-      </Link>
     </div>
   );
 }
