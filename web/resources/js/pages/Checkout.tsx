@@ -8,7 +8,13 @@ import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
 import { YapeRejected, YapeScreen } from '../components/orders/YapePay';
 import { emptyYape, yapeAllows, yapeToken, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
-import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
+import {
+  lastPayMethod,
+  manualMethods,
+  onlineGateway,
+  rememberPayMethod,
+  type ManualMethod,
+} from '../lib/sales';
 import {
   billingFromProfile,
   billingPayload,
@@ -103,15 +109,19 @@ export function Checkout() {
     : null;
   // Above S/ 2000 Yape is shown greyed out and cannot be chosen (the platform refuses it too).
   const yapeOverLimit = !yapeAllows(cartTotal(cart));
-  // Yape first and chosen by default, then the card; the order of the list on screen.
-  const [choice, setChoice] = useState<PayChoice>('YAPE_MP');
+  // Nothing marked at first, except the method of the account's last purchase. Yape is listed
+  // first, then the card.
+  const [choice, setChoice] = useState<PayChoice | null>(
+    () => lastPayMethod(user?.id) as PayChoice | null,
+  );
   const available: PayChoice[] = [
     ...(yapeKey && !yapeOverLimit ? (['YAPE_MP'] as const) : []),
     ...(gateway ? (['GATEWAY'] as const) : []),
     ...(manual ? manualMethods.map(({ value }) => value) : []),
   ];
-  // The chosen option, or the first one available.
-  const pay: PayChoice | null = available.includes(choice) ? choice : (available[0] ?? null);
+  // The chosen option while it is available; otherwise none (the customer picks one).
+  const pay: PayChoice | null = choice && available.includes(choice) ? choice : null;
+  const noPayMethods = !methods.loading && available.length === 0;
   const provider =
     pay === null
       ? null
@@ -198,9 +208,9 @@ export function Checkout() {
 
   /** @param yapeNow Yape data typed on the rejection screen, paid right away with "Pagar". */
   const submit = async (yapeNow?: YapeForm) => {
-    if (busy || blocked || !provider) return;
+    if (busy || blocked) return;
     const yapeData = yapeNow ?? yape;
-    if (invalid) {
+    if (invalid || !provider) {
       // Every section is required: mark what is missing and go to the first one, in page order.
       setValidationAttempt((attempt) => attempt + 1);
       return;
@@ -234,6 +244,7 @@ export function Checkout() {
       forgetCheckoutAttempt();
       if (!buyNow) clear();
     };
+    if (pay) rememberPayMethod(user?.id, pay);
     try {
       // Until it is paid, retrying (another Yape code, back from Mercado Pago) reuses the same
       // purchase; if it already expired or was cancelled, a new one starts.
@@ -285,7 +296,7 @@ export function Checkout() {
     deliveryOptions.loading ||
     Boolean(deliveryOptions.error) ||
     methods.loading ||
-    !provider;
+    noPayMethods;
   const units = cartUnits(cart);
   // SYSCON does not deliver to homes: pickup in the store or shipping through an agency.
   const methodsList: DeliveryMethod[] = ['PICKUP', 'AGENCY'];
@@ -520,8 +531,15 @@ export function Checkout() {
               captura; apartamos tus productos y tu pedido se confirma cuando verificamos el pago.
             </p>
           )}
-          {provider ? null : methods.loading ? (
+          {methods.loading ? (
             <p className="co-note">Consultando los medios de pago…</p>
+          ) : !noPayMethods ? (
+            showErrors &&
+            !provider && (
+              <p className="field-error" role="alert" aria-invalid="true" tabIndex={-1}>
+                Elige un medio de pago.
+              </p>
+            )
           ) : (
             <p className="notice error" role="alert">
               No hay medios de pago disponibles en este momento. Intenta en unos minutos o{' '}
@@ -638,7 +656,7 @@ export function Checkout() {
           </span>
           <strong>{money(subtotal + (shipping ?? 0))}</strong>
         </div>
-        {showErrors && invalid && (
+        {showErrors && (invalid || !provider) && (
           <p className="notice error" role="alert">
             Completa los datos obligatorios marcados para pagar.
           </p>
@@ -671,7 +689,7 @@ export function Checkout() {
                 ? 'Verificando disponibilidad…'
                 : shipping === null
                   ? 'Elige una forma de entrega'
-                  : !provider
+                  : noPayMethods
                     ? 'Pago no disponible'
                     : 'Pagar y finalizar'}
         </button>

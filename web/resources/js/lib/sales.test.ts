@@ -3,6 +3,8 @@ import {
   billingForCustomer,
   cashChange,
   gatewayReturnNotice,
+  lastPayMethod,
+  rememberPayMethod,
   onlineGateway,
   paymentError,
   paymentMethodLabel,
@@ -65,5 +67,21 @@ describe('gateway return', () => {
     expect(onlineGateway(['SANDBOX'])?.label).toMatch(/prueba/);
     expect(onlineGateway([])).toBeNull();
     expect(onlineGateway(undefined)).toBeNull();
+  });
+});
+
+describe('lastPayMethod / rememberPayMethod', () => {
+  it('marks nothing until the account buys, then the method of its last purchase', () => {
+    const data = new Map<string, string>();
+    const store = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    };
+    expect(lastPayMethod('user-1', store)).toBeNull();
+    rememberPayMethod('user-1', 'YAPE_MP', store);
+    rememberPayMethod('user-2', 'GATEWAY', store);
+    expect(lastPayMethod('user-1', store)).toBe('YAPE_MP');
+    expect(lastPayMethod('user-2', store)).toBe('GATEWAY');
+    expect(lastPayMethod(undefined, store)).toBeNull();
   });
 });

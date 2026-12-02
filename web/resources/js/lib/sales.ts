@@ -98,3 +98,49 @@ export function billingForCustomer(customer: {
     address: '',
   };
 }
+
+const LAST_PAY_STORAGE = 'syscon.checkout.last-pay';
+
+type PayStore = Pick<Storage, 'getItem' | 'setItem'>;
+const localStore = (): PayStore | null => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+const readPayMethods = (store: PayStore | null): Record<string, string> => {
+  try {
+    return (JSON.parse(store?.getItem(LAST_PAY_STORAGE) ?? '{}') as Record<string, string>) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * The payment method of the account's last purchase, so the next checkout starts with it marked.
+ * Nothing is marked for an account that has not bought yet.
+ */
+export function lastPayMethod(
+  userId: string | undefined,
+  store: PayStore | null = localStore(),
+): string | null {
+  return userId ? (readPayMethods(store)[userId] ?? null) : null;
+}
+
+export function rememberPayMethod(
+  userId: string | undefined,
+  method: string,
+  store: PayStore | null = localStore(),
+) {
+  if (!userId) return;
+  try {
+    store?.setItem(
+      LAST_PAY_STORAGE,
+      JSON.stringify({ ...readPayMethods(store), [userId]: method }),
+    );
+  } catch {
+    // Without storage the next checkout simply starts with nothing marked.
+  }
+}
