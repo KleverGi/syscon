@@ -12,6 +12,7 @@ import { emptyYape, validateYape, yapeToken } from '../lib/yape';
 import {
   billingFromProfile,
   billingPayload,
+  billingSummary,
   validateBilling,
   type BillingForm,
 } from '../lib/billing';
@@ -55,33 +56,23 @@ const methodCostText = (method: DeliveryMethod, cost: number | null) =>
   method === 'AGENCY' && cost !== null ? 'Pago en destino' : costText(cost);
 
 /**
- * One required section of the checkout. All of them are open at once, in order, and can be filled
- * in any order; the number turns into a check when the section is complete.
+ * One section of the checkout, all of them required and open in page order: a plain title and, on
+ * the right, an optional action such as "Modificar".
  */
 function Step({
-  number,
   title,
-  complete,
+  action,
   children,
 }: {
-  number: number;
   title: string;
-  complete: boolean;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section
-      className={`co-card co-step is-${complete ? 'done' : 'active'}`}
-      aria-label={`${number}. ${title} (obligatorio${complete ? ', completo' : ''})`}
-    >
+    <section className="co-card co-step" aria-label={title}>
       <div className="co-card-head">
-        <h2>
-          <span className="co-step-number" aria-hidden="true">
-            {complete ? '✓' : number}
-          </span>
-          {title}
-        </h2>
-        {!complete && <span className="co-required">Obligatorio</span>}
+        <h2>{title}</h2>
+        {action}
       </div>
       {children}
     </section>
@@ -126,6 +117,9 @@ export function Checkout() {
           ? 'YAPE'
           : 'MANUAL';
   const [yape, setYape] = useState(emptyYape);
+  // Billing and who picks up fold into one line once complete; "Modificar" opens them again.
+  const [editBilling, setEditBilling] = useState(false);
+  const [editContact, setEditContact] = useState(false);
   const [forms, setForms] = useState(() => initialForms(user));
   // The boleta comes selected; the customer can switch to a factura.
   const [type, setType] = useState<BillingForm['type']>('03');
@@ -174,7 +168,11 @@ export function Checkout() {
   const yapeErrors = pay === 'YAPE_MP' ? validateYape(yape) : {};
   const yapeInvalid = Object.keys(yapeErrors).length > 0;
   const invalid = billingInvalid || placeInvalid || contactInvalid || yapeInvalid;
+  // Typing keeps the section open until "Listo", so it never folds in the middle of a word.
+  const billingOpen = editBilling || billingInvalid;
+  const contactOpen = editContact || contactInvalid;
   const updateBilling = (patch: Partial<BillingForm>) => {
+    setEditBilling(true);
     edited.current = true;
     setForms((current) => ({ ...current, [type]: { ...current[type], ...patch } }));
   };
@@ -295,11 +293,7 @@ export function Checkout() {
           </Link>
         )}
 
-        <Step
-          number={1}
-          title="Forma de entrega"
-          complete={Boolean(options) && shipping !== null && !placeInvalid}
-        >
+        <Step title="Forma de entrega">
           {deliveryOptions.error ? (
             <ErrorBox
               message={`No pudimos cargar las opciones de entrega. ${deliveryOptions.error}`}
@@ -364,6 +358,18 @@ export function Checkout() {
                   )}
                 </div>
               </div>
+              <p className="co-place-note">
+                <span>
+                  {delivery.method === 'PICKUP'
+                    ? 'Te avisamos cuando tu pedido esté listo; lo retiras con tu DNI.'
+                    : 'Lo enviamos cuando se confirma el pago; el flete lo pagas al recoger en la agencia.'}
+                </span>
+                {shipping !== null && (
+                  <span className={shipping === 0 ? 'is-free' : undefined}>
+                    {methodCostText(delivery.method, shipping)}
+                  </span>
+                )}
+              </p>
               {delivery.method === 'AGENCY' && (
                 <DeliveryFields
                   form={delivery}
@@ -378,7 +384,7 @@ export function Checkout() {
           )}
         </Step>
 
-        <Step number={2} title="Medio de pago" complete={provider !== null && !yapeInvalid}>
+        <Step title="Medios de pago">
           <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
             {gateway && (
               <label className={`co-pay-option${pay === 'GATEWAY' ? ' is-active' : ''}`}>
@@ -392,9 +398,8 @@ export function Checkout() {
                   <PaymentLogo brand={gateway.provider} />
                 </span>
                 <span>
-                  <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
-                  <strong>{gateway.label.replace(/^Pagar con /, '')}</strong>
-                  <small>Tarjeta de crédito o débito, en la página segura de Mercado Pago.</small>
+                  <strong>Tarjeta de crédito o débito</strong>
+                  <small>Pagas en la página segura de Mercado Pago.</small>
                 </span>
               </label>
             )}
@@ -410,11 +415,19 @@ export function Checkout() {
                   <PaymentLogo brand="YAPE" />
                 </span>
                 <span>
-                  <em className="co-badge">SE CONFIRMA AL INSTANTE</em>
                   <strong>Yape</strong>
                   <small>Con tu celular y el código de aprobación de tu app Yape.</small>
                 </span>
               </label>
+            )}
+            {yapeKey && pay === 'YAPE_MP' && (
+              <div className="co-pay-detail">
+                <YapeFields
+                  form={yape}
+                  errors={showErrors ? yapeErrors : {}}
+                  onChange={(patch) => setYape((current) => ({ ...current, ...patch }))}
+                />
+              </div>
             )}
             {manual &&
               manualMethods.map(({ value }) => (
@@ -433,13 +446,6 @@ export function Checkout() {
                 </label>
               ))}
           </div>
-          {pay === 'YAPE_MP' && (
-            <YapeFields
-              form={yape}
-              errors={showErrors ? yapeErrors : {}}
-              onChange={(patch) => setYape((current) => ({ ...current, ...patch }))}
-            />
-          )}
           {pay !== null && pay !== 'GATEWAY' && pay !== 'YAPE_MP' && (
             <p className="co-note">
               Al finalizar te mostramos los datos para pagar. Envías tu número de operación y la
@@ -459,39 +465,87 @@ export function Checkout() {
           )}
         </Step>
 
-        <Step number={3} title="Datos de facturación" complete={!billingInvalid}>
-          <p className="co-note">
-            Los usamos para emitir tu comprobante electrónico. Quedan guardados para tus próximas
-            compras y puedes cambiarlos cuando quieras.
-          </p>
-          <BillingFields
-            type={type}
-            form={billing}
-            errors={showErrors ? billingErrors : {}}
-            onType={(value) => {
-              edited.current = true;
-              setType(value);
-            }}
-            onChange={updateBilling}
-          />
+        <Step
+          title="Facturación"
+          action={
+            billingOpen ? (
+              !billingInvalid && (
+                <button type="button" className="co-link" onClick={() => setEditBilling(false)}>
+                  Listo
+                </button>
+              )
+            ) : (
+              <button type="button" className="co-link" onClick={() => setEditBilling(true)}>
+                Modificar
+              </button>
+            )
+          }
+        >
+          {billingOpen ? (
+            <>
+              <p className="co-note">
+                Los usamos para emitir tu comprobante electrónico. Quedan guardados para tus
+                próximas compras.
+              </p>
+              <BillingFields
+                type={type}
+                form={billing}
+                errors={showErrors ? billingErrors : {}}
+                onType={(value) => {
+                  setEditBilling(true);
+                  edited.current = true;
+                  setType(value);
+                }}
+                onChange={updateBilling}
+              />
+            </>
+          ) : (
+            <p className="co-summary-line">{billingSummary(billing)}</p>
+          )}
         </Step>
 
         <Step
-          number={4}
           title={delivery.method === 'AGENCY' ? 'Quién recoge' : 'Quién retira'}
-          complete={!contactInvalid}
+          action={
+            contactOpen ? (
+              !contactInvalid && (
+                <button type="button" className="co-link" onClick={() => setEditContact(false)}>
+                  Listo
+                </button>
+              )
+            ) : (
+              <button type="button" className="co-link" onClick={() => setEditContact(true)}>
+                Modificar
+              </button>
+            )
+          }
         >
-          <DeliveryFields
-            form={delivery}
-            options={options}
-            errors={showErrors ? split.contact : {}}
-            onChange={updateDelivery}
-            showMethod={false}
-            part="contact"
-          />
-          <p className="co-note">
-            Lo guardamos para tus próximas compras; puedes cambiarlo cuando quieras.
-          </p>
+          {contactOpen ? (
+            <>
+              <DeliveryFields
+                form={delivery}
+                options={options}
+                errors={showErrors ? split.contact : {}}
+                onChange={(patch) => {
+                  setEditContact(true);
+                  updateDelivery(patch);
+                }}
+                showMethod={false}
+                part="contact"
+              />
+              <p className="co-note">Lo guardamos para tus próximas compras.</p>
+            </>
+          ) : (
+            <p className="co-summary-line">
+              {[
+                delivery.contactName.trim(),
+                `DNI ${delivery.recipientDocument.trim()}`,
+                delivery.contactPhone.trim(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
         </Step>
         {error && <ErrorBox message={error} />}
       </div>
