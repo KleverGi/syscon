@@ -23,6 +23,7 @@ import {
   deliveryCost,
   deliveryFromProfile,
   deliveryPayload,
+  emptyCartWhenPaid,
   forgetCheckoutAttempt,
   splitDeliveryErrors,
   validateDelivery,
@@ -122,13 +123,15 @@ export function Checkout() {
   // Yape: its own screen asks for the phone and approval code; "Continuar" keeps them here and
   // brings the customer back to the purchase, where "Pagar y finalizar" charges them.
   const [yape, setYape] = useState<YapeForm | null>(null);
-  const [yapeScreen, setYapeScreen] = useState<{ open: boolean; error: string; phone: string }>({
-    open: false,
-    error: '',
-    phone: '',
-  });
-  const openYape = (error = '') => {
-    setYapeScreen({ open: true, error, phone: yape?.phone ?? yapeScreen.phone });
+  const [yapeScreen, setYapeScreen] = useState<{
+    open: boolean;
+    error: string;
+    blocked: boolean;
+    phone: string;
+  }>({ open: false, error: '', blocked: false, phone: '' });
+  /** @param blocked Too many rejections: the screen explains it and only offers another way. */
+  const openYape = (error = '', blocked = false) => {
+    setYapeScreen({ open: true, error, blocked, phone: yape?.phone ?? yapeScreen.phone });
     window.scrollTo({ top: 0 });
   };
   // Billing and who picks up fold into one line once complete; "Modificar" opens them again.
@@ -226,41 +229,43 @@ export function Checkout() {
       billing: billingPayload(billing),
       delivery: deliveryPayload(delivery),
     };
-    try {
-      // A retry of this same purchase reuses the key, so it cannot create a second order.
-      const order = await api.createOrder({
-        ...payload,
-        idempotencyKey: checkoutAttemptKey(payload),
-      });
+    // Paid: the purchase is done, so the attempt and the cart are cleared.
+    const finish = () => {
       forgetCheckoutAttempt();
       if (!buyNow) clear();
-      // If opening the payment fails, the purchase page offers to pay again.
-      let payment: Payment | null = null;
-      try {
-        payment = await api.createPayment(order.id, provider);
-      } catch {
-        payment = null;
-      }
+    };
+    try {
+      // Until it is paid, retrying (another Yape code, back from Mercado Pago) reuses the same
+      // purchase; if it already expired or was cancelled, a new one starts.
+      const order = await api
+        .createOrder({ ...payload, idempotencyKey: checkoutAttemptKey(payload) })
+        .then((existing) => {
+          if (existing.status === 'PAYMENT_PENDING') return existing;
+          forgetCheckoutAttempt();
+          return api.createOrder({ ...payload, idempotencyKey: checkoutAttemptKey(payload) });
+        });
+      const payment: Payment = await api.createPayment(order.id, provider);
       if (pay === 'YAPE_MP') {
-        // Charged at once. If Yape rejects it, the Yape screen of this purchase asks for a new code.
         try {
-          if (!payment) throw new Error('No pudimos iniciar el pago con Yape. Intenta de nuevo.');
           await api.payWithYape(payment.id, token);
-          navigate(`/pedido/${order.id}?nuevo=1`);
         } catch (e) {
-          navigate(`/pagar/yape/${order.id}`, {
-            state: {
-              error: (e as Error).message,
-              blocked: e instanceof ApiError && e.status === 429,
-            },
-          });
+          // Yape said no: back to the Yape screen, the checkout keeps the cart and every field.
+          setYape(null);
+          setBusy(false);
+          openYape((e as Error).message, e instanceof ApiError && e.status === 429);
+          return;
         }
+        finish();
+        navigate(`/pedido/${order.id}?nuevo=1`);
         return;
       }
-      if (provider !== 'MANUAL' && payment?.paymentUrl) {
+      if (provider !== 'MANUAL' && payment.paymentUrl) {
+        // The cart is emptied when Mercado Pago confirms the payment, not before.
+        if (!buyNow) emptyCartWhenPaid(order.id);
         window.location.assign(payment.paymentUrl);
         return;
       }
+      finish();
       navigate(`/pedido/${order.id}?nuevo=1`, {
         state: { payment, method: pay !== 'GATEWAY' ? pay : undefined },
       });
@@ -290,16 +295,17 @@ export function Checkout() {
       <div className="container yape-page">
         <YapeRejected
           busy={busy}
+          blocked={yapeScreen.blocked ? yapeScreen.error : ''}
           onPay={(form) => {
             setYape(form);
-            setYapeScreen({ open: false, error: '', phone: form.phone });
+            setYapeScreen({ open: false, error: '', blocked: false, phone: form.phone });
             void submit(form);
           }}
           onOther={() => {
             // Back to the purchase with the card chosen.
             setYape(null);
             setChoice('GATEWAY');
-            setYapeScreen({ open: false, error: '', phone: yapeScreen.phone });
+            setYapeScreen({ open: false, error: '', blocked: false, phone: yapeScreen.phone });
           }}
         />
       </div>
@@ -314,7 +320,7 @@ export function Checkout() {
             onContinue={(form) => {
               setYape(form);
               setChoice('YAPE_MP');
-              setYapeScreen({ open: false, error: '', phone: form.phone });
+              setYapeScreen({ open: false, error: '', blocked: false, phone: form.phone });
             }}
           />
         </div>
@@ -627,7 +633,9 @@ export function Checkout() {
           </div>
         </dl>
         <div className="co-total">
-          <span>Total</span>
+          <span>
+            Total <small>(incluye IGV)</small>
+          </span>
           <strong>{money(subtotal + (shipping ?? 0))}</strong>
         </div>
         {showErrors && invalid && (

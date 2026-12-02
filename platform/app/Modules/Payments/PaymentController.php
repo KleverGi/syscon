@@ -114,7 +114,7 @@ class PaymentController
         }
         if ($charge['status'] === 'rejected') {
             $this->orders->record($order->id, $r->user()->id, 'PAYMENT_REJECTED', null, null, $charge['id'] !== '' ? 'MP-'.$charge['id'] : null);
-            $this->yapeRejected($r->user()->id, $order->id, $p->id, $charge['statusDetail'], $orderKey, $accountKey);
+            $this->yapeRejected($r->user()->id, $order->id, $p->id, $charge['statusDetail'], $charge['message'], $orderKey, $accountKey);
             abort(422, MercadoPago::yapeRejection($charge['statusDetail']));
         }
         if ($charge['status'] === 'approved') {
@@ -249,11 +249,12 @@ class PaymentController
      * Cuenta el rechazo para los límites y lo deja en el log con su motivo (sin celular ni código). Al
      * llegar al límite de la cuenta avisa por n8n: puede ser alguien probando Yapes ajenos.
      */
-    private function yapeRejected(string $userId, string $orderId, string $paymentId, string $detail, string $orderKey, string $accountKey): void
+    private function yapeRejected(string $userId, string $orderId, string $paymentId, string $detail, string $message, string $orderKey, string $accountKey): void
     {
         RateLimiter::hit($orderKey, 3600);
         $count = RateLimiter::hit($accountKey, 3600);
-        Log::warning('Pago con Yape rechazado', ['customer' => $userId, 'order' => $orderId, 'payment' => $paymentId, 'detail' => $detail, 'rejections_last_hour' => $count]);
+        Log::warning('Pago con Yape rechazado', ['customer' => $userId, 'order' => $orderId, 'payment' => $paymentId, 'detail' => $detail,
+            'message' => $message, 'rejections_last_hour' => $count]);
         if ($count === MercadoPago::YAPE_REJECTIONS_PER_ACCOUNT) {
             app(N8n::class)->emit('payment.alert', 'yape-rechazos:'.$userId.':'.now()->format('YmdH'), [
                 'type' => 'yape_rejections', 'customerId' => $userId, 'email' => DB::table('users')->where('id', $userId)->value('email'),

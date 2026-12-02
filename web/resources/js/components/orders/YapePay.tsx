@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { PaymentLogo } from '../checkout/PaymentLogo';
 import { YapeFields } from '../checkout/YapeFields';
-import { emptyYape, validateYape, yapeToken, type YapeForm } from '../../lib/yape';
-import { api, ApiError } from '../../services/api';
+import { emptyYape, validateYape, type YapeForm } from '../../lib/yape';
 import { ErrorBox } from '../../ui';
 
 /**
@@ -110,69 +109,5 @@ export function YapeRejected({
         Pagar de otra forma
       </button>
     </div>
-  );
-}
-
-/**
- * Pays an existing purchase with Yape (the purchase page, or a retry after a rejected code): the
- * data is charged as soon as the customer presses "Continuar".
- */
-export function YapePay({
-  orderId,
-  publicKey,
-  initialError = '',
-  initialBlocked = false,
-  onPaid,
-  onOther,
-}: {
-  orderId: string;
-  publicKey: string;
-  initialError?: string;
-  /** The error came from the rejection limit (HTTP 429). */
-  initialBlocked?: boolean;
-  onPaid: () => void;
-  /** "Pagar de otra forma" after a rejection. */
-  onOther: () => void;
-}) {
-  const [error, setError] = useState(initialError);
-  const [blocked, setBlocked] = useState(initialBlocked ? initialError : '');
-  const [busy, setBusy] = useState(false);
-  // A used or rejected code cannot be sent again: a new screen starts with the phone only.
-  const [attempt, setAttempt] = useState({ key: 0, form: emptyYape });
-
-  const pay = async (form: YapeForm) => {
-    setBusy(true);
-    try {
-      const token = await yapeToken(publicKey, form);
-      const payment = await api.createPayment(orderId, 'YAPE');
-      await api.payWithYape(payment.id, token);
-      onPaid();
-    } catch (e) {
-      setError((e as Error).message);
-      if (e instanceof ApiError && e.status === 429) setBlocked(e.message);
-      setAttempt((current) => ({ key: current.key + 1, form: { ...form, otp: '' } }));
-      setBusy(false);
-    }
-  };
-
-  // After a rejection, the model screen: try again with a new code or pay another way.
-  if (error)
-    return (
-      <YapeRejected
-        key={attempt.key}
-        busy={busy}
-        blocked={blocked}
-        onPay={(form) => void pay(form)}
-        onOther={onOther}
-      />
-    );
-  return (
-    <YapeScreen
-      key={attempt.key}
-      initial={attempt.form}
-      error={error}
-      busy={busy}
-      onContinue={(form) => void pay(form)}
-    />
   );
 }

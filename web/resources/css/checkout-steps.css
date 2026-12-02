@@ -488,3 +488,10 @@
   border-color: #d5dae1;
   background: #f0f2f5;
 }
+
+/* "Total (incluye IGV)": the price shown is final, taxes included (Ley 29571). */
+.co-total small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--syscon-text-secondary);
+}

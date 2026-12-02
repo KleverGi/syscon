@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { InfoRows } from '../components/cart/OrderSummary';
 import { PageHero, PageSection } from '../components/layout/PageHero';
 import { BILLABLE, OrderDocuments } from '../components/orders/OrderDocuments';
@@ -7,11 +7,10 @@ import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
-import { yapeAllows } from '../lib/yape';
 import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
-import { deliveryRows } from '../lib/delivery';
+import { deliveryRows, forgetCheckoutAttempt, takeCartToEmpty } from '../lib/delivery';
 import {
   customerOrderHint,
   formatDateTime,
@@ -22,7 +21,7 @@ import {
 import { api } from '../services/api';
 import { REVIEWABLE_STATUSES } from '../lib/engagement';
 import { gatewayReturnNotice, onlineGateway, type OnlineGateway } from '../lib/sales';
-import { money } from '../state';
+import { money, useShop } from '../state';
 import type { Payment } from '../types';
 import { useData, ErrorBox, Loading } from '../ui';
 
@@ -57,6 +56,14 @@ export function OrderPage() {
   const [busy, setBusy] = useState(false);
   const methods = useData(api.paymentMethods);
   const [returned, setReturned] = useState<ReturnType<typeof gatewayReturnNotice> | null>(null);
+  const { clear } = useShop();
+  // Paid after Mercado Pago's page: now the cart of that purchase is emptied.
+  useEffect(() => {
+    if (data && data.status !== 'PAYMENT_PENDING' && takeCartToEmpty(id)) {
+      clear();
+      forgetCheckoutAttempt();
+    }
+  }, [data, id, clear]);
 
   // Back from the gateway: success is shown only once the backend reports the order as paid.
   useEffect(() => {
@@ -96,6 +103,11 @@ export function OrderPage() {
       setBusy(false);
     }
   };
+
+  // Not paid (and not still confirming a return from Mercado Pago): there is no "purchase to pay"
+  // page; the checkout, with the cart and the summary, is where the customer pays.
+  if (data?.status === 'PAYMENT_PENDING' && (!fromGateway || returned))
+    return <Navigate to="/checkout" replace />;
 
   return (
     <>
@@ -248,14 +260,6 @@ export function OrderPage() {
                         ` Si no pagas antes del ${formatDateTime(data.expiresAt)}, el pedido vence.`}
                     </p>
                   )}
-                  {yapeKey &&
-                    !data.manualPayment &&
-                    !data.unavailable?.length &&
-                    yapeAllows(Number(data.total)) && (
-                      <Link className="flow-button" to={`/pagar/yape/${data.id}`}>
-                        Pagar con Yape
-                      </Link>
-                    )}
                   {payError && <ErrorBox message={payError} />}
                   {gateway && !data.unavailable?.length && (
                     <button

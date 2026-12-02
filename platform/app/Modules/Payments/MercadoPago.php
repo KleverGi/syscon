@@ -134,7 +134,7 @@ class MercadoPago
      * El token sirve una sola vez, así que la clave de idempotencia lo incluye: reintentar la misma
      * petición no cobra dos veces y un código nuevo es un intento nuevo.
      *
-     * @return array{id: string, status: string, statusDetail: string}
+     * @return array{id: string, status: string, statusDetail: string, message: string}
      *
      * @throws PaymentGatewayUnavailable
      */
@@ -162,12 +162,14 @@ class MercadoPago
         if (! $response->successful() || $id === null) {
             // 4xx con causa (token vencido o inválido): es un rechazo que el cliente puede corregir.
             if ($response->status() >= 400 && $response->status() < 500) {
-                return ['id' => '', 'status' => 'rejected', 'statusDetail' => (string) ($response->json('cause.0.code') ?? $response->json('message', 'invalid'))];
+                // El código solo no basta (2072 significa cosas distintas según el país): se guarda también el texto.
+                return ['id' => '', 'status' => 'rejected', 'statusDetail' => (string) ($response->json('cause.0.code') ?? $response->json('message', 'invalid')),
+                    'message' => trim((string) ($response->json('cause.0.description') ?? '').' / '.(string) $response->json('message', ''), ' /')];
             }
             throw new PaymentGatewayUnavailable('Mercado Pago respondió '.$response->status().' al cobrar con Yape.');
         }
 
-        return ['id' => (string) $id, 'status' => (string) $response->json('status'), 'statusDetail' => (string) $response->json('status_detail')];
+        return ['id' => (string) $id, 'status' => (string) $response->json('status'), 'statusDetail' => (string) $response->json('status_detail'), 'message' => ''];
     }
 
     /** Lo que ve el cliente cuando Yape rechaza el pago, según el motivo que da Mercado Pago. */

@@ -219,3 +219,28 @@ export function forgetCheckoutAttempt(store: KeyStore | null = sessionStore()) {
     // Nothing to clean up.
   }
 }
+
+const PAID_CART_STORAGE = 'syscon.checkout.cart-after-pay';
+
+/**
+ * The cart stays as it is until the purchase is paid: if the customer comes back from Mercado Pago
+ * without paying, the checkout still has everything. This remembers which purchase empties it.
+ */
+export function emptyCartWhenPaid(orderId: string, store: KeyStore | null = sessionStore()) {
+  try {
+    store?.setItem(PAID_CART_STORAGE, orderId);
+  } catch {
+    // Without storage the cart simply stays; the customer can empty it.
+  }
+}
+
+/** True once, for the purchase that was waiting to empty the cart. */
+export function takeCartToEmpty(orderId: string, store: KeyStore | null = sessionStore()) {
+  try {
+    if (store?.getItem(PAID_CART_STORAGE) !== orderId) return false;
+    store.removeItem(PAID_CART_STORAGE);
+    return true;
+  } catch {
+    return false;
+  }
+}

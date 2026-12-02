@@ -7,7 +7,9 @@ import {
   splitDeliveryErrors,
   deliveryPayload,
   deliveryRows,
+  emptyCartWhenPaid,
   forgetCheckoutAttempt,
+  takeCartToEmpty,
   validateDelivery,
   type DeliveryForm,
 } from './delivery';
@@ -208,5 +210,24 @@ describe('envío a provincia por agencia', () => {
       'DNI de quien recoge',
     ]);
     expect(rows[2].value).toContain('flete pagado en destino');
+  });
+});
+
+describe('emptyCartWhenPaid / takeCartToEmpty', () => {
+  const memory = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    };
+  };
+
+  it('empties the cart once, only for the purchase that was sent to pay', () => {
+    const store = memory();
+    emptyCartWhenPaid('order-1', store);
+    expect(takeCartToEmpty('order-2', store)).toBe(false);
+    expect(takeCartToEmpty('order-1', store)).toBe(true);
+    expect(takeCartToEmpty('order-1', store)).toBe(false);
   });
 });
