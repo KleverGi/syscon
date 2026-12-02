@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['jwt' => JwtAuthenticate::class, 'permission' => Permission::class, 'internal' => InternalToken::class]);
         $middleware->appendToGroup('api', ApiAudit::class);
+        // The JWT identifies the customer before any rate limit runs: limits count per customer, not per
+        // IP (the store calls this API from its own server, so every customer would share one IP).
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, JwtAuthenticate::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $r) => $r->is('api/*') || $r->expectsJson());

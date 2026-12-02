@@ -73,7 +73,8 @@ Route::middleware('jwt')->group(function () {
     });
     Route::get('lookup/ruc/{ruc}', [LookupController::class, 'ruc'])->middleware('throttle:30,1')->where('ruc', '[0-9]{11}');
     Route::get('orders', [OrderController::class, 'index']);
-    Route::post('orders', [OrderController::class, 'store']);
+    // Una persona crea pocas compras por minuto; un bot, cientos: se corta en 10.
+    Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1');
     Route::get('orders/{id}', [OrderController::class, 'show'])->whereUuid('id');
     // Comprobantes del cliente: solo los aceptados de sus propios pedidos.
     Route::get('orders/{id}/invoices', [InvoiceController::class, 'ofOrder'])->whereUuid('id');

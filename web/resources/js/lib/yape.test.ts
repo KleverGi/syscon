@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateYape } from './yape';
+import { validateYape, yapeAllows } from './yape';
 
 describe('validateYape', () => {
   it('accepts a Peruvian mobile number and a 6-digit code, spaces allowed', () => {
@@ -14,5 +14,13 @@ describe('validateYape', () => {
   it('asks for the 6 digits of the approval code', () => {
     expect(validateYape({ phone: '987654321', otp: '12345' }).otp).toBeTruthy();
     expect(validateYape({ phone: '987654321', otp: '' }).otp).toBeTruthy();
+  });
+});
+
+describe('yapeAllows', () => {
+  it('takes purchases up to S/ 2000, not above', () => {
+    expect(yapeAllows(1)).toBe(true);
+    expect(yapeAllows(2000)).toBe(true);
+    expect(yapeAllows(2000.01)).toBe(false);
   });
 });

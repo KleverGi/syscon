@@ -6,7 +6,7 @@ import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
 import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
 import { YapeRejected, YapeScreen } from '../components/orders/YapePay';
-import { emptyYape, yapeToken, type YapeForm } from '../lib/yape';
+import { emptyYape, yapeAllows, yapeToken, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
 import { manualMethods, onlineGateway, type ManualMethod } from '../lib/sales';
 import {
@@ -28,7 +28,7 @@ import {
   validateDelivery,
   type DeliveryForm,
 } from '../lib/delivery';
-import { api } from '../services/api';
+import { api, ApiError } from '../services/api';
 import { money, useShop } from '../state';
 import type { CartLine, DeliveryMethod, DeliveryOptions, Payment, Profile } from '../types';
 import { ErrorBox, useData } from '../ui';
@@ -100,10 +100,12 @@ export function Checkout() {
   const yapeKey = methods.data?.gateways.includes('YAPE')
     ? (methods.data.mercadoPagoPublicKey ?? null)
     : null;
+  // Above S/ 2000 Yape is shown greyed out and cannot be chosen (the platform refuses it too).
+  const yapeOverLimit = !yapeAllows(cartTotal(cart));
   // Yape first and chosen by default, then the card; the order of the list on screen.
   const [choice, setChoice] = useState<PayChoice>('YAPE_MP');
   const available: PayChoice[] = [
-    ...(yapeKey ? (['YAPE_MP'] as const) : []),
+    ...(yapeKey && !yapeOverLimit ? (['YAPE_MP'] as const) : []),
     ...(gateway ? (['GATEWAY'] as const) : []),
     ...(manual ? manualMethods.map(({ value }) => value) : []),
   ];
@@ -246,7 +248,12 @@ export function Checkout() {
           await api.payWithYape(payment.id, token);
           navigate(`/pedido/${order.id}?nuevo=1`);
         } catch (e) {
-          navigate(`/pagar/yape/${order.id}`, { state: { error: (e as Error).message } });
+          navigate(`/pagar/yape/${order.id}`, {
+            state: {
+              error: (e as Error).message,
+              blocked: e instanceof ApiError && e.status === 429,
+            },
+          });
         }
         return;
       }
@@ -438,18 +445,24 @@ export function Checkout() {
         <Step title="Medios de pago">
           <div className="co-pay" role="radiogroup" aria-label="Medio de pago">
             {yapeKey && (
-              <label className={`co-pay-option${pay === 'YAPE_MP' ? ' is-active' : ''}`}>
+              <label
+                className={`co-pay-option${pay === 'YAPE_MP' ? ' is-active' : ''}${yapeOverLimit ? ' is-disabled' : ''}`}
+              >
                 <input
                   type="radio"
                   name="pay"
                   checked={pay === 'YAPE_MP'}
+                  disabled={yapeOverLimit}
                   onChange={() => setChoice('YAPE_MP')}
                 />
                 <span className="co-radio" aria-hidden="true" />
                 <span className="co-pay-icon">
                   <PaymentLogo brand="YAPE" />
                 </span>
-                <strong>Yape</strong>
+                <span className="co-pay-name">
+                  <strong>Yape</strong>
+                  {yapeOverLimit && <small>Disponible para compras de hasta S/ 2,000</small>}
+                </span>
               </label>
             )}
             {yapeKey && pay === 'YAPE_MP' && yape && (

@@ -9,6 +9,11 @@ export type YapeErrors = Partial<Record<keyof YapeForm, string>>;
 
 export const emptyYape: YapeForm = { phone: '', otp: '' };
 
+/** Yape does not take payments above S/ 2000 (the highest limit a customer can set in the app). */
+export const YAPE_MAX_AMOUNT = 2000;
+
+export const yapeAllows = (total: number) => total <= YAPE_MAX_AMOUNT;
+
 /** Only digits: "987 654 321" is accepted as typed. */
 const digits = (text: string) => text.replace(/\D/g, '');
 

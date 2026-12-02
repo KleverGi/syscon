@@ -32,6 +32,9 @@ _Actualizado: 01/12/2026_
 - [ ] Revisar cuántas cuentas SUPERADMIN hay en MySQL y dejar una sola con `php artisan users:superadmin <correo> --reemplazar`.
 
 ### Otros
+- [ ] **Quitar las credenciales reales de Yape de EC2** después de la prueba de S/ 1: `backups/clave-yape.sh quitar` (y devolver el sol desde Mercado Pago).
+- [ ] **Aviso de abuso en Telegram**: la plataforma ya envía el evento `payment.alert` a n8n cuando una cuenta llega a 5 rechazos de Yape en una hora; falta agregar esa rama ("Según el evento" → mensaje) en el flujo de n8n (revisar también si la prueba de n8n Cloud sigue activa).
+- [ ] **Límites por IP en login y registro**: la plataforma recibe las peticiones desde el servidor de la tienda, así que esos límites (10 por minuto) cuentan para todos los visitantes juntos. Reenviar la IP real del visitante desde `web/` y confiar en ella en `platform/`.
 - [ ] Local: hay dos superadministradores (`admin@example.com` y `qa-superadmin@syscon.test`); falta elegir cuál queda. `admin@example.com` no inicia sesión (se decidió no cambiar `ADMIN_PASSWORD`).
 - [ ] Después de la demo: limpiar pedidos y pagos de prueba de MySQL y restaurar el stock.
 - [ ] Ingreso con Google en la demo: en Google Cloud Console, agregar el dominio de la tienda de la demo a los **orígenes de JavaScript autorizados** del cliente OAuth (si no, el botón de Google falla solo en la demo).
@@ -87,3 +90,4 @@ _Actualizado: 01/12/2026_
 - **Venta directa (27/11)**: tres pasos en una pantalla (productos, cliente y comprobante —boleta, factura o sin comprobante— y pago); solo "Cobrar" cobra; ticket de venta.
 - **Retiros para uso interno (26–27/11)**: productos del catálogo y útiles internos (categoría "Útiles internos", SKU `UTI-NNN`, no se publican); revisión antes de confirmar; lo retirado no se vende ni se factura.
 - **Pagos solo con Mercado Pago (01/12)**: Yape directo por Checkout API (token en el navegador con MercadoPago.js, cobro inmediato en `/v1/payments`, webhook compartido con Checkout Pro); Checkout Pro sin medios que se pagan después (PagoEfectivo `atm`, PayCash `ticket`); pago manual con captura apagado.
+- **Protección contra abuso (02/12)**: máximo 10 compras por minuto por cliente; Yape solo hasta S/ 2000 (en gris por encima); 3 rechazos de Yape por compra y 5 por cuenta en una hora, con registro del motivo y aviso `payment.alert` a n8n; los límites de la plataforma cuentan por cliente (el JWT se valida antes).

@@ -253,3 +253,15 @@
     align-self: stretch;
   }
 }
+
+.yape-rejected-note {
+  max-width: 460px;
+  margin: 14px auto 0;
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+}
+.yape-rejected-head p.yape-rejected-note {
+  margin: 14px auto 0;
+  font-size: 14px;
+  color: var(--syscon-text-secondary);
+}

@@ -53,7 +53,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/admin/complaints/{id}/respond', [ComplaintGatewayController::class, 'respond'])->whereUuid('id');
     Route::get('/delivery-options', [OrderGatewayController::class, 'deliveryOptions']);
     Route::get('/lookup/ruc/{ruc}', [OrderGatewayController::class, 'ruc'])->where('ruc', '[0-9]{11}');
-    Route::match(['get', 'post'], '/orders', [OrderGatewayController::class, 'orders']);
+    Route::match(['get', 'post'], '/orders', [OrderGatewayController::class, 'orders'])->middleware('throttle:30,1');
     Route::get('/orders/{id}', [OrderGatewayController::class, 'order'])->whereUuid('id');
     Route::get('/orders/{id}/invoices', [OrderGatewayController::class, 'invoices'])->whereUuid('id');
     Route::get('/orders/{id}/invoices/{invoice}/{format}', [OrderGatewayController::class, 'invoiceFile'])->whereUuid(['id', 'invoice'])->whereIn('format', ['pdf', 'xml', 'cdr']);

@@ -27,6 +27,22 @@ class MercadoPago
      */
     public const EXCLUDED_PAYMENT_TYPES = ['atm', 'ticket'];
 
+    /** Yape no acepta pagos de más de S/ 2000 (el tope más alto que el cliente puede fijar en su app). */
+    public const YAPE_MAX_AMOUNT = '2000.00';
+
+    /**
+     * Rechazos de Yape antes de cortar: por compra y por cuenta en una hora. Muchos rechazos seguidos
+     * son la firma de alguien probando Yapes ajenos, y Mercado Pago puede penalizar a la tienda por eso.
+     */
+    public const YAPE_REJECTIONS_PER_ORDER = 3;
+
+    public const YAPE_REJECTIONS_PER_ACCOUNT = 5;
+
+    public static function yapeAllows(string $amount): bool
+    {
+        return bccomp(bcadd($amount, '0', 2), self::YAPE_MAX_AMOUNT, 2) <= 0;
+    }
+
     public static function enabled(): bool
     {
         return self::token() !== '';

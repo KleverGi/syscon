@@ -465,3 +465,26 @@
     margin-left: 0;
   }
 }
+
+/* Yape above S/ 2000: greyed out, cannot be chosen. */
+.co-pay-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.co-pay-name small {
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.co-pay-option.is-disabled {
+  cursor: not-allowed;
+}
+.co-pay-option.is-disabled .co-pay-icon,
+.co-pay-option.is-disabled strong {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.co-pay-option.is-disabled .co-radio {
+  border-color: #d5dae1;
+  background: #f0f2f5;
+}

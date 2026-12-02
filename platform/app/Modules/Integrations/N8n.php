@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
  */
 class N8n
 {
-    public const EVENTS = ['order.created', 'order.paid', 'invoice.accepted', 'complaint.created', 'test.ping'];
+    /** payment.alert: muchos pagos rechazados de una misma cuenta (posible abuso). */
+    public const EVENTS = ['order.created', 'order.paid', 'invoice.accepted', 'complaint.created', 'payment.alert', 'test.ping'];
 
     public const MAX_ATTEMPTS = 6;
 

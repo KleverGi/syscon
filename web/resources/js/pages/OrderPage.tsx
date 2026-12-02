@@ -7,6 +7,7 @@ import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
+import { yapeAllows } from '../lib/yape';
 import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
@@ -247,11 +248,14 @@ export function OrderPage() {
                         ` Si no pagas antes del ${formatDateTime(data.expiresAt)}, el pedido vence.`}
                     </p>
                   )}
-                  {yapeKey && !data.manualPayment && !data.unavailable?.length && (
-                    <Link className="flow-button" to={`/pagar/yape/${data.id}`}>
-                      Pagar con Yape
-                    </Link>
-                  )}
+                  {yapeKey &&
+                    !data.manualPayment &&
+                    !data.unavailable?.length &&
+                    yapeAllows(Number(data.total)) && (
+                      <Link className="flow-button" to={`/pagar/yape/${data.id}`}>
+                        Pagar con Yape
+                      </Link>
+                    )}
                   {payError && <ErrorBox message={payError} />}
                   {gateway && !data.unavailable?.length && (
                     <button
