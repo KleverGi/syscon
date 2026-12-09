@@ -23,6 +23,8 @@ class AuthGatewayController extends GatewayController
             // The form says "Al continuar, acepto los Términos…", so the request must carry that acceptance.
             'termsAccepted' => 'accepted',
         ]);
+        // Same "No soy un robot" pass as the sign-in: stops accounts created in bulk by scripts.
+        if ($error = $this->requireCaptcha()) return $error;
         // The document is asked at checkout, where it is needed for the receipt.
         $data['contactConsent'] = (bool) ($data['contactConsent'] ?? false);
         $data['termsAccepted'] = true;

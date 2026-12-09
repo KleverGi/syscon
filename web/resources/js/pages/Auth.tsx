@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LoginFlow } from '../components/auth/LoginFlow';
 import { SignUpFlow } from '../components/auth/SignUpFlow';
@@ -19,6 +19,9 @@ export function Auth({ register = false }: { register?: boolean }) {
   const [created, setCreated] = useState(false);
   const [takenEmail, setTakenEmail] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  // Sign-up token already accepted by Google: a second try (e.g. after "e-mail taken") reuses
+  // the session pass instead of sending a spent token again.
+  const verifiedCaptcha = useRef('');
 
   // Confirm the new session before leaving: reloadUser() alone swallows errors, which
   // would send the visitor straight back to this form without explanation.
@@ -56,14 +59,30 @@ export function Auth({ register = false }: { register?: boolean }) {
       const { created: isNew } = await api.googleLogin(credential);
       await finish(Boolean(isNew));
     });
-  const signUp = (profile: SignUp) =>
+  const signUp = (profile: SignUp, captcha: string) =>
     void run(async () => {
       setTakenEmail(null);
+      // A new or renewed "No soy un robot" token is checked first; the session pass then
+      // covers the sign-up and the sign-in right after it.
+      if (captcha && captcha !== verifiedCaptcha.current) {
+        try {
+          await api.captcha(captcha);
+          verifiedCaptcha.current = captcha;
+        } catch (e) {
+          setCaptchaReset((n) => n + 1);
+          throw e;
+        }
+      }
       try {
         await api.register(profile);
       } catch (e) {
         // 409: an account already uses this e-mail; the form explains it next to the field.
         if (e instanceof ApiError && e.status === 409) return setTakenEmail(profile.email);
+        // 428: the check expired or ran out of tries; the form asks for a new one.
+        if (e instanceof ApiError && e.status === 428) {
+          verifiedCaptcha.current = '';
+          setCaptchaReset((n) => n + 1);
+        }
         throw e;
       }
       await api.login(profile.email, profile.password);
@@ -80,6 +99,7 @@ export function Auth({ register = false }: { register?: boolean }) {
       error={error}
       takenEmail={takenEmail}
       created={created}
+      captchaReset={captchaReset}
       onSubmit={signUp}
       onGoogle={withGoogle}
       onContinue={onContinue}

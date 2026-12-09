@@ -9,6 +9,7 @@ import type { SignUp } from '../../types';
 import { AccountCreated } from './AccountCreated';
 import { AuthFooter } from './AuthLayout';
 import { GoogleButton, googleClientId } from './GoogleButton';
+import { Recaptcha, recaptchaSiteKey } from './Recaptcha';
 import '../../../css/auth.css';
 
 /** Shell of the sign-up pages: brand band with the title and a centered card over it. */
@@ -92,6 +93,7 @@ export function SignUpFlow({
   error,
   takenEmail,
   created,
+  captchaReset,
   onSubmit,
   onGoogle,
   onContinue,
@@ -101,7 +103,9 @@ export function SignUpFlow({
   /** E-mail the platform rejected because an account already uses it. */
   takenEmail: string | null;
   created: boolean;
-  onSubmit: (profile: SignUp) => void;
+  /** Changes when the server asks for a new "No soy un robot" check. */
+  captchaReset: number;
+  onSubmit: (profile: SignUp, captcha: string) => void;
   onGoogle: (credential: string) => void;
   onContinue: () => void;
 }) {
@@ -109,6 +113,9 @@ export function SignUpFlow({
   const [expanded, setExpanded] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [googleOff, setGoogleOff] = useState(false);
+  const [captcha, setCaptcha] = useState('');
+  const [captchaError, setCaptchaError] = useState('');
+  const needsCaptcha = Boolean(recaptchaSiteKey());
   // Strong password offered under the field once the visitor reaches it.
   const [suggestion, setSuggestion] = useState('');
   const [copied, setCopied] = useState(false);
@@ -145,14 +152,19 @@ export function SignUpFlow({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!expanded) return setExpanded(true);
+    if (needsCaptcha && !captcha)
+      return setCaptchaError('Marca la casilla "No soy un robot" para continuar.');
     // Back to a password field: browsers only offer to save values sent from one.
     setShowPassword(false);
-    onSubmit({
-      ...form,
-      email: form.email.trim(),
-      firstName: form.firstName.trim(),
-      termsAccepted: true,
-    });
+    onSubmit(
+      {
+        ...form,
+        email: form.email.trim(),
+        firstName: form.firstName.trim(),
+        termsAccepted: true,
+      },
+      captcha,
+    );
   };
 
   if (created)
@@ -320,6 +332,18 @@ export function SignUpFlow({
               </Link>
               .
             </p>
+            <Recaptcha
+              resetKey={captchaReset}
+              onToken={(token) => {
+                setCaptcha(token);
+                if (token) setCaptchaError('');
+              }}
+            />
+            {captchaError && (
+              <p className="signup-taken" role="alert">
+                {captchaError}
+              </p>
+            )}
             <button className="auth-submit" disabled={busy}>
               {busy ? 'Creando cuenta…' : 'Continuar'}
             </button>

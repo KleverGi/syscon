@@ -1,12 +1,12 @@
 # SYSCON — Lo que falta
 
-_Actualizado: 01/12/2026_
+_Actualizado: 08/12/2026_
 
 ## Estado actual
 
 | Parte | Estado |
 | --- | --- |
-| Código | Repositorio privado `KleverGi/syscon`, rama `main`: `platform/` (API Laravel) y `web/` (tienda y backoffice). Último commit local `dd093ae` (27/11), **aún sin subir**; en GitHub está hasta `bf204bc` (26/11). Los repositorios anteriores de devzone-software quedaron congelados el 23/11 (platform `8555c9e`, web `0dba5f0`). |
+| Código | Repositorio privado `KleverGi/syscon`, rama `main`: `platform/` (API Laravel) y `web/` (tienda y backoffice). Todo subido a GitHub (incluye el reCAPTCHA del registro, 08/12). Los repositorios anteriores de devzone-software quedaron congelados el 23/11 (platform `8555c9e`, web `0dba5f0`). |
 | Entorno local | `platform/` en `:8000` y `web/` en `:8001`; base SQLite en `platform/database/database.sqlite`. |
 | Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), pero **los cambios del 25/11 en adelante todavía no están en la demo**. IP, accesos y rutas reales: guía privada fuera de git. |
 | Entrega | Solo retiro en tienda y envío a provincia por agencia (flete pagado en destino). Sin envío a domicilio (`DELIVERY_FEE` vacío). |
@@ -22,20 +22,17 @@ _Actualizado: 01/12/2026_
 
 ## 2. Depende de nosotros
 
-### En curso
-- [ ] **Módulos del vendedor editables** (sin commit): el vendedor de tienda física tiene por defecto venta directa, caja y comprobantes, pero ahora el superadmin puede cambiarle los módulos como a un administrador y volver a los de su rol (`platform/app/Models/User.php`, `UserController.php`, `RolesTest.php`). Falta correr las pruebas, hacer commit y subirlo junto con `dd093ae`.
-
 ### Desplegar en EC2
 - [ ] `git push` de los commits pendientes y luego `backups/desplegar.sh` en el servidor.
 - [ ] Migraciones nuevas: `2026_11_25_000003` (envío por agencia), `2026_11_26_000000` (datos de facturación predeterminados) y `2026_11_26_000001` (solicitudes de eliminación de cuenta).
 - [ ] `.env` de la plataforma: `PICKUP_ADDRESS` y `PICKUP_HOURS` con la tienda real, `DELIVERY_FEE` vacío, `AGENCY_SHIPPING` / `SHIPPING_AGENCIES`, `ORDER_PAYMENT_MINUTES=10`, `MANUAL_PAYMENTS=false` y `MERCADOPAGO_PUBLIC_KEY` (ver `platform/.env.example`).
+- [ ] **reCAPTCHA en la demo**: en `web/.env` del servidor poner `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (las mismas claves v2 de la PC) y luego `php artisan config:clear`. El dominio de la demo ya está agregado en la consola de reCAPTCHA (08/12).
 - [ ] Revisar cuántas cuentas SUPERADMIN hay en MySQL y dejar una sola con `php artisan users:superadmin <correo> --reemplazar`.
 
 ### Otros
 - [ ] **Quitar las credenciales reales de Yape de EC2** después de la prueba de S/ 1: `backups/clave-yape.sh quitar` (y devolver el sol desde Mercado Pago).
 - [ ] **Aviso de abuso en Telegram**: la plataforma ya envía el evento `payment.alert` a n8n cuando una cuenta llega a 5 rechazos de Yape en una hora; falta agregar esa rama ("Según el evento" → mensaje) en el flujo de n8n (revisar también si la prueba de n8n Cloud sigue activa).
 - [ ] **Límites por IP en login y registro**: la plataforma recibe las peticiones desde el servidor de la tienda, así que esos límites (10 por minuto) cuentan para todos los visitantes juntos. Reenviar la IP real del visitante desde `web/` y confiar en ella en `platform/`.
-- [ ] Local: hay dos superadministradores (`admin@example.com` y `qa-superadmin@syscon.test`); falta elegir cuál queda. `admin@example.com` no inicia sesión (se decidió no cambiar `ADMIN_PASSWORD`).
 - [ ] Después de la demo: limpiar pedidos y pagos de prueba de MySQL y restaurar el stock.
 - [ ] Ingreso con Google en la demo: en Google Cloud Console, agregar el dominio de la tienda de la demo a los **orígenes de JavaScript autorizados** del cliente OAuth (si no, el botón de Google falla solo en la demo).
 - [ ] La emisión automática de comprobantes y el vencimiento de compras sin pagar necesitan el **scheduler**: `php artisan schedule:work` en local (en la demo corre por cron).
@@ -49,7 +46,6 @@ _Actualizado: 01/12/2026_
 - [ ] Logo SYSCON en alta resolución (SVG o PNG grande).
 - [ ] Ficon: logo (hoy texto "FICON") y video (`FICON_VIDEO` en `web/resources/js/components/home/FiconBanner.tsx`).
 - [ ] Precios de demostración de cámaras, licencias/antivirus y planes Ficon (scripts para cargarlos en otra base: `scripts-demo/` fuera del repositorio).
-- [ ] Confirmar con Dimas que la página de Ofertas debe seguir redirigiendo al catálogo (solo disponibles, de menor a mayor precio).
 - [ ] Precios de referencia: webs reales de los mayoristas (¿muestran el precio mayorista o el público?).
 - [ ] Proveedores: la sección y su sincronización automática están **en pausa** (ocultas en el panel). Si se retoman, probar con un CSV real por HTTPS (host en `SUPPLIER_ALLOWED_HOSTS`, SKU nuevos con `imageUrl`).
 
@@ -58,7 +54,6 @@ _Actualizado: 01/12/2026_
 - [ ] Plazo de envío de **boletas** (`SUNAT_BOLETA_SEND_MAX_DAYS`): confirmarlo con el contador.
 - [ ] **Mercado Pago**: credenciales `APP_USR-…` de la cuenta real y su webhook (hoy, cuenta vendedora de prueba).
 - [ ] **Yape directo**: código listo pero **oculto** (sin `MERCADOPAGO_PUBLIC_KEY`). El 01/12 se comprobó que Mercado Pago acepta la Public Key y genera el token de Yape con los celulares de prueba, pero **no deja cobrarlo** con las credenciales de las cuentas de prueba del panel nuevo (401 "Unauthorized use of live credentials", también con el correo del comprador de prueba). Prueba final con las **credenciales reales** de SYSCON: poner su Public Key, pagar S/ 1 con un Yape real y devolverlo desde el panel de Mercado Pago. Mientras tanto, el cliente paga con Yape dentro de Checkout Pro.
-- [ ] **reCAPTCHA** en el inicio de sesión: falta `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY`.
 - [ ] Fuera de alcance mientras SYSCON no los necesite: ventas al crédito con cuotas, productos exonerados/inafectos o gratuitos, descuentos, detracciones, percepciones y moneda extranjera.
 
 ### Legal

@@ -111,6 +111,21 @@ class GatewayTest extends TestCase
         Http::assertSentCount(7);
     }
 
+    public function test_register_requires_a_recaptcha_check_when_configured(): void
+    {
+        config(['services.recaptcha.secret' => 'recaptcha-secret']);
+        Http::fake([
+            'www.google.com/recaptcha/api/siteverify' => Http::response(['success' => true]),
+            'java.test/api/auth/register' => Http::response(['success' => true, 'data' => 'id'], 201),
+        ]);
+        $profile = ['email' => 'ana@mail.com', 'password' => 'very-long-password', 'firstName' => 'Ana', 'phone' => '987654321', 'termsAccepted' => true];
+        $this->postJson('/web-api/register', $profile)->assertStatus(428);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/auth/register'));
+        $this->postJson('/web-api/captcha', ['token' => 'accepted'])->assertOk();
+        $this->postJson('/web-api/register', $profile)->assertSuccessful();
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/auth/register'));
+    }
+
     public function test_captcha_is_a_no_op_without_keys(): void
     {
         Http::fake();
