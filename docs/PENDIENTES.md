@@ -1,6 +1,6 @@
 # SYSCON — Lo que falta
 
-_Actualizado: 08/12/2026_
+_Actualizado: 09/12/2026_
 
 ## Estado actual
 
@@ -8,7 +8,7 @@ _Actualizado: 08/12/2026_
 | --- | --- |
 | Código | Repositorio privado `KleverGi/syscon`, rama `main`: `platform/` (API Laravel) y `web/` (tienda y backoffice). Todo subido a GitHub (incluye el reCAPTCHA del registro, 08/12). Los repositorios anteriores de devzone-software quedaron congelados el 23/11 (platform `8555c9e`, web `0dba5f0`). |
 | Entorno local | `platform/` en `:8000` y `web/` en `:8001`; base SQLite en `platform/database/database.sqlite`. |
-| Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), pero **los cambios del 25/11 en adelante todavía no están en la demo**. IP, accesos y rutas reales: guía privada fuera de git. |
+| Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), y está al día con `main` (`2cfa9ce`, desplegado el 08/12: reCAPTCHA en ingreso y registro, plazos de SUNAT 3/7 días, un solo superadmin, ingreso con Google funcionando). IP, accesos y rutas reales: guía privada fuera de git. |
 | Entrega | Solo retiro en tienda y envío a provincia por agencia (flete pagado en destino). Sin envío a domicilio (`DELIVERY_FEE` vacío). |
 | Pagos | Tienda online **solo con Mercado Pago** (cuenta vendedora de **prueba**), sin verificación manual desde el 01/12: tarjetas por Checkout Pro (sin PagoEfectivo ni PayCash) y **Yape directo** (celular + código de aprobación, se confirma al instante; necesita `MERCADOPAGO_PUBLIC_KEY`). El pago manual con captura quedó apagado (`MANUAL_PAYMENTS=false`). La venta directa sigue aceptando efectivo, tarjeta, Yape, Plin y transferencia. Pasarela simulada apagada en la demo. |
 | Facturación | SUNAT **beta** (modalidad SEE – Del contribuyente): boleta, factura, notas y anulaciones; emisión automática al confirmarse el pago. |
@@ -22,20 +22,14 @@ _Actualizado: 08/12/2026_
 
 ## 2. Depende de nosotros
 
-### Desplegar en EC2
-- [ ] `git push` de los commits pendientes y luego `backups/desplegar.sh` en el servidor.
-- [ ] Migraciones nuevas: `2026_11_25_000003` (envío por agencia), `2026_11_26_000000` (datos de facturación predeterminados) y `2026_11_26_000001` (solicitudes de eliminación de cuenta).
-- [ ] `.env` de la plataforma: `PICKUP_ADDRESS` y `PICKUP_HOURS` con la tienda real, `DELIVERY_FEE` vacío, `AGENCY_SHIPPING` / `SHIPPING_AGENCIES`, `ORDER_PAYMENT_MINUTES=10`, `MANUAL_PAYMENTS=false` y `MERCADOPAGO_PUBLIC_KEY` (ver `platform/.env.example`).
-- [ ] **Plazos de envío a SUNAT en la demo**: en `.env` de la plataforma poner `SUNAT_FACTURA_SEND_MAX_DAYS=3` (RS 000003-2023) y `SUNAT_BOLETA_SEND_MAX_DAYS=7`.
-- [ ] **reCAPTCHA en la demo**: en `web/.env` del servidor poner `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (las mismas claves v2 de la PC) y luego `php artisan config:clear`. El dominio de la demo ya está agregado en la consola de reCAPTCHA (08/12).
-- [ ] Revisar cuántas cuentas SUPERADMIN hay en MySQL y dejar una sola con `php artisan users:superadmin <correo> --reemplazar`.
+### Demo en EC2
+- [ ] `.env` de la plataforma: `PICKUP_ADDRESS` y `PICKUP_HOURS` con la tienda real (hoy vacíos) y `MERCADOPAGO_PUBLIC_KEY` cuando se usen las credenciales reales de SYSCON.
 
 ### Otros
 - [ ] **Quitar las credenciales reales de Yape de EC2** después de la prueba de S/ 1: `backups/clave-yape.sh quitar` (y devolver el sol desde Mercado Pago).
 - [ ] **Aviso de abuso en Telegram**: la plataforma ya envía el evento `payment.alert` a n8n cuando una cuenta llega a 5 rechazos de Yape en una hora; falta agregar esa rama ("Según el evento" → mensaje) en el flujo de n8n (revisar también si la prueba de n8n Cloud sigue activa).
 - [ ] **Límites por IP en login y registro**: la plataforma recibe las peticiones desde el servidor de la tienda, así que esos límites (10 por minuto) cuentan para todos los visitantes juntos. Reenviar la IP real del visitante desde `web/` y confiar en ella en `platform/`.
 - [ ] Después de la demo: limpiar pedidos y pagos de prueba de MySQL y restaurar el stock.
-- [ ] Ingreso con Google en la demo: en Google Cloud Console, agregar el dominio de la tienda de la demo a los **orígenes de JavaScript autorizados** del cliente OAuth (si no, el botón de Google falla solo en la demo).
 - [ ] La emisión automática de comprobantes y el vencimiento de compras sin pagar necesitan el **scheduler**: `php artisan schedule:work` en local (en la demo corre por cron).
 
 ## 3. Depende de SYSCON o de terceros
