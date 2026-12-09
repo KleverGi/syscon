@@ -48,6 +48,15 @@ class ComplaintTest extends TestCase
         $this->assertNull($second['amount']);
     }
 
+    public function test_the_sheet_and_the_public_endpoint_name_the_provider_with_its_ruc(): void
+    {
+        config(['commerce.sunat.legal_name' => 'SYSCON S.A.C.', 'commerce.sunat.ruc' => '20123456789', 'commerce.sunat.address' => 'Jr. Tacna 100, Juliaca']);
+        $provider = ['legalName' => 'SYSCON S.A.C.', 'ruc' => '20123456789', 'address' => 'Jr. Tacna 100, Juliaca'];
+
+        $this->getJson('/api/complaints/provider')->assertOk()->assertJsonPath('data', $provider);
+        $this->postJson('/api/complaints', $this->sheet())->assertCreated()->assertJsonPath('data.provider', $provider);
+    }
+
     public function test_the_sheet_validates_the_consumer_data_and_the_acceptance(): void
     {
         $this->postJson('/api/complaints', $this->sheet(['documentNumber' => '123']))->assertStatus(422);

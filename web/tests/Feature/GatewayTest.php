@@ -34,6 +34,13 @@ class GatewayTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_the_store_provider_is_public_for_the_legal_pages(): void
+    {
+        $provider = ['legalName' => 'SYSCON S.A.C.', 'ruc' => '20123456789', 'address' => 'Jr. Tacna 100, Juliaca'];
+        Http::fake(['java.test/api/complaints/provider' => Http::response(['success' => true, 'message' => 'Proveedor', 'data' => $provider], 200)]);
+        $this->getJson('/web-api/provider')->assertOk()->assertJsonPath('data', $provider);
+    }
+
     public function test_administrative_catalog_requires_permission_and_keeps_physical_stock(): void
     {
         Http::fake([

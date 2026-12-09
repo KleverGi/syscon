@@ -131,6 +131,16 @@ class ComplaintService
         return $day;
     }
 
+    /**
+     * Quién responde la hoja: la misma razón social, RUC y domicilio fiscal de los comprobantes
+     * (SUNAT_*). El Anexo I del DS 011-2011-PCM pide que aparezcan en cada hoja.
+     */
+    public static function provider(): array
+    {
+        return ['legalName' => (string) config('commerce.sunat.legal_name'), 'ruc' => (string) config('commerce.sunat.ruc'),
+            'address' => (string) config('commerce.sunat.address')];
+    }
+
     public static function view(object $c): array
     {
         return ['id' => $c->id, 'code' => $c->code, 'type' => $c->type, 'consumerName' => $c->consumer_name, 'documentType' => $c->document_type,
@@ -139,7 +149,8 @@ class ComplaintService
             'amount' => $c->amount === null ? null : bcadd((string) $c->amount, '0', 2), 'orderReference' => $c->order_reference,
             'detail' => $c->detail, 'consumerRequest' => $c->consumer_request, 'status' => $c->status, 'response' => $c->response,
             'respondedAt' => $c->responded_at ? CarbonImmutable::parse($c->responded_at)->toIso8601String() : null,
-            'dueOn' => CarbonImmutable::parse($c->due_on)->toDateString(), 'createdAt' => CarbonImmutable::parse($c->created_at)->toIso8601String()];
+            'dueOn' => CarbonImmutable::parse($c->due_on)->toDateString(), 'createdAt' => CarbonImmutable::parse($c->created_at)->toIso8601String(),
+            'provider' => self::provider()];
     }
 
     /** Copia de la hoja para el consumidor. Un fallo de correo nunca anula el registro. */
@@ -155,7 +166,10 @@ class ComplaintService
             "Detalle: {$c['detail']}",
             "Pedido: {$c['consumerRequest']}",
             '',
-            'Grupo SYSCON Tecnología Informática',
+            'La respuesta te llegará a este correo. Presentar esta hoja no te impide acudir a otras vías de solución',
+            'ni es requisito previo para presentar una denuncia ante el INDECOPI.',
+            '',
+            ...self::providerLines(),
         ]));
     }
 
@@ -168,8 +182,17 @@ class ComplaintService
             '',
             $c['response'],
             '',
-            'Grupo SYSCON Tecnología Informática',
+            ...self::providerLines(),
         ]));
+    }
+
+    /** Firma de los correos: razón social, RUC y domicilio, cuando están configurados. */
+    private static function providerLines(): array
+    {
+        $p = self::provider();
+
+        return array_values(array_filter([$p['legalName'] ?: 'Grupo SYSCON Tecnología Informática',
+            $p['ruc'] !== '' ? "RUC {$p['ruc']}" : null, $p['address'] ?: null]));
     }
 
     private function mail(string $to, string $subject, string $body): void

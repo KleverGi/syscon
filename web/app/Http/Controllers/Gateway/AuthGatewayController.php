@@ -143,6 +143,7 @@ class AuthGatewayController extends GatewayController
             'phone' => ['nullable', 'regex:/^9\d{8}$/'],
             'documentType' => 'nullable|required_with:documentNumber|in:DNI,CE,PASAPORTE',
             'documentNumber' => 'nullable|required_with:documentType|string|max:15',
+            'contactConsent' => 'nullable|boolean',
         ], [], ['firstName' => 'nombre', 'lastName' => 'apellidos', 'phone' => 'celular', 'documentType' => 'tipo de documento', 'documentNumber' => 'número de documento']);
         $result = $this->api->authenticated('PUT', '/api/auth/profile', $data);
         if ($result['status'] === 200) $this->api->renew();

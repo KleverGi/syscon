@@ -30,6 +30,18 @@ class BillingDefaultsTest extends TestCase
             'delivery' => self::PICKUP], $headers)->assertOk();
     }
 
+    public function test_the_customer_withdraws_the_sms_and_whatsapp_consent_from_the_profile(): void
+    {
+        $this->postJson('/api/auth/register', ['email' => 'rosa@consent.test', 'password' => 'consent-password-123', 'firstName' => 'Rosa',
+            'contactConsent' => true, 'termsAccepted' => true])->assertSuccessful();
+        $headers = ['Authorization' => 'Bearer '.$this->postJson('/api/auth/login', ['email' => 'rosa@consent.test', 'password' => 'consent-password-123'])->json('data.accessToken')];
+        $this->assertTrue($this->getJson('/api/auth/profile', $headers)->json('data.contactConsent'));
+
+        $this->putJson('/api/auth/profile', ['firstName' => 'Rosa', 'contactConsent' => false], $headers)->assertOk()->assertJsonPath('data.contactConsent', false);
+        // Saving the profile without the field keeps the choice.
+        $this->putJson('/api/auth/profile', ['firstName' => 'Rosa María'], $headers)->assertOk()->assertJsonPath('data.contactConsent', false);
+    }
+
     public function test_a_pickup_without_the_dni_of_who_picks_up_is_rejected(): void
     {
         $user = User::create(['email' => 'luis@facturacion.test', 'password' => 'factura-password-123', 'role' => 'CUSTOMER']);

@@ -33,6 +33,12 @@ class ComplaintGatewayController extends GatewayController
         return $this->reply($this->api->request('POST', '/api/complaints', $data));
     }
 
+    /** Legal name, RUC and address of the store: shown on the sheet and on the legal pages. */
+    public function provider(): JsonResponse
+    {
+        return $this->reply($this->api->request('GET', '/api/complaints/provider'));
+    }
+
     public function index(Request $request): JsonResponse
     {
         if ($error = $this->requirePermission('orders:manage')) return $error;

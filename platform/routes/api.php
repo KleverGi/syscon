@@ -51,6 +51,7 @@ Route::get('catalog/products/{id}/questions', [EngagementController::class, 'pro
 Route::get('catalog/products/{id}/reviews', [EngagementController::class, 'productReviews'])->whereUuid('id');
 // Libro de Reclamaciones: público para registrar. El límite por visitante lo aplica la web.
 Route::post('complaints', [ComplaintController::class, 'store'])->middleware('throttle:60,1');
+Route::get('complaints/provider', [ComplaintController::class, 'provider']);
 Route::get('orders/delivery-options', [OrderController::class, 'deliveryOptions']);
 Route::get('payments/methods', [PaymentController::class, 'methods']);
 // Notificación de la pasarela: se autentica con la firma HMAC del cuerpo, no con JWT.

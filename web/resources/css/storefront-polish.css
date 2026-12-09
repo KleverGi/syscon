@@ -1497,6 +1497,13 @@ html {
   line-height: 1.7;
   color: #434751;
 }
+.info-page section p + p {
+  margin-top: 10px;
+}
+.info-page .info-updated {
+  font-size: 14px;
+  color: #6b7080;
+}
 
 /* Libro de Reclamaciones: explanation shown before the form. */
 .complaint-intro {

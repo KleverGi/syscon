@@ -366,6 +366,8 @@ export type Profile = {
   documentType: DocumentType | null;
   documentNumber: string | null;
   phone: string | null;
+  /** Accepted to be contacted by SMS and WhatsApp (sign-up box); can be withdrawn in the profile. */
+  contactConsent?: boolean;
   /** Last boleta ("03") and factura ("01") data used to buy: the checkout's defaults. */
   billing?: Partial<Record<'01' | '03', Billing>> | null;
   /** Who picked up the last purchase: the checkout's default for "Quién retira". */
@@ -384,6 +386,7 @@ export type ProfileInput = {
   phone: string | null;
   documentType: 'DNI' | 'CE' | 'PASAPORTE' | null;
   documentNumber: string | null;
+  contactConsent?: boolean;
 };
 export type SignUp = {
   /** The whole name typed in the single "Nombre" field; sign-up does not ask for surnames. */
@@ -417,7 +420,10 @@ export type ComplaintInput = {
   accepted: boolean;
 };
 
+/** Who sells and answers: legal name, RUC and fiscal address (the SUNAT_* settings). */
+export type Provider = { legalName: string; ruc: string; address: string };
 export type Complaint = Omit<ComplaintInput, 'accepted' | 'amount'> & {
+  provider?: Provider;
   id: string;
   code: string;
   amount: string | null;

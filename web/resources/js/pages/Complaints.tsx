@@ -12,6 +12,7 @@ import {
   formatDay,
 } from '../lib/complaints';
 import { formatDateTime } from '../lib/orders';
+import { providerLine, useProvider } from '../lib/provider';
 import { api } from '../services/api';
 import type { Complaint, ComplaintInput } from '../types';
 import '../../css/storefront.css';
@@ -46,6 +47,9 @@ function ComplaintProof({ complaint, onNew }: { complaint: Complaint; onNew: () 
         <strong>{complaint.email}</strong>.
       </p>
       <h2 id="complaint-proof-title">Hoja de reclamación N° {complaint.code}</h2>
+      <p className="complaint-provider">
+        {providerLine(complaint.provider ?? null, 'Grupo SYSCON Tecnología Informática')}
+      </p>
       <dl>
         <div>
           <dt>Fecha de registro</dt>
@@ -65,6 +69,28 @@ function ComplaintProof({ complaint, onNew }: { complaint: Complaint; onNew: () 
             {complaint.consumerName} · {complaint.documentType} {complaint.documentNumber}
           </dd>
         </div>
+        <div>
+          <dt>Domicilio</dt>
+          <dd>{complaint.address}</dd>
+        </div>
+        <div>
+          <dt>Teléfono y correo</dt>
+          <dd>
+            {complaint.phone} · {complaint.email}
+          </dd>
+        </div>
+        {complaint.guardianName && (
+          <div>
+            <dt>Padre, madre o apoderado</dt>
+            <dd>{complaint.guardianName}</dd>
+          </div>
+        )}
+        {complaint.orderReference && (
+          <div>
+            <dt>N° de pedido o comprobante</dt>
+            <dd>{complaint.orderReference}</dd>
+          </div>
+        )}
         <div>
           <dt>Producto o servicio</dt>
           <dd>
@@ -154,7 +180,12 @@ function ComplaintIntro({ onStart }: { onStart: () => void }) {
       <p>
         Al terminar verás el código de tu hoja y te enviaremos una copia a tu correo para que te
         quede como constancia. Además, en un plazo máximo de <strong>15 días hábiles</strong>{' '}
-        recibirás nuestra respuesta en ese mismo correo.
+        recibirás nuestra respuesta en ese mismo correo. Si prefieres recibirla por carta en tu
+        domicilio, indícalo en tu pedido.
+      </p>
+      <p>
+        No necesitas tener una cuenta ni haber pagado un pedido para registrar una hoja, y no tiene
+        ningún costo.
       </p>
 
       <div className="complaints-actions">
@@ -178,6 +209,7 @@ export function Complaints() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Complaint | null>(null);
+  const provider = useProvider();
   // First an explanation of the book and of our help channels; the form opens on request.
   const [started, setStarted] = useState(false);
   const open = (value: boolean) => {
@@ -231,7 +263,12 @@ export function Complaints() {
                   ← Volver a la información del Libro de Reclamaciones
                 </button>
                 <p className="complaint-provider">
-                  <strong>Grupo SYSCON Tecnología Informática</strong> · {company.city}
+                  <strong>
+                    {providerLine(
+                      provider,
+                      `Grupo SYSCON Tecnología Informática · ${company.city}`,
+                    )}
+                  </strong>
                 </p>
 
                 <fieldset>
@@ -399,8 +436,8 @@ export function Complaints() {
                 <p className="complaint-legal">
                   La formulación del reclamo no impide acudir a otras vías de solución de
                   controversias ni es requisito previo para interponer una denuncia ante el
-                  INDECOPI. El proveedor deberá dar respuesta al reclamo en un plazo no mayor a
-                  quince (15) días hábiles.
+                  INDECOPI. El proveedor deberá dar respuesta al reclamo o a la queja en un plazo no
+                  mayor a quince (15) días hábiles.
                 </p>
                 {error && (
                   <p className="notice error" role="alert">

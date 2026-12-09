@@ -49,6 +49,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::delete('/account-deletion', [AuthGatewayController::class, 'cancelDeletion'])->middleware('throttle:10,1');
     Route::post('/password', [AuthGatewayController::class, 'password'])->middleware('throttle:10,1');
     Route::post('/complaints', [ComplaintGatewayController::class, 'store'])->middleware('throttle:5,1');
+    Route::get('/provider', [ComplaintGatewayController::class, 'provider']);
     Route::get('/admin/complaints', [ComplaintGatewayController::class, 'index']);
     Route::post('/admin/complaints/{id}/respond', [ComplaintGatewayController::class, 'respond'])->whereUuid('id');
     Route::get('/delivery-options', [OrderGatewayController::class, 'deliveryOptions']);

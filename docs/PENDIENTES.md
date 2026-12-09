@@ -53,7 +53,12 @@ _Actualizado: 09/12/2026_
 - [ ] Fuera de alcance mientras SYSCON no los necesite: ventas al crédito con cuotas, productos exonerados/inafectos o gratuitos, descuentos, detracciones, percepciones y moneda extranjera.
 
 ### Legal
-- [ ] **Abogado**: Libro de Reclamaciones (campos, textos, conservación, dirección y RUC en la hoja, si los días no laborables del sector público cuentan para el plazo) y páginas `/terminos-y-condiciones` y `/privacidad` (borradores "en revisión legal").
+- [ ] **Textos legales listos sin abogado (09/12/2026)**: Términos, Privacidad y Libro de Reclamaciones adaptados al sistema y a la ley vigente (Ley 29571 al DL 1729, DS 011-2011-PCM al DS 101-2022-PCM, Ley 29733 y DS 016-2024-JUS); normas y resumen en `proy2Syscon/documentacion-legal/`. Queda de la empresa:
+  - Razón social, RUC y domicilio fiscal reales en `SUNAT_LEGAL_NAME`, `SUNAT_RUC`, `SUNAT_ADDRESS` (salen en las hojas de reclamación, la privacidad y los términos).
+  - Correo, teléfono y WhatsApp reales en `company` (`Header.tsx`): hoy son datos de ejemplo y el correo es el canal para los derechos de datos personales.
+  - Inscribir el banco de datos "Clientes" (y el flujo transfronterizo a AWS) en el Registro Nacional de Protección de Datos Personales: trámite gratuito ante el MINJUSDH.
+  - Libro de Reclamaciones **físico de respaldo** en la tienda y el aviso del Libro en el local (DS 006-2014-PCM).
+  - Decidir si se aceptan cambios por arrepentimiento (no es obligatorio por ley); si sí, escribirlo en los términos.
 
 ## 4. Notas para pruebas
 

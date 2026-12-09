@@ -199,6 +199,7 @@ function DataForm({ profile, onSaved }: { profile: Profile; onSaved: (profile: P
     documentType: profile.documentType === 'RUC' ? '' : (profile.documentType ?? ''),
     documentNumber: profile.documentType === 'RUC' ? '' : (profile.documentNumber ?? ''),
   });
+  const [contactConsent, setContactConsent] = useState(Boolean(profile.contactConsent));
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
@@ -227,6 +228,7 @@ function DataForm({ profile, onSaved }: { profile: Profile; onSaved: (profile: P
         phone: phone || null,
         documentType: (form.documentType || null) as ProfileInput['documentType'],
         documentNumber: form.documentNumber.trim() || null,
+        contactConsent,
       };
       onSaved(await api.updateProfile(input));
       await reloadUser(); // the header shows the new name
@@ -290,6 +292,17 @@ function DataForm({ profile, onSaved }: { profile: Profile; onSaved: (profile: P
           />
         </label>
       </div>
+      <label className="profile-check">
+        <input
+          type="checkbox"
+          checked={contactConsent}
+          onChange={(event) => {
+            setContactConsent(event.target.checked);
+            setSaved('');
+          }}
+        />
+        <span>Acepto que me contacten por SMS y WhatsApp.</span>
+      </label>
       {error && (
         <p className="notice error" role="alert">
           {error}

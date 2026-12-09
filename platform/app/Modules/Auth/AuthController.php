@@ -177,13 +177,16 @@ class AuthController
             'phone' => ['nullable', 'regex:/^9\d{8}$/'],
             'documentType' => 'nullable|required_with:documentNumber|in:DNI,CE,PASAPORTE',
             'documentNumber' => ['nullable', 'required_with:documentType', 'string', 'max:15', 'regex:/^[A-Za-z0-9]{6,15}$/'],
+            // The SMS/WhatsApp consent from sign-up: withdrawing it must be as easy as giving it (DS 016-2024-JUS, art. 26.5).
+            'contactConsent' => 'nullable|boolean',
         ], [], ['firstName' => 'nombre', 'lastName' => 'apellidos', 'phone' => 'celular', 'documentType' => 'tipo de documento', 'documentNumber' => 'número de documento']);
         if (($data['documentType'] ?? null) === 'DNI') {
             abort_unless(preg_match('/^\d{8}$/', $data['documentNumber']), 422, 'El DNI debe tener 8 dígitos');
         }
         $r->user()->update(['first_name' => trim($data['firstName']), 'last_name' => trim((string) ($data['lastName'] ?? '')) ?: null,
             'phone' => $data['phone'] ?? null, 'document_type' => $data['documentType'] ?? null,
-            'document_number' => isset($data['documentNumber']) ? strtoupper(trim($data['documentNumber'])) : null]);
+            'document_number' => isset($data['documentNumber']) ? strtoupper(trim($data['documentNumber'])) : null]
+            + (array_key_exists('contactConsent', $data) && $data['contactConsent'] !== null ? ['contact_consent' => (bool) $data['contactConsent']] : []));
 
         return Api::ok('Perfil actualizado', self::profileView($r->user()->fresh()));
     }
@@ -216,7 +219,7 @@ class AuthController
     private static function profileView(User $u): array
     {
         return ['email' => $u->email, 'firstName' => $u->first_name, 'lastName' => $u->last_name, 'documentType' => $u->document_type,
-            'documentNumber' => $u->document_number, 'phone' => $u->phone,
+            'documentNumber' => $u->document_number, 'phone' => $u->phone, 'contactConsent' => (bool) $u->contact_consent,
             // Últimos datos de boleta ("03") y factura ("01") usados al comprar; el checkout los precarga.
             'billing' => $u->billing_defaults ?: null,
             // Quién retiró o recogió la última compra: nombre, celular y DNI.

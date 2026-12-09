@@ -2,6 +2,7 @@ import { inStore } from '../lib/catalog';
 import type {
   AdminOrder,
   ProfileInput,
+  Provider,
   HistoryEntry,
   MyReviews,
   ProductQuestion,
@@ -288,6 +289,7 @@ export const api = {
       method: 'POST',
       body: json({ reference }),
     }),
+  provider: () => request<Provider>('/provider'),
   submitComplaint: (sheet: ComplaintInput) =>
     request<Complaint>('/complaints', { method: 'POST', body: json(sheet) }),
   complaints: (status?: Complaint['status']) =>

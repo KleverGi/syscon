@@ -144,3 +144,17 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+.profile-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--syscon-text-primary);
+  cursor: pointer;
+}
+.profile-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #0d3b82;
+}

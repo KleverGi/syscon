@@ -15,6 +15,12 @@ class ComplaintController
         return Api::ok('Hoja de reclamación registrada', $this->complaints->create($r->all()), 201);
     }
 
+    /** Público: razón social, RUC y domicilio del proveedor, para la hoja y las páginas legales. */
+    public function provider()
+    {
+        return Api::ok('Proveedor', ComplaintService::provider());
+    }
+
     public function index(Request $r)
     {
         $status = $r->query('status');
