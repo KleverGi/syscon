@@ -629,8 +629,9 @@ class CommerceTest extends TestCase
     {
         [$order, $admin] = $this->paidOrder();
         $this->acceptSubmissions();
-        $boleta = $this->postJson('/api/invoices', ['orderId' => $order['id'], 'type' => '03'], $admin)->assertOk()->assertJsonPath('data.sendDeadline', null)->json('data');
-        config(['commerce.sunat.send_max_days.B' => '7']);
+        $boleta = $this->postJson('/api/invoices', ['orderId' => $order['id'], 'type' => '03'], $admin)->assertOk()->json('data');
+        // Boletas y sus notas: hasta el 7.º día calendario siguiente.
+        $this->assertSame(now()->setTimezone('America/Lima')->addDays(7)->toDateString(), $boleta['sendDeadline']);
         $created = now()->subDays(8);
         DB::table('invoices')->where('id', $boleta['id'])->update(['created_at' => $created]);
         $deadline = $created->copy()->setTimezone('America/Lima')->addDays(7)->toDateString();
@@ -642,8 +643,8 @@ class CommerceTest extends TestCase
         DB::table('invoices')->where('id', $boleta['id'])->update(['status' => 'PENDING_CHECK']);
         app(SunatGateway::class)->shouldReceive('canConsult')->andReturn(false);
         $this->postJson('/api/invoices/'.$boleta['id'].'/reconcile', [], $admin)->assertOk()->assertJsonPath('data.status', 'ACCEPTED')->assertJsonPath('data.sendDeadline', null);
-        // Facturas y sus notas: hasta el día siguiente a la emisión (RS 193-2020), salvo otra configuración.
-        $this->assertSame($created->copy()->setTimezone('America/Lima')->addDay()->toDateString(), InvoiceSubmission::deadline((object) ['serial_number' => 'F001-1', 'created_at' => $created]));
+        // Facturas y sus notas: hasta 3 días calendario después de la emisión (RS 000003-2023), salvo otra configuración.
+        $this->assertSame($created->copy()->setTimezone('America/Lima')->addDays(3)->toDateString(), InvoiceSubmission::deadline((object) ['serial_number' => 'F001-1', 'created_at' => $created]));
         config(['commerce.sunat.send_max_days.F' => '']);
         $this->assertNull(InvoiceSubmission::deadline((object) ['serial_number' => 'FC01-1', 'created_at' => $created]));
     }

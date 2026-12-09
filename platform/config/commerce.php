@@ -58,9 +58,11 @@ return [
         // Consulta de CDR (getStatusCdr) para conciliar sin reenviar; SUNAT solo la ofrece en producción.
         'consult_endpoint' => env('SUNAT_CONSULT_ENDPOINT', ''),
         // Días calendario, desde el día siguiente a la emisión, para enviar a SUNAT (vacío: sin límite).
-        // Factura y sus notas (serie F): la fecha de emisión o hasta el día siguiente (RS 097-2012,
-        // art. 12.1 b, modificado por RS 193-2020). Fuera de plazo SUNAT rechaza y se pierde el número.
-        'send_max_days' => ['F' => env('SUNAT_FACTURA_SEND_MAX_DAYS', '1'), 'B' => env('SUNAT_BOLETA_SEND_MAX_DAYS', '')],
+        // Factura y sus notas (serie F): la fecha de emisión o hasta 3 días calendario siguientes (RS 097-2012,
+        // art. 12.1 c, modificado por RS 000003-2023, vigente desde el 06/01/2023; antes 1 día por RS 193-2020).
+        // Boleta y sus notas (serie B): hasta el 7.º día calendario siguiente (plazo del resumen diario).
+        // Fuera de plazo el comprobante no tiene validez y se pierde el número.
+        'send_max_days' => ['F' => env('SUNAT_FACTURA_SEND_MAX_DAYS', '3'), 'B' => env('SUNAT_BOLETA_SEND_MAX_DAYS', '7')],
         // Emisión automática: al confirmarse el pago se crea y envía la boleta o factura que el cliente
         // eligió al comprar (comando invoices:issue, cada minuto). Solo pedidos pagados en los últimos
         // auto_issue_days días, para no facturar pedidos antiguos al activarla.

@@ -12,7 +12,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 /**
  * Creación de comprobantes (borrador con serie y correlativo) y emisión automática al confirmarse
  * el pago. SEE – Del contribuyente: la factura y sus notas deben llegar a SUNAT en la fecha de
- * emisión o hasta el día siguiente (RS 097-2012, art. 12.1, modificado por RS 193-2020), por eso la
+ * emisión o hasta 3 días calendario después (RS 097-2012, art. 12.1, modificado por RS 000003-2023), y la
+ * boleta hasta el 7.º día; para no depender de nadie, la
  * boleta o factura que el cliente eligió al comprar se emite y envía sola, sin esperar al backoffice.
  */
 class InvoiceIssuer

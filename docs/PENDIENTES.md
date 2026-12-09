@@ -26,6 +26,7 @@ _Actualizado: 08/12/2026_
 - [ ] `git push` de los commits pendientes y luego `backups/desplegar.sh` en el servidor.
 - [ ] Migraciones nuevas: `2026_11_25_000003` (envío por agencia), `2026_11_26_000000` (datos de facturación predeterminados) y `2026_11_26_000001` (solicitudes de eliminación de cuenta).
 - [ ] `.env` de la plataforma: `PICKUP_ADDRESS` y `PICKUP_HOURS` con la tienda real, `DELIVERY_FEE` vacío, `AGENCY_SHIPPING` / `SHIPPING_AGENCIES`, `ORDER_PAYMENT_MINUTES=10`, `MANUAL_PAYMENTS=false` y `MERCADOPAGO_PUBLIC_KEY` (ver `platform/.env.example`).
+- [ ] **Plazos de envío a SUNAT en la demo**: en `.env` de la plataforma poner `SUNAT_FACTURA_SEND_MAX_DAYS=3` (RS 000003-2023) y `SUNAT_BOLETA_SEND_MAX_DAYS=7`.
 - [ ] **reCAPTCHA en la demo**: en `web/.env` del servidor poner `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY` (las mismas claves v2 de la PC) y luego `php artisan config:clear`. El dominio de la demo ya está agregado en la consola de reCAPTCHA (08/12).
 - [ ] Revisar cuántas cuentas SUPERADMIN hay en MySQL y dejar una sola con `php artisan users:superadmin <correo> --reemplazar`.
 
@@ -51,7 +52,7 @@ _Actualizado: 08/12/2026_
 
 ### Para operar de verdad
 - [ ] **SUNAT**: certificado digital (entidad acreditada por INDECOPI), afiliación como emisor "desde los sistemas del contribuyente" en SUNAT Operaciones en Línea, registro del certificado y usuario SOL secundario; confirmar si aún piden homologación. Luego `SUNAT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService` y `SUNAT_CONSULT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService`.
-- [ ] Plazo de envío de **boletas** (`SUNAT_BOLETA_SEND_MAX_DAYS`): confirmarlo con el contador.
+- [ ] Plazo de envío de **boletas** (`SUNAT_BOLETA_SEND_MAX_DAYS`, hoy 7 días como el resumen diario): confirmarlo con el contador.
 - [ ] **Mercado Pago**: credenciales `APP_USR-…` de la cuenta real y su webhook (hoy, cuenta vendedora de prueba).
 - [ ] **Yape directo**: código listo pero **oculto** (sin `MERCADOPAGO_PUBLIC_KEY`). El 01/12 se comprobó que Mercado Pago acepta la Public Key y genera el token de Yape con los celulares de prueba, pero **no deja cobrarlo** con las credenciales de las cuentas de prueba del panel nuevo (401 "Unauthorized use of live credentials", también con el correo del comprador de prueba). Prueba final con las **credenciales reales** de SYSCON: poner su Public Key, pagar S/ 1 con un Yape real y devolverlo desde el panel de Mercado Pago. Mientras tanto, el cliente paga con Yape dentro de Checkout Pro.
 - [ ] Fuera de alcance mientras SYSCON no los necesite: ventas al crédito con cuotas, productos exonerados/inafectos o gratuitos, descuentos, detracciones, percepciones y moneda extranjera.
@@ -69,7 +70,7 @@ _Actualizado: 08/12/2026_
 
 ## 5. Hecho (resumen)
 
-- **Facturación**: SEE – Del contribuyente; emisión automática al pagar; plazo de factura 1 día (RS 193-2020); bloqueo de líneas con precio 0; notas de crédito y débito; anulación por RA (serie F) y RC (serie B) con tasa del IGV en el resumen (error 2992 corregido) y lectura de SOAP faults con HTTP 200.
+- **Facturación**: SEE – Del contribuyente; emisión automática al pagar; plazo de envío: factura 3 días (RS 000003-2023) y boleta 7 días (08/12; antes factura 1 día por RS 193-2020); bloqueo de líneas con precio 0; notas de crédito y débito; anulación por RA (serie F) y RC (serie B) con tasa del IGV en el resumen (error 2992 corregido) y lectura de SOAP faults con HTTP 200.
 - **Seguridad**: rutas `/internal/` restringidas por red además del token; `PAYMENT_SANDBOX=false` en la demo; logs compartidos entre `www-data` y SSH.
 - **Pedidos e inventario**: reservas antiguas sin vencimiento liberadas; la sincronización de proveedores conserva el precio de venta y la imagen.
 - **Libro de Reclamaciones**: número `R-AAAA-000001`, plazo de 15 días hábiles sin feriados nacionales (`EXTRA_HOLIDAYS` para días decretados).
