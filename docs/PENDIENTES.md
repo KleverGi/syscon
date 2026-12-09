@@ -8,7 +8,7 @@ _Actualizado: 09/12/2026_
 | --- | --- |
 | Código | Repositorio privado `KleverGi/syscon`, rama `main`: `platform/` (API Laravel) y `web/` (tienda y backoffice). Todo subido a GitHub (incluye el reCAPTCHA del registro, 08/12). Los repositorios anteriores de devzone-software quedaron congelados el 23/11 (platform `8555c9e`, web `0dba5f0`). |
 | Entorno local | `platform/` en `:8000` y `web/` en `:8001`; base SQLite en `platform/database/database.sqlite`. |
-| Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), y está al día con `main` (`2cfa9ce`, desplegado el 08/12: reCAPTCHA en ingreso y registro, plazos de SUNAT 3/7 días, un solo superadmin, ingreso con Google funcionando). IP, accesos y rutas reales: guía privada fuera de git. |
+| Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), y está al día con `main` (`10e8ba0`, desplegado el 09/12: textos legales, IP real del visitante, reCAPTCHA en ingreso y registro, plazos de SUNAT 3/7 días, un solo superadmin, ingreso con Google). Retiro en tienda con la dirección y el horario de demostración (los mismos de local, inventados). IP, accesos y rutas reales: guía privada fuera de git. |
 | Entrega | Solo retiro en tienda y envío a provincia por agencia (flete pagado en destino). Sin envío a domicilio (`DELIVERY_FEE` vacío). |
 | Pagos | Tienda online **solo con Mercado Pago** (cuenta vendedora de **prueba**), sin verificación manual desde el 01/12: tarjetas por Checkout Pro (sin PagoEfectivo ni PayCash) y **Yape directo** (celular + código de aprobación, se confirma al instante; necesita `MERCADOPAGO_PUBLIC_KEY`). El pago manual con captura quedó apagado (`MANUAL_PAYMENTS=false`). La venta directa sigue aceptando efectivo, tarjeta, Yape, Plin y transferencia. Pasarela simulada apagada en la demo. |
 | Facturación | SUNAT **beta** (modalidad SEE – Del contribuyente): boleta, factura, notas y anulaciones; emisión automática al confirmarse el pago. |
@@ -23,7 +23,7 @@ _Actualizado: 09/12/2026_
 ## 2. Depende de nosotros
 
 ### Demo en EC2
-- [ ] `.env` de la plataforma: `PICKUP_ADDRESS` y `PICKUP_HOURS` con la tienda real (hoy vacíos) y `MERCADOPAGO_PUBLIC_KEY` cuando se usen las credenciales reales de SYSCON.
+- [ ] `.env` de la plataforma: cambiar `PICKUP_ADDRESS` y `PICKUP_HOURS` por los reales cuando SYSCON los dé (desde el 09/12 tienen los de demostración) y poner `MERCADOPAGO_PUBLIC_KEY` cuando se usen las credenciales reales.
 
 ### Otros
 - [ ] **Quitar las credenciales reales de Yape de EC2** después de la prueba de S/ 1: `backups/clave-yape.sh quitar` (y devolver el sol desde Mercado Pago).
