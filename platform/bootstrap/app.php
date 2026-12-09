@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ApiAudit;
+use App\Http\Middleware\ClientIp;
 use App\Http\Middleware\InternalToken;
 use App\Http\Middleware\JwtAuthenticate;
 use App\Http\Middleware\Permission;
@@ -18,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['jwt' => JwtAuthenticate::class, 'permission' => Permission::class, 'internal' => InternalToken::class]);
         $middleware->appendToGroup('api', ApiAudit::class);
+        // Real visitor IP signed by the store, before any limit or audit reads $request->ip().
+        $middleware->prepend(ClientIp::class);
         // The JWT identifies the customer before any rate limit runs: limits count per customer, not per
         // IP (the store calls this API from its own server, so every customer would share one IP).
         $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, JwtAuthenticate::class);

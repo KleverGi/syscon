@@ -126,6 +126,18 @@ class GatewayTest extends TestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/auth/register'));
     }
 
+    public function test_platform_calls_carry_the_signed_visitor_ip(): void
+    {
+        Http::fake(['java.test/api/auth/login' => Http::response(['success' => false, 'message' => 'Credenciales inválidas', 'data' => null], 401)]);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->postJson('/web-api/login', ['login' => 'ana@mail.com', 'password' => 'very-long-password'])->assertUnauthorized();
+        Http::assertSent(function ($request) {
+            [$ip, $time, $signature] = [$request->header('X-Syscon-Client-Ip')[0] ?? '', $request->header('X-Syscon-Client-Time')[0] ?? '', $request->header('X-Syscon-Client-Signature')[0] ?? ''];
+            return $ip === '203.0.113.10' && abs(time() - (int) $time) < 5
+                && hash_equals(hash_hmac('sha256', $ip.'|'.$time, str_repeat('a', 40)), $signature);
+        });
+    }
+
     public function test_captcha_is_a_no_op_without_keys(): void
     {
         Http::fake();

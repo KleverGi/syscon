@@ -27,8 +27,6 @@ _Actualizado: 09/12/2026_
 
 ### Otros
 - [ ] **Quitar las credenciales reales de Yape de EC2** después de la prueba de S/ 1: `backups/clave-yape.sh quitar` (y devolver el sol desde Mercado Pago).
-- [ ] **Aviso de abuso en Telegram**: la plataforma ya envía el evento `payment.alert` a n8n cuando una cuenta llega a 5 rechazos de Yape en una hora; falta agregar esa rama ("Según el evento" → mensaje) en el flujo de n8n (revisar también si la prueba de n8n Cloud sigue activa).
-- [ ] **Límites por IP en login y registro**: la plataforma recibe las peticiones desde el servidor de la tienda, así que esos límites (10 por minuto) cuentan para todos los visitantes juntos. Reenviar la IP real del visitante desde `web/` y confiar en ella en `platform/`.
 - [ ] Después de la demo: limpiar pedidos y pagos de prueba de MySQL y restaurar el stock.
 - [ ] La emisión automática de comprobantes y el vencimiento de compras sin pagar necesitan el **scheduler**: `php artisan schedule:work` en local (en la demo corre por cron).
 
@@ -43,6 +41,9 @@ _Actualizado: 09/12/2026_
 - [ ] Precios de demostración de cámaras, licencias/antivirus y planes Ficon (scripts para cargarlos en otra base: `scripts-demo/` fuera del repositorio).
 - [ ] Precios de referencia: webs reales de los mayoristas (¿muestran el precio mayorista o el público?).
 - [ ] Proveedores: la sección y su sincronización automática están **en pausa** (ocultas en el panel). Si se retoman, probar con un CSV real por HTTPS (host en `SUPPLIER_ALLOWED_HOSTS`, SKU nuevos con `imageUrl`).
+
+### Decisiones del gerente
+- [ ] **Avisos por Telegram** (pedidos, pagos, comprobantes, reclamos y alertas de abuso de pagos): la instancia de n8n Cloud (prueba gratuita) dejó de existir y los avisos fallan desde el 02/12. Consultar al gerente si se usarán y cómo: (A) Telegram directo desde la plataforma, (B) plan de n8n Cloud o (C) n8n en el servidor. El flujo `n8n-flujo-telegram.json` (fuera del repositorio) ya tiene la rama "Alerta de pago" para `payment.alert`.
 
 ### Para operar de verdad
 - [ ] **SUNAT**: certificado digital (entidad acreditada por INDECOPI), afiliación como emisor "desde los sistemas del contribuyente" en SUNAT Operaciones en Línea, registro del certificado y usuario SOL secundario; confirmar si aún piden homologación. Luego `SUNAT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService` y `SUNAT_CONSULT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService`.

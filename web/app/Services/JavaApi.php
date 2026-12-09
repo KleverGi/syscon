@@ -7,11 +7,31 @@ use Illuminate\Support\Facades\Http;
 
 class JavaApi
 {
+    /**
+     * The platform sees every call coming from this server, so its per-IP limits (sign-in, sign-up)
+     * would be shared by all visitors. Send the visitor's IP signed with the shared JWT_SECRET; the
+     * platform only trusts it with a valid, recent signature (App\Http\Middleware\ClientIp there).
+     *
+     * @return array<string, string>
+     */
+    public static function clientIpHeaders(): array
+    {
+        $secret = (string) config('services.java.jwt_secret');
+        $ip = (string) request()->ip();
+        if (strlen($secret) < 32 || $ip === '') return [];
+        $time = (string) time();
+        return [
+            'X-Syscon-Client-Ip' => $ip,
+            'X-Syscon-Client-Time' => $time,
+            'X-Syscon-Client-Signature' => hash_hmac('sha256', $ip.'|'.$time, $secret),
+        ];
+    }
+
     public function request(string $method, string $path, ?array $payload = null, ?string $token = null): array
     {
         try {
             $request = Http::baseUrl(rtrim(config('services.java.url'), '/'))
-                ->acceptJson()->asJson()->timeout(10);
+                ->acceptJson()->asJson()->timeout(10)->withHeaders(self::clientIpHeaders());
             if ($token) {
                 $request = $request->withToken($token);
             }
@@ -37,7 +57,7 @@ class JavaApi
         $fetch = function () use ($path) {
             try {
                 $response = Http::baseUrl(rtrim(config('services.java.url'), '/'))->timeout(30)
-                    ->withToken((string) session('syscon.access'))->get($path);
+                    ->withHeaders(self::clientIpHeaders())->withToken((string) session('syscon.access'))->get($path);
             } catch (ConnectionException) {
                 return ['status' => 503, 'body' => ['success' => false, 'message' => 'El servicio no está disponible.']];
             }

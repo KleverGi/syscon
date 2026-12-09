@@ -15,7 +15,9 @@ class InternalToken
     public function handle(Request $request, Closure $next)
     {
         $allowed = config('commerce.internal_allowed_ips', []);
-        abort_if($allowed !== [] && ! IpUtils::checkIp((string) $request->ip(), $allowed), 403, 'Acceso interno no permitido desde esta red');
+        // The network address that connected, not the visitor IP the store may have signed.
+        $peer = (string) $request->attributes->get(ClientIp::PEER, $request->ip());
+        abort_if($allowed !== [] && ! IpUtils::checkIp($peer, $allowed), 403, 'Acceso interno no permitido desde esta red');
         $secret = config('commerce.service_token');
         abort_unless(strlen($secret) >= 32 && hash_equals($secret, $request->header('X-Service-Token', '')), 401, 'Token interno inválido');
 
