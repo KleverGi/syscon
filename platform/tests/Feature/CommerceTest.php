@@ -1619,10 +1619,15 @@ class CommerceTest extends TestCase
         $this->assertDatabaseHas('payments', ['id' => $payment['id'], 'status' => 'PENDING']);
         $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAYMENT_PENDING']);
 
-        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok'], $customer)->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        // Un Device ID con forma rara se rechaza antes de llegar a Mercado Pago.
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok', 'deviceId' => 'a b'], $customer)->assertUnprocessable();
+        $this->postJson('/api/payments/'.$payment['id'].'/yape', ['token' => 'tok-ok', 'deviceId' => 'armor.abc123'], $customer)->assertOk()->assertJsonPath('data.status', 'APPROVED');
+        // El antifraude recibe el dispositivo, los productos del pedido y la IP del comprador.
         Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/v1/payments') && $request['token'] === 'tok-ok'
             && $request['payment_method_id'] === 'yape' && $request['installments'] === 1 && $request['transaction_amount'] === 20.3
-            && $request['external_reference'] === $payment['id'] && is_string($request['payer']['email']) && $request->hasHeader('X-Idempotency-Key'));
+            && $request['external_reference'] === $payment['id'] && is_string($request['payer']['email']) && $request->hasHeader('X-Idempotency-Key')
+            && $request->header('X-meli-session-id') === ['armor.abc123'] && $request['additional_info']['items'][0]['id'] === 'SKU-1'
+            && $request['additional_info']['items'][0]['quantity'] >= 1 && is_string($request['additional_info']['ip_address']));
         $this->assertSame(2, $charges);
         $this->assertDatabaseHas('payments', ['id' => $payment['id'], 'status' => 'APPROVED', 'external_reference' => 'MP-901']);
         $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'PAID']);

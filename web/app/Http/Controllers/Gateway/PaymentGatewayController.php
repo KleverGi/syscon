@@ -8,6 +8,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PaymentGatewayController extends GatewayController
 {
+    /** Device ID de security.js de Mercado Pago para su antifraude (opcional). */
+    private const DEVICE_ID = ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._:-]+$/'];
+
     public function pay(Request $request): JsonResponse
     {
         if ($error = $this->requireLogin()) return $error;
@@ -20,7 +23,7 @@ class PaymentGatewayController extends GatewayController
     public function yape(string $id, Request $request): JsonResponse
     {
         if ($error = $this->requireLogin()) return $error;
-        $data = $request->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
+        $data = $request->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'], 'deviceId' => self::DEVICE_ID]);
         return $this->reply($this->api->authenticated('POST', "/api/payments/$id/yape", $data));
     }
 
@@ -37,6 +40,7 @@ class PaymentGatewayController extends GatewayController
             'identificationNumber' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
             'savedCardId' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
             'saveCard' => ['nullable', 'boolean'],
+            'deviceId' => self::DEVICE_ID,
         ]);
         return $this->reply($this->api->authenticated('POST', "/api/payments/$id/card", $data));
     }

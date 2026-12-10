@@ -87,10 +87,11 @@ class PaymentController
      */
     public function yape(Request $r, string $id)
     {
-        $data = $r->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/']]);
+        $data = $r->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'], 'deviceId' => self::DEVICE_ID_RULE]);
         abort_unless(MercadoPago::yapeEnabled(), 422, 'Medio de pago no disponible');
+        $risk = $this->risk($r, $data['deviceId'] ?? null);
 
-        return $this->chargeNow($r, $id, MercadoPago::YAPE, fn (object $p) => $this->mercadoPago->chargeYape($p, $data['token'], (string) $r->user()->email));
+        return $this->chargeNow($r, $id, MercadoPago::YAPE, fn (object $p) => $this->mercadoPago->chargeYape($p, $data['token'], (string) $r->user()->email, $risk));
     }
 
     /**
@@ -109,8 +110,10 @@ class PaymentController
             // Pagar con una tarjeta guardada de esta cuenta, o guardar la nueva si el cobro se aprueba.
             'savedCardId' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
             'saveCard' => ['nullable', 'boolean'],
+            'deviceId' => self::DEVICE_ID_RULE,
         ]);
         abort_unless(MercadoPago::cardEnabled(), 422, 'Medio de pago no disponible');
+        $risk = $this->risk($r, $data['deviceId'] ?? null);
         $userId = $r->user()->id;
         if (! empty($data['savedCardId'])) {
             abort_unless($this->savedCards->owns($userId, $data['savedCardId']), 422, 'Esa tarjeta guardada ya no está disponible. Elige otra o ingresa una nueva.');
@@ -122,7 +125,7 @@ class PaymentController
             ? fn () => $this->savedCards->save($userId, $email, $data['token'])
             : null;
 
-        return $this->chargeNow($r, $id, MercadoPago::CARD, fn (object $p) => $this->mercadoPago->chargeCard($p, $data, $email), $save);
+        return $this->chargeNow($r, $id, MercadoPago::CARD, fn (object $p) => $this->mercadoPago->chargeCard($p, $data, $email, $risk), $save);
     }
 
     /** Tarjetas guardadas de la cuenta (marca, últimos 4 dígitos y vencimiento; nunca el número). */
@@ -146,6 +149,18 @@ class PaymentController
      * @param  callable(object): array{id: string, status: string, statusDetail: string, message: string}  $charge
      * @param  (callable(): bool)|null  $afterApproved  Lo que sigue a un cobro aprobado (guardar la tarjeta); su fallo no anula la compra.
      */
+    /** Device ID de security.js de Mercado Pago (opcional: sin él el cobro sigue, con más riesgo de rechazo). */
+    private const DEVICE_ID_RULE = ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._:-]+$/'];
+
+    /** Datos del comprador que el antifraude de Mercado Pago necesita para aprobar el cobro. */
+    private function risk(Request $r, ?string $deviceId): array
+    {
+        $u = $r->user();
+
+        return ['deviceId' => $deviceId, 'firstName' => $u->first_name ?? null, 'lastName' => $u->last_name ?? null,
+            'phone' => $u->phone ?? null, 'ip' => $r->ip()];
+    }
+
     private function chargeNow(Request $r, string $id, string $provider, callable $charge, ?callable $afterApproved = null)
     {
         $yape = $provider === MercadoPago::YAPE;

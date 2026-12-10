@@ -67,13 +67,37 @@ export type MercadoPagoConstructor = new (
 declare global {
   interface Window {
     MercadoPago?: MercadoPagoConstructor;
+    /** Device ID that Mercado Pago's security.js leaves for its anti-fraud check. */
+    MP_DEVICE_SESSION_ID?: string;
   }
 }
+
+const SECURITY_URL = 'https://www.mercadopago.com/v2/security.js';
+
+/**
+ * Mercado Pago's anti-fraud script: it identifies the device and leaves its id in
+ * window.MP_DEVICE_SESSION_ID. Without that id Mercado Pago rejects many real payments as high risk.
+ */
+export function loadSecurity(): void {
+  if (document.querySelector(`script[src="${SECURITY_URL}"]`)) return;
+  const script = document.createElement('script');
+  script.src = SECURITY_URL;
+  script.async = true;
+  script.setAttribute('view', 'checkout');
+  document.head.appendChild(script);
+}
+
+/** The device id for the charge, if the security script already produced it. */
+export const deviceId = (): string | null => {
+  const id = window.MP_DEVICE_SESSION_ID;
+  return typeof id === 'string' && /^[A-Za-z0-9._:-]{1,255}$/.test(id) ? id : null;
+};
 
 let sdk: Promise<MercadoPagoConstructor> | null = null;
 
 /** Mercado Pago's script, loaded once and only when the customer pays with Yape or a card. */
 export function loadSdk(): Promise<MercadoPagoConstructor> {
+  loadSecurity();
   if (window.MercadoPago) return Promise.resolve(window.MercadoPago);
   sdk ??= new Promise<MercadoPagoConstructor>((resolve, reject) => {
     const script = document.createElement('script');

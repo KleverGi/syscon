@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -147,14 +148,14 @@ class MercadoPago
      *
      * @throws PaymentGatewayUnavailable
      */
-    public function chargeYape(object $payment, string $token, string $email): array
+    public function chargeYape(object $payment, string $token, string $email, array $risk = []): array
     {
         return $this->charge($payment, [
             'token' => $token,
             'installments' => 1,
             'payment_method_id' => 'yape',
             'payer' => ['email' => $email],
-        ], 'yape-'.$payment->id.'-'.substr(hash('sha256', $token), 0, 32), 'Yape');
+        ], 'yape-'.$payment->id.'-'.substr(hash('sha256', $token), 0, 32), 'Yape', $risk);
     }
 
     /**
@@ -166,7 +167,7 @@ class MercadoPago
      *
      * @throws PaymentGatewayUnavailable
      */
-    public function chargeCard(object $payment, array $card, string $email): array
+    public function chargeCard(object $payment, array $card, string $email, array $risk = []): array
     {
         $payer = ['email' => $email];
         // Tarjeta guardada: el token sale de esa tarjeta del cliente de Mercado Pago y su código de seguridad.
@@ -185,7 +186,7 @@ class MercadoPago
             // Solo aprobado o rechazado, como Checkout Pro: nada queda "en revisión" con la compra por vencer.
             'binary_mode' => true,
             'statement_descriptor' => 'SYSCON',
-        ], fn ($v) => $v !== null && $v !== ''), 'card-'.$payment->id.'-'.substr(hash('sha256', $card['token']), 0, 32), 'la tarjeta');
+        ], fn ($v) => $v !== null && $v !== ''), 'card-'.$payment->id.'-'.substr(hash('sha256', $card['token']), 0, 32), 'la tarjeta', $risk);
     }
 
     /**
@@ -195,9 +196,15 @@ class MercadoPago
      *
      * @return array{id: string, status: string, statusDetail: string, message: string}
      *
+     * $risk lleva lo que el antifraude de Mercado Pago usa para aprobar (sin ello rechaza con
+     * cc_rejected_high_risk): deviceId (de security.js en el navegador, va en X-meli-session-id),
+     * firstName, lastName, phone e ip del comprador. Los productos se leen del pedido.
+     *
+     * @param  array{deviceId?: ?string, firstName?: ?string, lastName?: ?string, phone?: ?string, ip?: ?string}  $risk
+     *
      * @throws PaymentGatewayUnavailable
      */
-    private function charge(object $payment, array $body, string $idempotencyKey, string $what): array
+    private function charge(object $payment, array $body, string $idempotencyKey, string $what, array $risk = []): array
     {
         $public = str_starts_with(self::returnUrl(), 'https://');
         $body = array_filter($body + [
@@ -206,9 +213,14 @@ class MercadoPago
             'external_reference' => $payment->id,
             'notification_url' => $public ? rtrim((string) config('app.url'), '/').'/api/payments/webhooks/mercadopago' : null,
         ], fn ($v) => $v !== null);
+        $body['additional_info'] = self::additionalInfo($payment, $risk);
+        $headers = ['X-Idempotency-Key' => $idempotencyKey];
+        if (! empty($risk['deviceId'])) {
+            $headers['X-meli-session-id'] = $risk['deviceId'];
+        }
 
         try {
-            $response = self::api(yape: true)->withHeaders(['X-Idempotency-Key' => $idempotencyKey])->post('/v1/payments', $body);
+            $response = self::api(yape: true)->withHeaders($headers)->post('/v1/payments', $body);
         } catch (ConnectionException $e) {
             throw new PaymentGatewayUnavailable('Mercado Pago no respondió: '.$e->getMessage());
         }
@@ -224,6 +236,31 @@ class MercadoPago
         }
 
         return ['id' => (string) $id, 'status' => (string) $response->json('status'), 'statusDetail' => (string) $response->json('status_detail'), 'message' => ''];
+    }
+
+    /** Productos del pedido y datos del comprador para el antifraude de Mercado Pago. */
+    private static function additionalInfo(object $payment, array $risk): array
+    {
+        $items = DB::table('order_details')
+            ->leftJoin('products', 'products.id', '=', 'order_details.product_id')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->where('order_details.order_id', $payment->order_id)
+            ->get(['order_details.sku', 'order_details.name', 'order_details.quantity', 'order_details.unit_price', 'categories.name as category'])
+            ->map(fn ($d) => array_filter([
+                'id' => $d->sku,
+                'title' => mb_substr($d->name, 0, 250),
+                'category_id' => $d->category !== null ? mb_substr($d->category, 0, 60) : null,
+                'quantity' => (int) $d->quantity,
+                'unit_price' => (float) $d->unit_price,
+            ], fn ($v) => $v !== null))->values()->all();
+        $phone = preg_replace('/\D/', '', (string) ($risk['phone'] ?? ''));
+        $payer = array_filter([
+            'first_name' => $risk['firstName'] ?? null,
+            'last_name' => $risk['lastName'] ?? null,
+            'phone' => $phone !== '' ? ['area_code' => '51', 'number' => substr($phone, -9)] : null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return array_filter(['items' => $items, 'payer' => $payer, 'ip_address' => $risk['ip'] ?? null], fn ($v) => $v !== null && $v !== []);
     }
 
     /** Lo que ve el cliente cuando Yape rechaza el pago, según el motivo que da Mercado Pago. */

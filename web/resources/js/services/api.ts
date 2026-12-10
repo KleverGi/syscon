@@ -1,4 +1,5 @@
 import { inStore } from '../lib/catalog';
+import { deviceId } from '../lib/yape';
 import type {
   AdminOrder,
   ProfileInput,
@@ -189,7 +190,7 @@ export const api = {
   payWithYape: (id: string, token: string) =>
     request<Payment>(`/payments/${encodeURIComponent(id)}/yape`, {
       method: 'POST',
-      body: json({ token }),
+      body: json({ token, deviceId: deviceId() }),
     }),
   /** Charges a card token from Mercado Pago's secure fields at once. */
   payWithCard: (
@@ -207,7 +208,7 @@ export const api = {
   ) =>
     request<Payment & { cardSaved?: boolean }>(`/payments/${encodeURIComponent(id)}/card`, {
       method: 'POST',
-      body: json(card),
+      body: json({ ...card, deviceId: deviceId() }),
     }),
   /** Cards the account saved in Mercado Pago (never their numbers). */
   savedCards: () => request<SavedCard[]>('/me/cards'),
