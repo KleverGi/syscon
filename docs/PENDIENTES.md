@@ -63,7 +63,7 @@ _Actualizado: 10/12/2026_
 ## 4. Notas para pruebas
 
 - Mercado Pago Perú (entorno de prueba): la Mastercard `5031 7557 3453 0604` (titular `APRO`) se aprueba; la Visa de prueba `4009 1753 3280 6176` siempre sale `cc_rejected_other_reason`. Con la cuenta vendedora de prueba no se pueden crear pagos por API: el pago lo hace una persona en Checkout Pro con el comprador de prueba.
-- Una compra sin pagar no aparta stock y vence a los 10 minutos. Yape directo y tarjetas se confirman al instante; si Yape rechaza el código, la página de la compra deja reintentar con uno nuevo.
+- Una compra sin pagar no aparta stock y vence a los 20 minutos (`ORDER_PAYMENT_MINUTES`). Yape directo y tarjetas se confirman al instante; si Yape rechaza el código, la página de la compra deja reintentar con uno nuevo.
 - La venta directa necesita una caja abierta del vendedor; solo el botón **Cobrar** registra la venta.
 - Los proveedores de prueba de la base local tienen `feed_url` `.example` (no existen): no ejecutar "Sincronizar" con ellos.
 - La PC de desarrollo tiene poca RAM libre: el sistema llega a detener los servidores locales. Cerrar Docker Desktop y otros programas pesados mientras se trabaja.
@@ -79,7 +79,7 @@ _Actualizado: 10/12/2026_
 - **Repositorio**: unificado y privado (`KleverGi/syscon`); la demo se despliega desde él desde el 24/11.
 - **Inicio de la tienda (24/11)**: carrusel promocional de borde a borde con fotos reales y precios reales con IGV, cinco diapositivas por categoría, avance continuo y respeto a "reducir movimiento".
 - **Cuenta del cliente (25/11)**: Mi perfil editable, compras, historial de productos vistos, preguntas (las responde el personal) y opiniones de 1 a 5 estrellas solo de quien compró; carrito por cuenta; ingreso con Google y registro simplificado.
-- **Compras y pagos (25/11)**: sin pago no hay reserva (vence en 10 min desde el 30/11; antes 60); Yape con comprobante verificado por el personal (Plin y transferencia quitados el 01/12); si Mercado Pago cobra sin stock, la compra se cancela y el pago queda para devolución.
+- **Compras y pagos (25/11)**: sin pago no hay reserva (vence en 20 min desde el 10/12; 10 min del 30/11 al 10/12; antes 60); Yape con comprobante verificado por el personal (Plin y transferencia quitados el 01/12); si Mercado Pago cobra sin stock, la compra se cancela y el pago queda para devolución.
 - **Checkout (25–26/11)**: por pasos (entrega, pago, facturación y quién retira con DNI) con resumen fijo a la derecha; datos de facturación y de quien retira guardados como predeterminados; envío por agencia.
 - **Panel por roles y módulos (26/11)**: un solo superadmin (`users:superadmin --reemplazar`); cada módulo trae lo que necesita (venta directa ⇒ caja y comprobantes); editor de producto con vista previa; detalles en su propia vista; solicitudes de eliminación de cuenta; proveedores en pausa.
 - **Página de producto y carrito (26/11)**: estilo marketplace, "Agregar" desde las tarjetas, carrito con resumen al costado, guía de búsqueda por categoría y marca.
