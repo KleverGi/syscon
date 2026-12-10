@@ -88,7 +88,7 @@ export const infoPages: Record<string, Info> = {
         paragraphs: [
           'Puedes devolver un producto y recibir tu dinero si tiene una falla, si no corresponde a lo que ofrecimos o si no te lo entregamos a tiempo (punto 7).',
           'Si alguna vez una venta se hubiera hecho con presión o información engañosa, tienes 7 días calendario desde que recibiste el producto para pedir la devolución de lo pagado, devolviendo el producto (artículo 59 del Código).',
-          'La ley no obliga a aceptar cambios o devoluciones de productos sin falla por otros motivos, como cambiar de opinión. Si la tienda los acepta, las condiciones se indican en la página del producto o te las damos antes de comprar.',
+          'No aceptamos cambios ni devoluciones de productos sin falla por otros motivos, como cambiar de opinión o haber elegido un modelo distinto, porque la ley no lo exige. Antes de comprar, revisa las características y la compatibilidad en la página del producto y, si tienes dudas, consúltanos por Ayuda y contacto.',
           'Las devoluciones de dinero se hacen por el mismo medio con el que pagaste. El tiempo en que el dinero aparece en tu cuenta depende de Mercado Pago o de tu banco.',
         ],
       },

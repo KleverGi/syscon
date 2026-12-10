@@ -1,6 +1,6 @@
 # SYSCON — Lo que falta
 
-_Actualizado: 09/12/2026_
+_Actualizado: 10/12/2026_
 
 ## Estado actual
 
@@ -47,6 +47,7 @@ _Actualizado: 09/12/2026_
 
 ### Para operar de verdad
 - [ ] **SUNAT**: certificado digital (entidad acreditada por INDECOPI), afiliación como emisor "desde los sistemas del contribuyente" en SUNAT Operaciones en Línea, registro del certificado y usuario SOL secundario; confirmar si aún piden homologación. Luego `SUNAT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService` y `SUNAT_CONSULT_ENDPOINT=https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService`.
+- [ ] **Guía de remisión electrónica** (10/12): según la RS 000123-2022/SUNAT, el traslado fuera de la provincia por transporte público se sustenta con la guía de remisión **remitente** (la emite SYSCON) más la del transportista (la emite la agencia). Hoy el sistema no la emite. Que el contador lo confirme; luego elegir entre emitirla a mano en el portal gratuito de SUNAT o desde el sistema (GRE por la API REST de SUNAT). Norma en `proy2Syscon/documentacion-sunat/01-normas-oficiales/`.
 - [ ] Plazo de envío de **boletas** (`SUNAT_BOLETA_SEND_MAX_DAYS`, hoy 7 días como el resumen diario): confirmarlo con el contador.
 - [ ] **Mercado Pago**: credenciales `APP_USR-…` de la cuenta real y su webhook (hoy, cuenta vendedora de prueba).
 - [ ] **Yape directo**: código listo pero **oculto** (sin `MERCADOPAGO_PUBLIC_KEY`). El 01/12 se comprobó que Mercado Pago acepta la Public Key y genera el token de Yape con los celulares de prueba, pero **no deja cobrarlo** con las credenciales de las cuentas de prueba del panel nuevo (401 "Unauthorized use of live credentials", también con el correo del comprador de prueba). Prueba final con las **credenciales reales** de SYSCON: poner su Public Key, pagar S/ 1 con un Yape real y devolverlo desde el panel de Mercado Pago. Mientras tanto, el cliente paga con Yape dentro de Checkout Pro.
@@ -58,7 +59,6 @@ _Actualizado: 09/12/2026_
   - Correo, teléfono y WhatsApp reales en `company` (`Header.tsx`): hoy son datos de ejemplo y el correo es el canal para los derechos de datos personales.
   - Inscribir el banco de datos "Clientes" (y el flujo transfronterizo a AWS) en el Registro Nacional de Protección de Datos Personales: trámite gratuito ante el MINJUSDH.
   - Libro de Reclamaciones **físico de respaldo** en la tienda y el aviso del Libro en el local (DS 006-2014-PCM).
-  - Decidir si se aceptan cambios por arrepentimiento (no es obligatorio por ley); si sí, escribirlo en los términos.
 
 ## 4. Notas para pruebas
 
@@ -73,6 +73,7 @@ _Actualizado: 09/12/2026_
 - **Facturación**: SEE – Del contribuyente; emisión automática al pagar; plazo de envío: factura 3 días (RS 000003-2023) y boleta 7 días (08/12; antes factura 1 día por RS 193-2020); bloqueo de líneas con precio 0; notas de crédito y débito; anulación por RA (serie F) y RC (serie B) con tasa del IGV en el resumen (error 2992 corregido) y lectura de SOAP faults con HTTP 200.
 - **Seguridad**: rutas `/internal/` restringidas por red además del token; `PAYMENT_SANDBOX=false` en la demo; logs compartidos entre `www-data` y SSH.
 - **Pedidos e inventario**: reservas antiguas sin vencimiento liberadas; la sincronización de proveedores conserva el precio de venta y la imagen.
+- **Política de devoluciones (10/12)**: solo las que exige la ley (falla, no es lo ofrecido, entrega tardía, restitución del art. 59); sin cambios por arrepentimiento.
 - **Libro de Reclamaciones**: número `R-AAAA-000001`, plazo de 15 días hábiles sin feriados nacionales (`EXTRA_HOLIDAYS` para días decretados).
 - **Pruebas**: la suite de la plataforma pasa en SQLite y en MySQL 8 (incluidas las de concurrencia).
 - **Repositorio**: unificado y privado (`KleverGi/syscon`); la demo se despliega desde él desde el 24/11.
