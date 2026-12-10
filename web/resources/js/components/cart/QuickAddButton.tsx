@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { cartAvailability } from '../../lib/cart';
+import { isSuperadmin } from '../../lib/auth';
 import { useShop } from '../../state';
 import type { Product } from '../../types';
 
@@ -17,7 +18,7 @@ export function QuickAddButton({
   className?: string;
   icon?: ReactNode;
 }) {
-  const { cart, add } = useShop();
+  const { cart, add, user } = useShop();
   const { remaining } = cartAvailability(cart, product);
   const [added, setAdded] = useState(false);
   useEffect(() => {
@@ -27,6 +28,8 @@ export function QuickAddButton({
   }, [added]);
   const out = product.stock < 1;
   const full = !out && remaining < 1;
+
+  if (isSuperadmin(user)) return null; // the superadmin doesn't buy in the store
 
   return (
     <>

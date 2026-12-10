@@ -42,6 +42,9 @@ export const can = (user: User | null, permission: Permission) =>
 export const canUseBackoffice = (user: User | null) =>
   Object.values(permissions).some((permission) => can(user, permission));
 
+/** The superadmin runs the shop and never buys in it: no cart, no purchases. */
+export const isSuperadmin = (user: User | null) => Boolean(user?.roles.includes('ROLE_SUPERADMIN'));
+
 /** Role chooses the landing page; permissions still control administrative access. */
 export const accountHome = (user: User | null) =>
   user?.roles.some((role) => ['ROLE_ADMIN', 'ROLE_SUPERADMIN', 'ROLE_SELLER'].includes(role)) ||

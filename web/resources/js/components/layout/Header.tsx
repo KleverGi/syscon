@@ -4,7 +4,7 @@ import cartIcon from '../../../images/header/cart.svg';
 import logo from '../../../images/header/logo-grupo-syscon.jpg';
 import wordmark from '../../../images/header/logo-syscon-palabra.png';
 import { cartTotal } from '../../lib/cart';
-import { canUseBackoffice, initials } from '../../lib/auth';
+import { canUseBackoffice, initials, isSuperadmin } from '../../lib/auth';
 import { AccountMenu, fullName } from './AccountMenu';
 import { money, useShop } from '../../state';
 import { CloseIcon, MenuIcon } from '../icons';
@@ -63,6 +63,7 @@ export function Header() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const staff = canUseBackoffice(user);
+  const shopper = !isSuperadmin(user);
 
   useEffect(() => {
     setOpen(false);
@@ -99,7 +100,7 @@ export function Header() {
                 {user ? (
                   <>
                     <AccountMenu user={user} onSignOut={() => void signOut()} />
-                    <Link to="/cuenta/pedidos">Mis compras</Link>
+                    {shopper && <Link to="/cuenta/pedidos">Mis compras</Link>}
                   </>
                 ) : (
                   <>
@@ -109,26 +110,28 @@ export function Header() {
                   </>
                 )}
               </nav>
-              <Link
-                to="/carrito"
-                className="store-cart"
-                aria-label={
-                  count
-                    ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}`
-                    : 'Carrito'
-                }
-              >
-                <span className="store-cart-icon">
-                  <img src={cartIcon} alt="" />
-                  {count > 0 && <span className="store-badge">{count}</span>}
-                </span>
-                {count > 0 && (
-                  <span className="store-cart-text">
-                    <small>Carrito</small>
-                    <strong>{money(cartTotal(cart))}</strong>
+              {shopper && (
+                <Link
+                  to="/carrito"
+                  className="store-cart"
+                  aria-label={
+                    count
+                      ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}`
+                      : 'Carrito'
+                  }
+                >
+                  <span className="store-cart-icon">
+                    <img src={cartIcon} alt="" />
+                    {count > 0 && <span className="store-badge">{count}</span>}
                   </span>
-                )}
-              </Link>
+                  {count > 0 && (
+                    <span className="store-cart-text">
+                      <small>Carrito</small>
+                      <strong>{money(cartTotal(cart))}</strong>
+                    </span>
+                  )}
+                </Link>
+              )}
               <button
                 type="button"
                 className="menu-toggle"
@@ -179,7 +182,7 @@ export function Header() {
                     </span>
                   </span>
                   <NavLink to="/cuenta/perfil">Mi perfil</NavLink>
-                  <NavLink to="/cuenta/pedidos">Compras</NavLink>
+                  {shopper && <NavLink to="/cuenta/pedidos">Compras</NavLink>}
                   <NavLink to="/cuenta/historial">Historial</NavLink>
                   <NavLink to="/cuenta/preguntas">Preguntas</NavLink>
                   <NavLink to="/cuenta/opiniones">Opiniones</NavLink>

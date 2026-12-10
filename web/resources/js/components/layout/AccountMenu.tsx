@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { canUseBackoffice, displayName, initials, roleLabel } from '../../lib/auth';
+import { canUseBackoffice, displayName, initials, isSuperadmin, roleLabel } from '../../lib/auth';
 import type { User } from '../../types';
 
 /** Full name when the account has one, otherwise the short name taken from the e-mail. */
@@ -81,7 +81,7 @@ export function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => 
           <nav aria-label="Tu cuenta">
             <div className="account-menu-group">
               <Link to="/cuenta/perfil">Mi perfil</Link>
-              <Link to="/cuenta/pedidos">Compras</Link>
+              {!isSuperadmin(user) && <Link to="/cuenta/pedidos">Compras</Link>}
               <Link to="/cuenta/historial">Historial</Link>
               <Link to="/cuenta/preguntas">Preguntas</Link>
               <Link to="/cuenta/opiniones">Opiniones</Link>

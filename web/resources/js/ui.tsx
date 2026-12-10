@@ -8,6 +8,7 @@ import { ProductImage } from './components/ProductImage';
 import { Footer } from './components/layout/Footer';
 import { Header } from './components/layout/Header';
 import { PageMain } from './components/layout/PageMain';
+import { isSuperadmin } from './lib/auth';
 import { isServicePlan, planInquiryUrl, planPriceSuffix } from './lib/servicePlans';
 
 export function useData<T>(
@@ -169,7 +170,8 @@ export function Layout({ children }: { children: ReactNode }) {
     </>
   );
 }
-export function RequireAuth({ children }: { children: ReactNode }) {
+/** Signed-in pages; `shopping` ones (cart, checkout, purchases) send the superadmin to the panel. */
+export function RequireAuth({ children, shopping }: { children: ReactNode; shopping?: boolean }) {
   const { user, loadingUser } = useShop();
   const location = useLocation();
   if (loadingUser)
@@ -178,6 +180,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         <Loading />
       </div>
     );
+  if (shopping && isSuperadmin(user)) return <Navigate to="/admin" replace />;
   return user ? (
     children
   ) : (

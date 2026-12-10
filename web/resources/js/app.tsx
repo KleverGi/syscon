@@ -81,7 +81,7 @@ function StoreRoutes() {
           <Route
             path="/carrito"
             element={
-              <RequireAuth>
+              <RequireAuth shopping>
                 <Cart />
               </RequireAuth>
             }
@@ -89,7 +89,7 @@ function StoreRoutes() {
           <Route
             path="/checkout"
             element={
-              <RequireAuth>
+              <RequireAuth shopping>
                 <Checkout />
               </RequireAuth>
             }
@@ -191,7 +191,7 @@ function App() {
                 <Route
                   path="/cuenta/carrito"
                   element={
-                    <RequireAuth>
+                    <RequireAuth shopping>
                       <AccountCart />
                     </RequireAuth>
                   }
@@ -199,7 +199,7 @@ function App() {
                 <Route
                   path="/cuenta/pedidos"
                   element={
-                    <RequireAuth>
+                    <RequireAuth shopping>
                       <Orders />
                     </RequireAuth>
                   }

@@ -5,6 +5,7 @@ import {
   canUseBackoffice,
   displayName,
   initials,
+  isSuperadmin,
   loginDestination,
   MIN_PASSWORD,
   passwordRequirementStatus,
@@ -108,5 +109,15 @@ describe('suggested password', () => {
 
   it('changes every time', () => {
     expect(new Set(Array.from({ length: 20 }, () => suggestPassword())).size).toBe(20);
+  });
+});
+
+describe('isSuperadmin', () => {
+  it('is only the superadmin role: admins and sellers can still buy', () => {
+    const as = (role: string) => ({ id: '1', email: 'a@b.pe', roles: [role] });
+    expect(isSuperadmin(as('ROLE_SUPERADMIN'))).toBe(true);
+    expect(isSuperadmin(as('ROLE_ADMIN'))).toBe(false);
+    expect(isSuperadmin(as('ROLE_SELLER'))).toBe(false);
+    expect(isSuperadmin(null)).toBe(false);
   });
 });

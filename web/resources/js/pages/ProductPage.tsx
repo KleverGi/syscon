@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { isSuperadmin } from '../lib/auth';
 import { money, useShop } from '../state';
 import { useConfirmAdd } from '../components/cart/AddToCartDialog';
 import { InfoRows } from '../components/cart/OrderSummary';
@@ -193,6 +194,10 @@ export function ProductPage() {
                     <Link className="flow-button" to={inquiryUrl}>
                       Consultar cobertura
                     </Link>
+                  ) : isSuperadmin(user) ? (
+                    <p className="notice">
+                      Vista de superadministrador: desde esta cuenta no se compra en la tienda.
+                    </p>
                   ) : remaining > 0 ? (
                     <>
                       <QuantityStepper
@@ -296,7 +301,7 @@ export function ProductPage() {
           </div>
         </PageSection>
       )}
-      {showQuickBuy && !plan && remaining > 0 && (
+      {showQuickBuy && !plan && remaining > 0 && !isSuperadmin(user) && (
         <aside className="product-quick-buy" aria-label="Compra rápida">
           <span>
             <small>Precio por unidad</small>

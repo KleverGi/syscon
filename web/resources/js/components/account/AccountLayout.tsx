@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { catalogSearchQuery } from '../../lib/catalog';
 import logo from '../../../images/header/logo-grupo-syscon.jpg';
-import { canUseBackoffice, displayName, initials } from '../../lib/auth';
+import { canUseBackoffice, displayName, initials, isSuperadmin } from '../../lib/auth';
 import { useShop } from '../../state';
 import {
   BoxIcon,
@@ -155,9 +155,11 @@ export function AccountLayout({ title, children }: { title: string; children: Re
             <GridIcon size={18} /> Resumen
           </NavLink>
           <p>Pedidos</p>
-          <NavLink to="/cuenta/pedidos">
-            <BoxIcon size={18} /> Mis pedidos
-          </NavLink>
+          {!isSuperadmin(user) && (
+            <NavLink to="/cuenta/pedidos">
+              <BoxIcon size={18} /> Mis pedidos
+            </NavLink>
+          )}
           <NavLink to="/cuenta/productos">
             <SearchIcon size={18} /> Productos
           </NavLink>
@@ -217,21 +219,23 @@ export function AccountLayout({ title, children }: { title: string; children: Re
           <Link className="portal-store" to="/">
             <StoreIcon size={16} /> Ir a la tienda
           </Link>
-          <Link
-            className="portal-icon"
-            to="/cuenta/carrito"
-            aria-label={
-              count ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}` : 'Carrito'
-            }
-            title="Mi carrito"
-          >
-            <CartIcon size={20} />
-            {count > 0 && (
-              <span className="portal-count" aria-hidden="true">
-                {count > 99 ? '99+' : count}
-              </span>
-            )}
-          </Link>
+          {!isSuperadmin(user) && (
+            <Link
+              className="portal-icon"
+              to="/cuenta/carrito"
+              aria-label={
+                count ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}` : 'Carrito'
+              }
+              title="Mi carrito"
+            >
+              <CartIcon size={20} />
+              {count > 0 && (
+                <span className="portal-count" aria-hidden="true">
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
+            </Link>
+          )}
           <Link className="portal-icon" to="/cuenta/soporte" aria-label="Ayuda">
             <HelpIcon size={20} />
           </Link>
