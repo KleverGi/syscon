@@ -114,6 +114,37 @@ export function loadSdk(): Promise<MercadoPagoConstructor> {
   return sdk;
 }
 
+/** What Mercado Pago said when it refused to make the token (never the phone or the code). */
+export class YapeTokenError extends Error {
+  constructor(
+    message: string,
+    readonly detail: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Mercado Pago's own reason, short and without the digits the customer typed. */
+function describe(error: unknown): string {
+  let text: string;
+  try {
+    text =
+      error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : typeof error === 'string'
+          ? error
+          : JSON.stringify(error);
+  } catch {
+    text = String(error);
+  }
+  return (text || 'sin detalle').replace(/\d{6,}/g, '***').slice(0, 500);
+}
+
+/** Waits up to 5 s for the anti-fraud device id, so a fast customer does not pay without it. */
+async function waitForDevice(): Promise<void> {
+  for (let i = 0; i < 25 && !deviceId(); i++) await new Promise((r) => setTimeout(r, 200));
+}
+
 /** The single-use token of this payment. The approval code never leaves for SYSCON. */
 export async function yapeToken(publicKey: string, form: YapeForm): Promise<string> {
   let MercadoPago: MercadoPagoConstructor;
@@ -122,17 +153,23 @@ export async function yapeToken(publicKey: string, form: YapeForm): Promise<stri
   } catch {
     throw new Error('No pudimos conectar con Mercado Pago. Revisa tu conexión e intenta de nuevo.');
   }
+  await waitForDevice();
   let result: { id?: string } | string;
   try {
     result = await new MercadoPago(publicKey)
       .yape({ otp: digits(form.otp), phoneNumber: digits(form.phone) })
       .create();
-  } catch {
-    throw new Error(
+  } catch (error) {
+    throw new YapeTokenError(
       'Yape no aceptó el celular o el código. Revisa el número y genera un código nuevo en tu app.',
+      describe(error),
     );
   }
   const token = typeof result === 'string' ? result : result?.id;
-  if (!token) throw new Error('Mercado Pago no devolvió el pago de Yape. Intenta de nuevo.');
+  if (!token)
+    throw new YapeTokenError(
+      'Mercado Pago no devolvió el pago de Yape. Intenta de nuevo.',
+      describe(result),
+    );
   return token;
 }

@@ -192,6 +192,12 @@ export const api = {
       method: 'POST',
       body: json({ token, deviceId: deviceId() }),
     }),
+  /** Tells the server why Mercado Pago refused to make a Yape token, so it can be reviewed. */
+  reportYapeTokenError: (detail: string) =>
+    request<null>('/payments/yape-token-error', {
+      method: 'POST',
+      body: json({ detail, deviceId: Boolean(deviceId()) }),
+    }).catch(() => null),
   /** Charges a card token from Mercado Pago's secure fields at once. */
   payWithCard: (
     id: string,

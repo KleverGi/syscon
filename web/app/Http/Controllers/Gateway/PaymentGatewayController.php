@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gateway;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class PaymentGatewayController extends GatewayController
@@ -25,6 +26,22 @@ class PaymentGatewayController extends GatewayController
         if ($error = $this->requireLogin()) return $error;
         $data = $request->validate(['token' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'], 'deviceId' => self::DEVICE_ID]);
         return $this->reply($this->api->authenticated('POST', "/api/payments/$id/yape", $data));
+    }
+
+    /**
+     * Mercado Pago no generó el token de Yape en el navegador: el intento no llega a la plataforma,
+     * así que aquí queda registrado su motivo (sin celular ni código) para revisarlo.
+     */
+    public function yapeTokenError(Request $request): JsonResponse
+    {
+        if ($error = $this->requireLogin()) return $error;
+        $data = $request->validate(['detail' => ['required', 'string', 'max:500'], 'deviceId' => ['nullable', 'boolean']]);
+        Log::warning('Mercado Pago no generó el token de Yape', [
+            'session' => substr(hash('sha256', session()->getId()), 0, 12),
+            'detail' => preg_replace('/\d{6,}/', '***', $data['detail']),
+            'deviceId' => (bool) ($data['deviceId'] ?? false),
+        ]);
+        return response()->json(['data' => null]);
     }
 
     /** Card filled in Mercado Pago's secure fields: only its token and data about it, never the number. */

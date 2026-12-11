@@ -75,6 +75,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/payments/{id}/proof', [PaymentGatewayController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
     Route::get('/payments/{id}/proof', [PaymentGatewayController::class, 'proof'])->whereUuid('id');
     Route::post('/payments/{id}/yape', [PaymentGatewayController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::post('/payments/yape-token-error', [PaymentGatewayController::class, 'yapeTokenError'])->middleware('throttle:10,1');
     Route::post('/payments/{id}/card', [PaymentGatewayController::class, 'card'])->middleware('throttle:10,1')->whereUuid('id');
     Route::get('/me/cards', [PaymentGatewayController::class, 'cards']);
     Route::delete('/me/cards/{cardId}', [PaymentGatewayController::class, 'deleteCard'])->middleware('throttle:20,1')->where('cardId', '[A-Za-z0-9_-]{1,40}');

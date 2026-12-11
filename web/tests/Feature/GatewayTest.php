@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class GatewayTest extends TestCase
@@ -717,5 +718,16 @@ class GatewayTest extends TestCase
         $staff = ['syscon.access' => $this->token(['ROLE_ADMIN', 'payments:confirm']), 'syscon.refresh' => 'r'];
         $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'no'])->assertUnprocessable();
         $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertOk();
+    }
+
+    public function test_a_yape_token_refused_in_the_browser_is_logged_without_the_digits(): void
+    {
+        Log::spy();
+        $this->postJson('/web-api/payments/yape-token-error', ['detail' => 'x'])->assertUnauthorized();
+        $customer = ['syscon.access' => $this->token(['ROLE_CUSTOMER']), 'syscon.refresh' => 'r'];
+        $this->withSession($customer)->postJson('/web-api/payments/yape-token-error', ['detail' => str_repeat('a', 501)])->assertUnprocessable();
+        $this->withSession($customer)->postJson('/web-api/payments/yape-token-error', ['detail' => 'Error: invalid otp 987654321', 'deviceId' => true])->assertOk();
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => $message === 'Mercado Pago no generó el token de Yape'
+            && $context['detail'] === 'Error: invalid otp ***' && $context['deviceId'] === true)->once();
     }
 }

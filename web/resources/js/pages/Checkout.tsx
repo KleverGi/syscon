@@ -7,7 +7,7 @@ import { DeliveryFields } from '../components/checkout/DeliveryFields';
 import { ProductImage } from '../components/ProductImage';
 import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
 import { YapeRejected, YapeScreen } from '../components/orders/YapePay';
-import { emptyYape, yapeAllows, yapeToken, type YapeForm } from '../lib/yape';
+import { emptyYape, yapeAllows, yapeToken, YapeTokenError, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
 import {
   lastPayMethod,
@@ -250,6 +250,7 @@ export function Checkout() {
       try {
         token = await yapeToken(yapeKey!, yapeData);
       } catch (e) {
+        if (e instanceof YapeTokenError) void api.reportYapeTokenError(e.detail);
         setYape(null);
         setBusy(false);
         openYape((e as Error).message);
