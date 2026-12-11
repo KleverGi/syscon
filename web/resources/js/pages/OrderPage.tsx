@@ -5,6 +5,8 @@ import { PageHero, PageSection } from '../components/layout/PageHero';
 import { BILLABLE, OrderDocuments } from '../components/orders/OrderDocuments';
 import { OrderLines } from '../components/orders/OrderLines';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
+import { PickupCard } from '../components/orders/PickupCard';
+import { PurchaseDetail } from '../components/orders/PurchaseDetail';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
 import { ProofForm } from '../components/orders/ProofForm';
 import type { ManualMethod } from '../lib/sales';
@@ -14,7 +16,7 @@ import { deliveryRows, forgetCheckoutAttempt, takeCartToEmpty } from '../lib/del
 import {
   customerOrderHint,
   formatDateTime,
-  orderStatusLabels,
+  orderStatusLabelsFor,
   shortId,
   statusLabel,
 } from '../lib/orders';
@@ -109,6 +111,19 @@ export function OrderPage() {
   if (data?.status === 'PAYMENT_PENDING' && (!fromGateway || returned))
     return <Navigate to="/checkout" replace />;
 
+  // Paid, delivered, cancelled or expired: the purchase detail ("Ver detalle" of Mis compras).
+  if (
+    data &&
+    !['PAYMENT_PENDING', 'PAYMENT_REVIEW'].includes(data.status) &&
+    (!fromGateway || returned)
+  )
+    return (
+      <PurchaseDetail
+        order={data}
+        notice={returned?.text ?? (isNew ? '¡Listo! Tu pago fue aprobado.' : undefined)}
+      />
+    );
+
   return (
     <>
       {/* Until the payment is confirmed this is a purchase to pay, not an order yet. */}
@@ -149,15 +164,21 @@ export function OrderPage() {
           <>
             <PageSection title="Resumen de la compra">
               <p className="notice" role="status">
-                {customerOrderHint(data.status)}
+                {customerOrderHint(data.status, data.delivery?.method)}
               </p>
-              <OrderTimeline status={data.status} />
+              <OrderTimeline status={data.status} method={data.delivery?.method} />
+              {data.pickup && <PickupCard pickup={data.pickup} status={data.status} />}
               <div className="order-info">
                 <InfoRows
                   rows={[
                     {
                       label: 'Estado',
-                      value: <StatusBadge status={data.status} labels={orderStatusLabels} />,
+                      value: (
+                        <StatusBadge
+                          status={data.status}
+                          labels={orderStatusLabelsFor(data.delivery?.method)}
+                        />
+                      ),
                     },
                     { label: 'Total', value: money(Number(data.total)) },
                     ...deliveryRows(data.delivery),
@@ -291,12 +312,15 @@ export function OrderPage() {
                 !payment && (
                   <p className="flow-note">
                     Estado del pedido:{' '}
-                    <strong>{statusLabel(orderStatusLabels, data.status)}</strong>.
+                    <strong>
+                      {statusLabel(orderStatusLabelsFor(data.delivery?.method), data.status)}
+                    </strong>
+                    .
                   </p>
                 )
               )}
               <Link className="flow-button is-secondary" to="/cuenta/pedidos">
-                Ver mis pedidos
+                Ver mis compras
               </Link>
               <Link
                 className="link-button"

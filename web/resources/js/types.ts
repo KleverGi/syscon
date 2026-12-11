@@ -89,10 +89,16 @@ export type Order = {
   createdAt?: string | null;
   /** While unpaid: when the stock reservation ends and the order expires (null = never). */
   expiresAt?: string | null;
+  /** Store pickup once paid: the code is shown only to the customer (null for staff). */
+  pickup?: OrderPickup | null;
+  /** The approved payment of the purchase (the latest), for its detail page. */
+  paidWith?: OrderPaidWith | null;
   details: {
     productId: string;
     sku: string;
     name: string;
+    /** Current photo of the product, if it has one. */
+    image?: string | null;
     quantity: number;
     unitPrice: string;
     lineTotal?: string;
@@ -183,6 +189,22 @@ export type SaleRow = {
   reconciled: boolean;
 };
 /** Row of the backoffice orders inbox (GET /admin/orders). */
+export type OrderPaidWith = {
+  /** YAPE, MERCADOPAGO, MANUAL (Yape/Plin with proof: see method), CASH, CARD… */
+  provider: string;
+  method: string | null;
+  amount: string;
+  /** Mercado Pago payment id ("MP-…") or the operation number. */
+  reference: string | null;
+  paidAt: string | null;
+};
+export type OrderPickup = {
+  code: string | null;
+  /** Last day to pick it up; past it the backoffice flags the purchase. */
+  until: string | null;
+  pickedUpAt: string | null;
+  overdue: boolean;
+};
 export type AdminOrderSummary = {
   id: string;
   status: string;
@@ -192,10 +214,16 @@ export type AdminOrderSummary = {
   customer: { id: string; email: string; name: string | null };
   billing: { type: '01' | '03'; documentNumber: string; name: string } | null;
   deliveryMethod: DeliveryMethod | null;
+  pickupUntil?: string | null;
+  pickupOverdue?: boolean;
   payment: { id: string; status: string } | null;
   invoice: { id: string; serialNumber: string; status: string } | null;
 };
-export type AdminOrderList = AdminPage<AdminOrderSummary> & { counts: Record<string, number> };
+export type AdminOrderList = AdminPage<AdminOrderSummary> & {
+  counts: Record<string, number>;
+  /** Paid store pickups past their deadline. */
+  pickupOverdue?: number;
+};
 export type OrderEvent = {
   type: string;
   from: string | null;

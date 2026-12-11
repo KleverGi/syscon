@@ -22,7 +22,8 @@ return [
         'agencies' => env('SHIPPING_AGENCIES', 'Shalom,Olva Courier,Marvisur,Cruz del Sur Cargo'),
     ],
     // Minutos para pagar una compra; luego el intento vence solo. No reserva stock. 0 = sin vencimiento.
-    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 20)],
+    // pickup_days: plazo para recoger una compra con retiro en tienda; vencido, el panel la señala.
+    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 20), 'pickup_days' => (int) env('ORDER_PICKUP_DAYS', 30)],
     // Texto que ve el cliente en su solicitud de pago manual (cuentas, CCI, a quién avisar).
     // Web de la tienda: los correos enlazan al detalle del pedido ({web_url}/pedido/{id}).
     'web_url' => env('WEB_URL', ''),

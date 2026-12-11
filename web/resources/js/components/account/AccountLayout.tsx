@@ -1,39 +1,40 @@
-import { AccountMenu } from '../layout/AccountMenu';
+import { Header } from '../layout/Header';
 import { BackToPanel } from '../layout/BackToPanel';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { catalogSearchQuery } from '../../lib/catalog';
-import logo from '../../../images/header/logo-grupo-syscon.jpg';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { canUseBackoffice, displayName, initials, isSuperadmin } from '../../lib/auth';
 import { useShop } from '../../state';
 import {
-  BoxIcon,
-  CartIcon,
   CloseIcon,
-  ChatIcon,
-  ClockIcon,
   GridIcon,
-  HelpIcon,
+  HeadsetIcon,
   LogoutIcon,
   MenuIcon,
-  SearchIcon,
+  ReceiptIcon,
   ShieldIcon,
-  StarIcon,
   StoreIcon,
+  UserIcon,
 } from '../icons';
 import '../../../css/account.css';
 import { PageMain } from '../layout/PageMain';
 
 /**
  * Customer portal shell from Figma "Client / Mi cuenta": sidebar with the profile card and the
- * grouped navigation, a top bar with breadcrumb and search, and the legal footer.
+ * grouped navigation, a top bar with breadcrumb, and the legal footer.
  */
 export function AccountLayout({ title, children }: { title: string; children: ReactNode }) {
-  const { user, count, logout } = useShop();
+  const { user, logout } = useShop();
   const staff = canUseBackoffice(user);
   const navigate = useNavigate();
-  const location = useLocation();
   const [open, setOpen] = useState(false);
+  // The page name goes to the browser tab (no breadcrumb in the account header).
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${title} · SYSCON`;
+    return () => {
+      document.title = previous;
+    };
+  }, [title]);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 960px)').matches);
   const sidebarRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -79,11 +80,6 @@ export function AccountLayout({ title, children }: { title: string; children: Re
       if (previous?.isConnected) previous.focus();
     };
   }, [open]);
-  const [query, setQuery] = useState('');
-  useEffect(() => {
-    if (location.pathname === '/cuenta/productos')
-      setQuery(new URLSearchParams(location.search).get('q') ?? '');
-  }, [location.pathname, location.search]);
   // Go home first: these pages need a session, so closing it first would jump to sign-in.
   const signOut = async () => {
     setOpen(false);
@@ -91,181 +87,117 @@ export function AccountLayout({ title, children }: { title: string; children: Re
     window.scrollTo({ top: 0 });
     await logout();
   };
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    navigate({
-      pathname: '/cuenta/productos',
-      search: catalogSearchQuery(
-        location.pathname === '/cuenta/productos' ? location.search : '',
-        query,
-      ),
-    });
-  };
 
   return (
-    <div className={`portal${open ? ' is-menu-open' : ''}`}>
-      {open && (
-        <button
-          type="button"
-          className="portal-menu-scrim"
-          aria-label="Cerrar menú de cuenta"
-          onClick={() => setOpen(false)}
-          tabIndex={-1}
-        />
-      )}
-      <aside
-        ref={sidebarRef}
-        id="account-menu"
-        className="portal-sidebar"
-        aria-label="Mi cuenta"
-        role={open ? 'dialog' : undefined}
-        aria-modal={open || undefined}
-        inert={mobile && !open ? true : undefined}
-      >
-        <div className="portal-sidebar-heading">
-          <Link to="/" className="portal-brand" aria-label="Grupo SYSCON, ir al inicio">
-            <img className="brand-image" src={logo} alt="" width={180} height={50} />
-          </Link>
+    <div className="portal-shell">
+      {/* Same header as the store (search, categories, account and cart), like Mercado Libre. */}
+      <Header />
+      <div className={`portal${open ? ' is-menu-open' : ''}`}>
+        {open && (
           <button
             type="button"
-            className="portal-sidebar-close"
-            aria-label="Cerrar menú"
+            className="portal-menu-scrim"
+            aria-label="Cerrar menú de cuenta"
             onClick={() => setOpen(false)}
-          >
-            <CloseIcon />
-          </button>
-        </div>
-        {user && (
-          <div className="portal-user">
-            <span className="portal-avatar" aria-hidden="true">
-              {initials(user)}
-            </span>
-            <div>
-              <strong>
-                {displayName(user)} <ShieldIcon size={14} />
-              </strong>
-              <span>{user.email}</span>
-              <em>{staff ? 'Compras personales' : 'Cuenta de cliente'}</em>
-            </div>
-          </div>
+            tabIndex={-1}
+          />
         )}
-        <nav onClick={() => setOpen(false)}>
-          <p>Mi cuenta</p>
-          <NavLink to="/cuenta" end>
-            <GridIcon size={18} /> Resumen
-          </NavLink>
-          <p>Pedidos</p>
-          {!isSuperadmin(user) && (
-            <NavLink to="/cuenta/pedidos">
-              <BoxIcon size={18} /> Mis pedidos
-            </NavLink>
-          )}
-          <NavLink to="/cuenta/productos">
-            <SearchIcon size={18} /> Productos
-          </NavLink>
-          <p>Actividad</p>
-          <NavLink to="/cuenta/historial">
-            <ClockIcon size={18} /> Historial
-          </NavLink>
-          <NavLink to="/cuenta/preguntas">
-            <ChatIcon size={18} /> Preguntas
-          </NavLink>
-          <NavLink to="/cuenta/opiniones">
-            <StarIcon size={18} /> Opiniones
-          </NavLink>
-          <p>Ayuda</p>
-          <NavLink to="/cuenta/soporte">
-            <ChatIcon size={18} /> Ayuda y contacto
-          </NavLink>
-          {staff && (
-            <Link to="/admin">
-              <StoreIcon size={18} /> Volver a administración
-            </Link>
-          )}
-          <button type="button" onClick={signOut}>
-            <LogoutIcon size={18} /> Cerrar sesión
-          </button>
-        </nav>
-      </aside>
-      <div className="portal-main" inert={open || undefined}>
-        <header className="portal-topbar">
-          <button
-            type="button"
-            className="portal-menu"
-            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
-            aria-expanded={open}
-            aria-controls="account-menu"
-            onClick={() => setOpen((value) => !value)}
-          >
-            <MenuIcon />
-          </button>
-          <p className="portal-crumb">
-            {staff ? 'Mis compras' : 'Mi cuenta'} <span aria-hidden="true">/</span>{' '}
-            <strong>{title}</strong>
-          </p>
-          <form className="portal-search" role="search" onSubmit={search}>
-            <SearchIcon size={16} />
-            <label className="visually-hidden" htmlFor="portal-search">
-              Buscar productos
-            </label>
-            <input
-              id="portal-search"
-              type="search"
-              placeholder="Buscar productos..."
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </form>
-          <Link className="portal-store" to="/">
-            <StoreIcon size={16} /> Ir a la tienda
-          </Link>
-          {!isSuperadmin(user) && (
-            <Link
-              className="portal-icon"
-              to="/cuenta/carrito"
-              aria-label={
-                count ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}` : 'Carrito'
-              }
-              title="Mi carrito"
+        <aside
+          ref={sidebarRef}
+          id="account-menu"
+          className="portal-sidebar"
+          aria-label="Mi cuenta"
+          role={open ? 'dialog' : undefined}
+          aria-modal={open || undefined}
+          inert={mobile && !open ? true : undefined}
+        >
+          <div className="portal-sidebar-heading">
+            <p className="portal-sidebar-title">
+              <MenuIcon /> Mi cuenta
+            </p>
+            <button
+              type="button"
+              className="portal-sidebar-close"
+              aria-label="Cerrar menú"
+              onClick={() => setOpen(false)}
             >
-              <CartIcon size={20} />
-              {count > 0 && (
-                <span className="portal-count" aria-hidden="true">
-                  {count > 99 ? '99+' : count}
-                </span>
-              )}
-            </Link>
-          )}
-          <Link className="portal-icon" to="/cuenta/soporte" aria-label="Ayuda">
-            <HelpIcon size={20} />
-          </Link>
+              <CloseIcon />
+            </button>
+          </div>
           {user && (
-            <div className="portal-account">
-              <AccountMenu user={user} onSignOut={() => void signOut()} />
+            <div className="portal-user">
+              <span className="portal-avatar" aria-hidden="true">
+                {initials(user)}
+              </span>
+              <div>
+                <strong>
+                  {displayName(user)} <ShieldIcon size={14} />
+                </strong>
+                <span>{user.email}</span>
+                <em>{staff ? 'Compras personales' : 'Cuenta de cliente'}</em>
+              </div>
             </div>
           )}
-          <Link to="/" className="portal-logo" aria-label="Grupo SYSCON, ir a la tienda">
-            <img className="brand-image" src={logo} alt="Grupo SYSCON" width={112} height={32} />
-          </Link>
-        </header>
-        <PageMain className="portal-content">
-          {staff && user && (
-            <BackToPanel
-              user={user}
-              text="Estás en tu cuenta de compras: aquí solo aparecen tus pedidos personales."
-            />
-          )}
-          {children}
-        </PageMain>
-        <footer className="portal-footer">
-          <span>
-            © {new Date().getFullYear()} Grupo SYSCON S.A.C. Todos los derechos reservados.
-          </span>
-          <nav aria-label="Enlaces">
-            <Link to="/cuenta/soporte">Ayuda y contacto</Link>
-            <Link to="/cuenta/nosotros">Nosotros</Link>
+          <nav onClick={() => setOpen(false)}>
+            {/* Customers start at their purchases; only staff keep the summary of personal purchases. */}
+            {staff && (
+              <NavLink to="/cuenta" end>
+                <GridIcon size={20} /> Resumen
+              </NavLink>
+            )}
+            <NavLink to="/cuenta/perfil">
+              <UserIcon size={20} /> Mi perfil
+            </NavLink>
+            {!isSuperadmin(user) && (
+              <NavLink to="/cuenta/pedidos">
+                <ReceiptIcon size={20} /> Mis compras
+              </NavLink>
+            )}
+            <NavLink to="/cuenta/soporte">
+              <HeadsetIcon size={20} /> Ayuda y contacto
+            </NavLink>
+            {staff && (
+              <Link to="/admin">
+                <StoreIcon size={20} /> Volver a administración
+              </Link>
+            )}
+            <button type="button" onClick={signOut}>
+              <LogoutIcon size={20} /> Cerrar sesión
+            </button>
           </nav>
-        </footer>
+        </aside>
+        <div className="portal-main" inert={open || undefined}>
+          {/* Phones and tablets: opens the account menu (the store header covers the rest). */}
+          <div className="portal-topbar">
+            <button
+              type="button"
+              className="portal-menu"
+              aria-expanded={open}
+              aria-controls="account-menu"
+              onClick={() => setOpen((value) => !value)}
+            >
+              <MenuIcon /> Mi cuenta
+            </button>
+          </div>
+          <PageMain className="portal-content">
+            {staff && user && (
+              <BackToPanel
+                user={user}
+                text="Estás en tu cuenta de compras: aquí solo aparecen tus pedidos personales."
+              />
+            )}
+            {children}
+          </PageMain>
+          <footer className="portal-footer">
+            <span>
+              © {new Date().getFullYear()} Grupo SYSCON S.A.C. Todos los derechos reservados.
+            </span>
+            <nav aria-label="Enlaces">
+              <Link to="/cuenta/soporte">Ayuda y contacto</Link>
+              <Link to="/cuenta/nosotros">Nosotros</Link>
+            </nav>
+          </footer>
+        </div>
       </div>
     </div>
   );

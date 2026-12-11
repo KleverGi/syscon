@@ -1,7 +1,7 @@
 import { IdleSession } from './components/IdleSession';
 import { StrictMode, lazy, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StateProvider, useShop } from './state';
 import { AddToCartProvider } from './components/cart/AddToCartDialog';
 import { Layout, Loading, RequireAuth } from './ui';
@@ -77,6 +77,8 @@ function StoreRoutes() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/catalogo" element={<Catalog />} />
+          {/* Products moved out of the account: old links open the store catalog. */}
+          <Route path="/cuenta/productos" element={<Navigate to="/catalogo" replace />} />
           <Route path="/producto/:id" element={<ProductPage />} />
           <Route
             path="/carrito"
@@ -150,7 +152,6 @@ function App() {
                 <Route path="/recuperar" element={<Recover />} />
                 {/* The customer portal has its own sidebar layout (Figma "Client / Mi cuenta"). */}
                 {[
-                  { path: '/cuenta/productos', title: 'Productos', page: <Catalog /> },
                   { path: '/cuenta/soporte', title: 'Ayuda y contacto', page: <Contact /> },
                   { path: '/cuenta/nosotros', title: 'Sobre SYSCON', page: <About /> },
                 ].map(({ path, title, page }) => (
@@ -160,13 +161,7 @@ function App() {
                     element={
                       <RequireAuth>
                         <AccountLayout title={title}>
-                          <div
-                            className={
-                              path === '/cuenta/productos' ? 'portal-catalog' : 'portal-page'
-                            }
-                          >
-                            {page}
-                          </div>
+                          <div className="portal-page">{page}</div>
                         </AccountLayout>
                       </RequireAuth>
                     }

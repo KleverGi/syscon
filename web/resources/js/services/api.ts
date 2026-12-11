@@ -131,6 +131,8 @@ export type OrderFilters = {
   from?: string;
   to?: string;
   page?: number;
+  /** Store pickups: every one waiting (pending) or only those past their deadline (overdue). */
+  pickup?: 'pending' | 'overdue';
 };
 export type PaymentFilters = { status?: string; q?: string; page?: number };
 export const api = {
@@ -235,6 +237,14 @@ export const api = {
     request<Product>('/admin/products', { method: 'POST', body: json(product) }),
   adminOrders: (filters: OrderFilters) => request<AdminOrderList>(`/admin/orders${query(filters)}`),
   adminOrder: (id: string) => request<AdminOrder>(`/admin/orders/${encodeURIComponent(id)}`),
+  /** Store counter: the purchase waiting for pickup with this 6-digit code. */
+  pickupLookup: (code: string) =>
+    request<AdminOrder>(`/admin/orders/pickup/${encodeURIComponent(code)}`),
+  pickUp: (id: string, code: string) =>
+    request<Order>(`/admin/orders/${encodeURIComponent(id)}/pickup`, {
+      method: 'POST',
+      body: json({ code }),
+    }),
   adminPayments: (filters: PaymentFilters) =>
     request<AdminPage<AdminPayment>>(`/admin/payments${query(filters)}`),
   createSale: (sale: {

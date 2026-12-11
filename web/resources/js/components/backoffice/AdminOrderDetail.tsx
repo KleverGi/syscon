@@ -18,6 +18,7 @@ import {
   allowedTransitions,
   formatDateTime,
   orderStatusLabels,
+  orderStatusLabelsFor,
   paymentStatusLabels,
   shortId,
   statusLabel,
@@ -57,7 +58,8 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
 
   if (loading) return <Loading />;
   if (error || !data) return <ErrorBox message={error || 'Pedido no encontrado.'} retry={reload} />;
-  const options = allowedTransitions(data.status);
+  const options = allowedTransitions(data.status, data.delivery?.method);
+  const labels = orderStatusLabelsFor(data.delivery?.method);
   const hasMainInvoice = data.invoices.some((invoice) => MAIN_INVOICES.includes(invoice.type));
   // The platform only bills paid orders, once per main document.
   const invoiceable =
@@ -71,9 +73,9 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
       <section className="bo-card" aria-labelledby="order-detail-title">
         <div className="order-top">
           <h2 id="order-detail-title">Pedido {shortId(data.id)}</h2>
-          <StatusBadge status={data.status} labels={orderStatusLabels} />
+          <StatusBadge status={data.status} labels={labels} />
         </div>
-        <OrderTimeline status={data.status} />
+        <OrderTimeline status={data.status} method={data.delivery?.method} />
         <InfoRows
           rows={[
             { label: 'Registrado', value: formatDateTime(data.createdAt ?? null) },
@@ -88,6 +90,16 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
             },
             ...(data.customer?.phone ? [{ label: 'Teléfono', value: data.customer.phone }] : []),
             ...deliveryRows(data.delivery),
+            ...(data.pickup?.pickedUpAt
+              ? [{ label: 'Recogido', value: formatDateTime(data.pickup.pickedUpAt) }]
+              : data.pickup?.until && data.status === 'PAID'
+                ? [
+                    {
+                      label: 'Recoger hasta',
+                      value: `${formatDateTime(data.pickup.until)}${data.pickup.overdue ? ' · plazo vencido' : ''}`,
+                    },
+                  ]
+                : []),
             ...billingRows(data.billing),
             { label: 'Total', value: money(Number(data.total)), tone: 'total' as const },
           ]}
@@ -209,7 +221,7 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
                 >
                   {busy === status
                     ? 'Actualizando…'
-                    : `Marcar como ${statusLabel(orderStatusLabels, status).toLowerCase()}`}
+                    : `Marcar como ${statusLabel(labels, status).toLowerCase()}`}
                 </button>
               ))}
             {options.includes('CANCELLED') &&

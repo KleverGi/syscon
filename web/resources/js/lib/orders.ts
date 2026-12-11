@@ -13,6 +13,24 @@ export const orderStatusLabels: Record<string, string> = {
   EXPIRED: 'Vencido',
 };
 
+/** Store pickup is never prepared nor shipped: once paid it is ready, and picked up with the code. */
+export const isPickup = (method?: string | null) => method === 'PICKUP';
+
+const pickupStatusLabels: Record<string, string> = {
+  ...orderStatusLabels,
+  PAID: 'Listo para recoger',
+  DELIVERED: 'Recogido',
+};
+
+/** Status names for an order: store pickups read "Listo para recoger" and "Recogido". */
+export const orderStatusLabelsFor = (method?: string | null) =>
+  isPickup(method) ? pickupStatusLabels : orderStatusLabels;
+
+const pickupHints: Record<string, string> = {
+  PAID: 'Tu compra está lista. Acércate a la tienda con tu código de retiro y el DNI de quien recoge.',
+  DELIVERED: 'Recogiste tu compra en la tienda. Puedes descargar tus comprobantes aquí.',
+};
+
 const customerOrderHints: Record<string, string> = {
   PAYMENT_PENDING:
     'Tu siguiente paso es completar el pago en línea. Tu pedido se confirma en cuanto se aprueba el pago.',
@@ -31,7 +49,8 @@ const customerOrderHints: Record<string, string> = {
     'El pedido está cancelado. Si realizaste un abono, consulta su situación con el equipo.',
 };
 
-export const customerOrderHint = (status: string) =>
+export const customerOrderHint = (status: string, method?: string | null) =>
+  (isPickup(method) ? pickupHints[status] : undefined) ??
   customerOrderHints[status] ??
   'Consulta el estado informado y contacta al equipo si necesitas ayuda.';
 
@@ -50,6 +69,8 @@ export const orderInboxTabs = [
 
 /** Forward path of OrderService::transition; CANCELLED and EXPIRED only happen before payment. */
 export const orderFlow = ['PAYMENT_PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+const pickupFlow = ['PAYMENT_PENDING', 'PAID', 'DELIVERED'];
+export const orderFlowFor = (method?: string | null) => (isPickup(method) ? pickupFlow : orderFlow);
 
 const nextStatus: Record<string, string> = {
   PAID: 'PROCESSING',
@@ -58,8 +79,9 @@ const nextStatus: Record<string, string> = {
 };
 
 /** Transitions an operator can request through PATCH /orders/{id}/status/{status}. */
-export function allowedTransitions(status: string): string[] {
-  const options = nextStatus[status] ? [nextStatus[status]] : [];
+export function allowedTransitions(status: string, method?: string | null): string[] {
+  // A store pickup is handed over with the customer's code (Entregar en tienda), not by status.
+  const options = nextStatus[status] && !isPickup(method) ? [nextStatus[status]] : [];
   if (status === 'CREATED' || status === 'PAYMENT_PENDING' || status === 'PAYMENT_REVIEW')
     options.push('CANCELLED');
   return options;
@@ -83,6 +105,7 @@ export const orderEventLabels: Record<string, string> = {
   PAYMENT_SUBMITTED: 'Comprobante enviado',
   PAYMENT_CONFIRMED: 'Pago confirmado',
   STATUS_CHANGED: 'Cambio de estado',
+  PICKED_UP: 'Recogido en tienda (código verificado)',
   EXPIRED: 'Plazo de pago vencido',
   INVOICE_ACCEPTED: 'Comprobante aceptado por SUNAT',
   INVOICE_AUTO_FAILED:
@@ -124,9 +147,10 @@ export function statusTone(status: string): 'success' | 'warning' | 'danger' | '
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
 /** Share of the forward path already covered, for the "último pedido" progress bar. */
-export const orderProgress = (status: string) => {
-  const step = orderFlow.indexOf(status);
-  return step < 0 ? 0 : Math.round((step / (orderFlow.length - 1)) * 100);
+export const orderProgress = (status: string, method?: string | null) => {
+  const flow = orderFlowFor(method);
+  const step = flow.indexOf(status);
+  return step < 0 ? 0 : Math.round((step / (flow.length - 1)) * 100);
 };
 
 const closed = ['DELIVERED', 'CANCELLED', 'EXPIRED'];

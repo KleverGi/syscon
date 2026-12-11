@@ -67,6 +67,8 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/admin/product-images', [CatalogGatewayController::class, 'uploadImage'])->middleware('throttle:30,1');
     Route::get('/admin/orders', [OrderGatewayController::class, 'adminOrders']);
     Route::get('/admin/orders/{id}', [OrderGatewayController::class, 'adminOrder'])->whereUuid('id');
+    Route::get('/admin/orders/pickup/{code}', [OrderGatewayController::class, 'pickupLookup'])->where('code', '\d{6}')->middleware('throttle:30,1');
+    Route::post('/admin/orders/{id}/pickup', [OrderGatewayController::class, 'pickUp'])->whereUuid('id')->middleware('throttle:20,1');
     Route::get('/admin/payments', [PaymentGatewayController::class, 'adminPayments']);
     Route::patch('/admin/orders/{id}/status', [OrderGatewayController::class, 'orderStatus'])->whereUuid('id');
     Route::post('/admin/notifications/{id}/resend', [OrderGatewayController::class, 'resendNotification'])->whereUuid('id');

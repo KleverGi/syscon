@@ -250,10 +250,52 @@ class CommerceTest extends TestCase
         $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'BANK-1'], $admin)->assertOk()->assertJsonPath('data.status', 'APPROVED');
         $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'BANK-2'], $admin)->assertOk()->assertJsonPath('data.externalReference', 'BANK-1');
         $this->assertDatabaseHas('products', ['id' => $p['id'], 'stock' => 2, 'reserved' => 0]);
+        // Retiro en tienda: no se prepara ni se envía, y se entrega solo con el código del cliente.
+        foreach (['PROCESSING', 'SHIPPED', 'DELIVERED'] as $state) {
+            $this->patchJson('/api/orders/'.$o['id'].'/status/'.$state, [], $admin)->assertConflict();
+        }
+        $pickup = $this->getJson('/api/orders/'.$o['id'], $h)->assertOk()->json('data.pickup');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $pickup['code']);
+        $this->assertFalse($pickup['overdue']);
+        $view = $this->getJson('/api/orders/'.$o['id'], $h)->json('data');
+        $this->assertSame(['MANUAL', '30.45', 'BANK-1'], [$view['paidWith']['provider'], $view['paidWith']['amount'], $view['paidWith']['reference']]);
+        $this->assertArrayHasKey('image', $view['details'][0]);
+        $this->assertNull($this->getJson('/api/orders/'.$o['id'], $admin)->json('data.pickup.code'));
+        $this->assertNull($this->getJson('/api/admin/orders/'.$o['id'], $admin)->json('data.pickup.code'));
+        $wrong = $pickup['code'] === '000000' ? '111111' : '000000';
+        $this->postJson('/api/admin/orders/'.$o['id'].'/pickup', ['code' => $wrong], $admin)->assertStatus(422);
+        $this->postJson('/api/admin/orders/'.$o['id'].'/pickup', ['code' => $pickup['code']], $h)->assertForbidden();
+        $this->getJson('/api/admin/orders/pickup/'.$pickup['code'], $admin)->assertOk()->assertJsonPath('data.id', $o['id'])
+            ->assertJsonPath('data.delivery.recipientDocument', '12345678');
+        $this->postJson('/api/admin/orders/'.$o['id'].'/pickup', ['code' => $pickup['code']], $admin)->assertOk()->assertJsonPath('data.status', 'DELIVERED');
+        $this->assertNotNull($this->getJson('/api/orders/'.$o['id'], $h)->json('data.pickup.pickedUpAt'));
+        $this->postJson('/api/admin/orders/'.$o['id'].'/pickup', ['code' => $pickup['code']], $admin)->assertConflict();
+        $this->getJson('/api/admin/orders/pickup/'.$pickup['code'], $admin)->assertNotFound();
+    }
+
+    public function test_home_delivery_goes_through_preparation_and_shipping(): void
+    {
+        config(['commerce.delivery.fee' => '10.00']);
+        $h = $this->token();
+        $admin = $this->token('SUPERADMIN');
+        $o = $this->order($h, $this->product(), 1, self::BILLING, ['method' => 'DELIVERY', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores'] + self::PICKUP);
+        $pay = $this->postJson('/api/payments', ['orderId' => $o['id'], 'provider' => 'MANUAL'], $h)->assertOk()->json('data');
+        $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'BANK-9'], $admin)->assertOk();
+        $this->assertNull($this->getJson('/api/orders/'.$o['id'], $h)->json('data.pickup'));
         $this->patchJson('/api/orders/'.$o['id'].'/status/DELIVERED', [], $admin)->assertConflict();
         foreach (['PROCESSING', 'SHIPPED', 'DELIVERED'] as $state) {
             $this->patchJson('/api/orders/'.$o['id'].'/status/'.$state, [], $admin)->assertOk()->assertJsonPath('data.status', $state);
         }
+    }
+
+    public function test_pickups_past_their_deadline_are_flagged_for_the_store(): void
+    {
+        [$order, $admin] = $this->paidOrder();
+        $this->getJson('/api/admin/orders?pickup=pending', $admin)->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.pickupOverdue', 0);
+        $this->travel(31)->days();
+        $this->getJson('/api/admin/orders?pickup=overdue', $admin)->assertOk()->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.items.0.pickupOverdue', true)->assertJsonPath('data.pickupOverdue', 1);
+        $this->getJson('/api/admin/orders/'.$order['id'], $admin)->assertJsonPath('data.pickup.overdue', true);
     }
 
     public function test_payment_confirmation_of_cancelled_order_rolls_back(): void
@@ -352,12 +394,13 @@ class CommerceTest extends TestCase
         $this->getJson('/api/admin/orders?q=100%25', $admin)->assertOk()->assertJsonPath('data.total', 0);
         $this->getJson('/api/admin/orders?from=2000-01-02&to=2000-01-01', $admin)->assertStatus(422);
 
-        $this->patchJson('/api/orders/'.$first['id'].'/status/PROCESSING', [], $admin)->assertOk();
+        $code = $this->getJson('/api/orders/'.$first['id'], $h)->json('data.pickup.code');
+        $this->postJson('/api/admin/orders/'.$first['id'].'/pickup', ['code' => $code], $admin)->assertOk();
         $detail = $this->getJson('/api/admin/orders/'.$first['id'], $admin)->assertOk()->json('data');
-        $this->assertSame('PROCESSING', $detail['status']);
+        $this->assertSame('DELIVERED', $detail['status']);
         $this->assertNotNull($detail['customer']['email']);
         $this->assertNotNull($detail['payments'][0]['confirmedBy']);
-        $this->assertSame(['CREATED', 'PAYMENT_REQUESTED', 'PAYMENT_CONFIRMED', 'STATUS_CHANGED'], array_column($detail['events'], 'type'));
+        $this->assertSame(['CREATED', 'PAYMENT_REQUESTED', 'PAYMENT_CONFIRMED', 'PICKED_UP'], array_column($detail['events'], 'type'));
         $this->assertSame('BANK-55', $detail['events'][2]['reference']);
         $this->assertSame($detail['payments'][0]['confirmedBy'], $detail['events'][2]['actor']);
         $this->assertSame($detail['customer']['email'], $detail['events'][0]['actor']);

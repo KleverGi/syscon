@@ -19,7 +19,7 @@ const faqs = [
   },
   {
     q: '¿Cómo consulto el estado de mi pedido?',
-    a: 'Ingresa a Mi cuenta > Mis pedidos: verás el estado, el detalle y el pago de cada compra.',
+    a: 'Ingresa a Mi cuenta > Mis compras: verás el estado, el detalle y el pago de cada compra.',
   },
   {
     q: '¿Los productos cuentan con garantía oficial de fábrica?',

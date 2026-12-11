@@ -196,3 +196,297 @@
     display: none;
   }
 }
+
+/* Store pickup: the code the customer shows at the counter. */
+.pickup-card {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 2px dashed var(--store-brand);
+  border-radius: var(--syscon-radius-md);
+  background: #f3f7ff;
+  text-align: center;
+}
+.pickup-card-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--syscon-text-secondary);
+}
+.pickup-card-code {
+  font-family: var(--font-mono);
+  font-size: clamp(28px, 5vw, 36px);
+  letter-spacing: 0.12em;
+  color: var(--store-brand);
+}
+.pickup-card p {
+  margin: 0;
+  color: var(--syscon-text-secondary);
+}
+.pickup-card-until {
+  font-weight: 600;
+}
+.pickup-card.is-overdue {
+  border-color: #b42318;
+  background: #fff4f2;
+}
+.pickup-card.is-overdue .pickup-card-until {
+  color: #b42318;
+}
+.pickup-card.is-done {
+  border-style: solid;
+  border-color: #1a7f4b;
+  background: #effaf3;
+  color: #14532d;
+}
+
+/* Purchase detail ("Ver detalle" in Mis compras), Mercado Libre style. */
+.purchase {
+  max-width: 1120px;
+  padding-top: 14px;
+  padding-bottom: 36px;
+}
+.purchase-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3483fa;
+}
+.purchase-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 28px;
+  align-items: start;
+}
+.purchase-main {
+  display: grid;
+  gap: 16px;
+}
+.purchase-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+.purchase-status h1 {
+  margin: 4px 0 6px;
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.purchase-status p {
+  margin: 0;
+  font-size: 14px;
+  color: #333;
+}
+.purchase-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px !important;
+  font-weight: 600;
+}
+.purchase-state::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.purchase-state.is-ok {
+  color: #00a650 !important;
+}
+.purchase-state.is-wait {
+  color: #3483fa !important;
+}
+.purchase-state.is-off {
+  color: #f23d4f !important;
+}
+.purchase-thumb {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f5f5f5;
+  color: #8a94a6;
+}
+.purchase-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.purchase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.purchase-actions .button {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.purchase-main .pickup-card {
+  margin: 0;
+}
+.purchase-card,
+.purchase-paid {
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 4px #0000001f;
+}
+.purchase-card h2 {
+  margin: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e6e6e6;
+  font-size: 15px;
+  font-weight: 600;
+}
+.purchase-card-body {
+  padding: 16px 20px;
+}
+.purchase-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.purchase-card li + li {
+  border-top: 1px solid #e6e6e6;
+}
+.purchase-card li > a,
+.purchase-card li > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  color: inherit;
+}
+.purchase-card li > a > span:not(.purchase-thumb),
+.purchase-card li > div > span:not(.purchase-logo) {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+.purchase-card li strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.purchase-card li small {
+  color: #737373;
+  font-size: 13px;
+}
+.purchase-card .purchase-thumb {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e6e6e6;
+  background: #fff;
+}
+.purchase-logo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid #e6e6e6;
+  border-radius: 50%;
+  background: #fff;
+  color: #0d3b82;
+}
+.purchase-logo img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.purchase-aside {
+  font-size: 14px;
+}
+.purchase-aside h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.purchase-meta {
+  margin: 4px 0 20px;
+  color: #737373;
+}
+.purchase-id {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3483fa;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.purchase-sum {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.purchase-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.purchase-sum dt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.purchase-sum dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.purchase-sum small {
+  color: #737373;
+  font-size: 12px;
+}
+.purchase-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.purchase-sum .is-free {
+  color: #00a650;
+}
+.purchase-total {
+  padding-top: 12px;
+  border-top: 1px solid #e6e6e6;
+  font-weight: 700;
+}
+.purchase-paid {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.purchase-paid > div {
+  display: grid;
+  gap: 4px;
+}
+.purchase-paid small {
+  color: #737373;
+  font-size: 13px;
+}
+@media (max-width: 960px) {
+  .purchase-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .purchase-status h1 {
+    font-size: 21px;
+  }
+  .purchase-thumb {
+    width: 72px;
+    height: 72px;
+  }
+}

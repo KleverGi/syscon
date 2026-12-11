@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { formatOrderDate, orderStatusLabels, shortId } from '../../lib/orders';
+import { formatOrderDate, orderStatusLabelsFor, shortId } from '../../lib/orders';
 import { money } from '../../state';
 import type { Order } from '../../types';
 import { StatusBadge } from '../shared/StatusBadge';
@@ -42,7 +42,10 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                   <strong>{money(Number(order.total))}</strong>
                 </td>
                 <td>
-                  <StatusBadge status={order.status} labels={orderStatusLabels} />
+                  <StatusBadge
+                    status={order.status}
+                    labels={orderStatusLabelsFor(order.delivery?.method)}
+                  />
                 </td>
                 <td className="num">
                   <Link to={`/pedido/${order.id}`}>Ver detalle</Link>

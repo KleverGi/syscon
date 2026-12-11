@@ -3,8 +3,10 @@ import {
   accountSummary,
   customerOrderHint,
   allowedTransitions,
+  orderFlowFor,
   orderProgress,
   orderStatusLabels,
+  orderStatusLabelsFor,
   statusLabel,
   statusTone,
 } from './orders';
@@ -26,6 +28,17 @@ describe('order states', () => {
     expect(allowedTransitions('DELIVERED')).toEqual([]);
     expect(allowedTransitions('CANCELLED')).toEqual([]);
     expect(allowedTransitions('EXPIRED')).toEqual([]);
+  });
+  it('takes store pickups from paid straight to picked up, only with the code', () => {
+    expect(orderFlowFor('PICKUP')).toEqual(['PAYMENT_PENDING', 'PAID', 'DELIVERED']);
+    expect(orderFlowFor('DELIVERY')).toContain('SHIPPED');
+    expect(allowedTransitions('PAID', 'PICKUP')).toEqual([]);
+    expect(allowedTransitions('PAID', 'AGENCY')).toEqual(['PROCESSING']);
+    expect(orderStatusLabelsFor('PICKUP').PAID).toBe('Listo para recoger');
+    expect(orderStatusLabelsFor('PICKUP').DELIVERED).toBe('Recogido');
+    expect(orderStatusLabelsFor('AGENCY').PAID).toBe('Pagado');
+    expect(customerOrderHint('PAID', 'PICKUP')).toContain('código de retiro');
+    expect(orderProgress('PAID', 'PICKUP')).toBe(50);
   });
   it('treats expired orders as closed and unpaid', () => {
     expect(statusLabel(orderStatusLabels, 'EXPIRED')).toBe('Vencido');

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/backoffice/PageHeader';
 import { BackToList } from '../../components/backoffice/BackToList';
 import { AdminOrderDetail } from '../../components/backoffice/AdminOrderDetail';
+import { PickupDesk } from '../../components/backoffice/PickupDesk';
 import { Pagination } from '../../components/shared/Pagination';
 import { StatusBadge } from '../../components/shared/StatusBadge';
 import { invoiceTypeLabel } from '../../lib/billing';
@@ -11,6 +12,7 @@ import {
   formatDateTime,
   orderInboxTabs,
   orderStatusLabels,
+  orderStatusLabelsFor,
   paymentStatusLabels,
   shortId,
   statusLabel,
@@ -27,10 +29,12 @@ export function OrdersAdmin() {
   const from = params.get('desde') ?? '';
   const to = params.get('hasta') ?? '';
   const page = Number(params.get('pagina') || 1);
+  const pickupParam = params.get('retiro');
+  const pickup = pickupParam === 'pending' || pickupParam === 'overdue' ? pickupParam : undefined;
   const [search, setSearch] = useState(q);
   const { data, loading, error, reload } = useData(
-    () => api.adminOrders({ status, q, from, to, page }),
-    [status, q, from, to, page],
+    () => api.adminOrders({ status: pickup ? '' : status, q, from, to, page, pickup }),
+    [status, q, from, to, page, pickup],
     // New purchases and payments confirmed meanwhile show up without reloading.
     { keepPreviousData: true, refreshEvery: 30 },
   );
@@ -68,19 +72,38 @@ export function OrdersAdmin() {
       )}
       {!id && (
         <>
+          <PickupDesk onDelivered={reload} />
           <section className="bo-card" aria-labelledby="orders-count">
             <div className="bo-tabs" role="group" aria-label="Estado del pedido">
               {orderInboxTabs.map((tab) => (
                 <button
                   key={tab || 'all'}
                   type="button"
-                  aria-pressed={status === tab}
-                  onClick={() => update({ estado: tab })}
+                  aria-pressed={!pickup && status === tab}
+                  onClick={() => update({ estado: tab, retiro: '' })}
                 >
                   {tab ? statusLabel(orderStatusLabels, tab) : 'Todos'}
                   {data && <small>{tab ? (counts[tab] ?? 0) : all}</small>}
                 </button>
               ))}
+            </div>
+            <div className="bo-tabs" role="group" aria-label="Retiro en tienda">
+              <button
+                type="button"
+                aria-pressed={pickup === 'pending'}
+                onClick={() => update({ retiro: 'pending', estado: '' })}
+              >
+                Por recoger en tienda
+              </button>
+              <button
+                type="button"
+                aria-pressed={pickup === 'overdue'}
+                className={data?.pickupOverdue ? 'is-alert' : undefined}
+                onClick={() => update({ retiro: 'overdue', estado: '' })}
+              >
+                Plazo de retiro vencido
+                {data && <small>{data.pickupOverdue ?? 0}</small>}
+              </button>
             </div>
             <form className="bo-filters bo-filters-dates" onSubmit={submitSearch}>
               <label className="field">
@@ -169,9 +192,18 @@ export function OrdersAdmin() {
                                 {money(Number(order.total))}
                               </td>
                               <td data-label="Estado">
-                                <StatusBadge status={order.status} labels={orderStatusLabels} />
+                                <StatusBadge
+                                  status={order.status}
+                                  labels={orderStatusLabelsFor(order.deliveryMethod)}
+                                />
                                 {order.expiresAt && (
                                   <small>Vence {formatDateTime(order.expiresAt)}</small>
+                                )}
+                                {order.status === 'PAID' && order.pickupUntil && (
+                                  <small className={order.pickupOverdue ? 'is-alert' : undefined}>
+                                    {order.pickupOverdue ? 'Plazo vencido el ' : 'Recoger hasta '}
+                                    {formatDateTime(order.pickupUntil)}
+                                  </small>
                                 )}
                               </td>
                               <td data-label="Pago">

@@ -25,10 +25,16 @@ class AdminOrderController
             'status' => 'nullable|string|max:200', 'q' => 'nullable|string|max:120',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100',
+            // Retiro en tienda: compras pagadas por recoger, o solo las que pasaron su plazo.
+            'pickup' => 'nullable|in:pending,overdue',
         ]);
         $statuses = $this->statuses($data['status'] ?? null);
         $base = DB::table('orders')->join('users', 'users.id', '=', 'orders.customer_id');
         $this->search($base, $data);
+        if (! empty($data['pickup'])) {
+            $base->where('orders.delivery_method', DeliveryData::PICKUP)->where('orders.status', 'PAID')
+                ->when($data['pickup'] === 'overdue', fn ($q) => $q->where('orders.pickup_until', '<', now()));
+        }
         // Conteo por estado con los mismos filtros de búsqueda y fechas, para las pestañas.
         $counts = (clone $base)->select('orders.status', DB::raw('count(*) as total'))->groupBy('orders.status')->pluck('total', 'status')->map(fn ($n) => (int) $n);
         if ($statuses) {
@@ -47,12 +53,16 @@ class AdminOrderController
             'items' => $rows->map(fn ($o) => $this->summary($o, $payments->get($o->id)?->first(), $invoices->get($o->id)))->all(),
             'page' => $page, 'perPage' => $perPage, 'total' => $total,
             'counts' => collect(self::STATUSES)->mapWithKeys(fn ($s) => [$s => $counts[$s] ?? 0])->all(),
+            'pickupOverdue' => DB::table('orders')->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')->where('pickup_until', '<', now())->count(),
         ]);
     }
 
     public function show(string $id)
     {
         $order = $this->orders->get($id);
+        if ($order['pickup']) {
+            $order['pickup']['code'] = null; // el código lo muestra el cliente en la tienda
+        }
         $customer = DB::table('users')->where('id', $order['customerId'])->first(['id', 'email', 'first_name', 'last_name', 'phone', 'document_type', 'document_number']);
         $actors = DB::table('order_events')->where('order_id', $id)->whereNotNull('actor_id')->pluck('actor_id')
             ->merge(DB::table('payments')->where('order_id', $id)->whereNotNull('confirmed_by')->pluck('confirmed_by'))->unique()->values();
@@ -70,6 +80,23 @@ class AdminOrderController
             'events' => DB::table('order_events')->where('order_id', $id)->orderBy('id')->get()
                 ->map(fn ($e) => ['type' => $e->type, 'from' => $e->from_status, 'to' => $e->to_status, 'reference' => $e->reference, 'actor' => $e->actor_id ? ($emails[$e->actor_id] ?? null) : null, 'system' => $e->actor_id === null, 'at' => OrderService::iso($e->created_at)])->all(),
         ]);
+    }
+
+    /** Mostrador: la compra pagada que corresponde al código que muestra el cliente, con quién debe recogerla. */
+    public function pickupLookup(string $code)
+    {
+        $id = $this->orders->findForPickup($code);
+        abort_unless($id, 404, 'Ningún pedido por recoger tiene ese código');
+
+        return $this->show($id);
+    }
+
+    /** Entrega en tienda: confirma el retiro con el código del cliente. */
+    public function pickUp(Request $r, string $id)
+    {
+        $data = $r->validate(['code' => ['required', 'regex:/^\d{6}$/']]);
+
+        return Api::ok('Compra entregada', $this->orders->pickUp($id, $data['code'], $r->user()->id));
     }
 
     /** Reenvía un correo al cliente; no repite ninguna operación del pedido. */
@@ -141,6 +168,8 @@ class AdminOrderController
             'customer' => ['id' => $o->customer_id, 'email' => $o->customer_email, 'name' => self::name($o->first_name, $o->last_name)],
             'billing' => $o->billing_type ? ['type' => $o->billing_type, 'documentNumber' => $o->billing_document_number, 'name' => $o->billing_name] : null,
             'deliveryMethod' => $o->delivery_method,
+            'pickupUntil' => OrderService::iso($o->pickup_until ?? null),
+            'pickupOverdue' => $o->status === 'PAID' && ($o->pickup_until ?? null) && now()->greaterThan($o->pickup_until),
             'payment' => $payment ? ['id' => $payment->id, 'status' => $payment->status] : null,
             'invoice' => $invoice ? ['id' => $invoice->id, 'serialNumber' => $invoice->serial_number, 'status' => $invoice->status] : null,
         ];

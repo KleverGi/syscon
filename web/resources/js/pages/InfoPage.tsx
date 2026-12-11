@@ -63,7 +63,7 @@ export const infoPages: Record<string, Info> = {
         title: '5. Entrega',
         paragraphs: [
           'Tenemos dos formas de entrega. No hacemos envíos a domicilio.',
-          'Retiro en tienda, sin costo: la dirección y el horario se muestran al elegir esta opción. Puedes seguir el estado de tu pedido en «Mis pedidos» y te contactamos para coordinar cuándo recogerlo. Puede recogerlo la persona que indiques al comprar, mostrando su documento de identidad.',
+          'Retiro en tienda, sin costo: la dirección y el horario se muestran al elegir esta opción. Puedes seguir el estado de tu pedido en «Mis compras» y te contactamos para coordinar cuándo recogerlo. Puede recogerlo la persona que indiques al comprar, mostrando su documento de identidad.',
           'Envío a provincia por agencia de transporte (por ejemplo Shalom, Olva Courier, Marvisur o Cruz del Sur Cargo): llevamos tu pedido a la agencia que elijas y lo recoges en su sucursal de destino. El flete se paga en destino, directamente a la agencia, y no está incluido en el precio. Para el envío compartimos con la agencia el nombre, el celular y el documento de quien recoge.',
           'Coordinamos la entrega contigo por teléfono, WhatsApp o correo. Si no podemos entregarte el pedido en el tiempo acordado, puedes elegir esperar o recibir la devolución de lo pagado.',
         ],

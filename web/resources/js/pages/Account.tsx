@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { AccountLayout } from '../components/account/AccountLayout';
 import {
   ArrowRightIcon,
@@ -11,8 +11,8 @@ import {
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { OrdersTable } from '../components/orders/OrdersTable';
 import { StatusBadge } from '../components/shared/StatusBadge';
-import { displayName } from '../lib/auth';
-import { accountSummary, orderStatusLabels, shortId } from '../lib/orders';
+import { canUseBackoffice, displayName } from '../lib/auth';
+import { accountSummary, orderStatusLabelsFor, shortId } from '../lib/orders';
 import { deliveryMethodLabels } from '../lib/delivery';
 import { paymentMethodLabel } from '../lib/sales';
 import { api } from '../services/api';
@@ -23,7 +23,17 @@ import '../../css/account.css';
 
 const units = (order: Order) => order.details.reduce((sum, line) => sum + line.quantity, 0);
 
+/** "Mi cuenta": customers go straight to their orders; staff see the summary of their purchases. */
 export function Account() {
+  const { user } = useShop();
+  return user && !canUseBackoffice(user) ? (
+    <Navigate to="/cuenta/pedidos" replace />
+  ) : (
+    <AccountSummary />
+  );
+}
+
+function AccountSummary() {
   const { user } = useShop();
   const orders = useData(api.orders);
   const summary = accountSummary(orders.data ?? []);
@@ -109,7 +119,7 @@ export function Account() {
             title="Aún no tienes pedidos"
             text="Cuando completes una compra aparecerá aquí."
             action={
-              <Link className="button button-primary" to="/cuenta/productos">
+              <Link className="button button-primary" to="/catalogo">
                 Explorar productos
               </Link>
             }
@@ -129,7 +139,10 @@ export function Account() {
                       : 'Entrega coordinada con un asesor SYSCON'}
                   </p>
                 </div>
-                <StatusBadge status={current.status} labels={orderStatusLabels} />
+                <StatusBadge
+                  status={current.status}
+                  labels={orderStatusLabelsFor(current.delivery?.method)}
+                />
               </div>
               <dl className="portal-order-facts">
                 <div>
@@ -166,7 +179,7 @@ export function Account() {
                   </li>
                 ))}
               </ul>
-              <OrderTimeline status={current.status} />
+              <OrderTimeline status={current.status} method={current.delivery?.method} />
               <div className="portal-actions">
                 <Link className="portal-btn is-soft" to="/cuenta/soporte">
                   <HeadsetIcon size={16} /> Consultar a soporte

@@ -184,14 +184,64 @@ class OrderService
         $delivery = $o->delivery_method === null ? null : ['method' => $o->delivery_method, 'cost' => $deliveryCost, 'contactName' => $o->contact_name, 'contactPhone' => $o->contact_phone, 'address' => $o->delivery_address, 'district' => $o->delivery_district, 'reference' => $o->delivery_reference,
             'agency' => $o->delivery_agency ?? null, 'department' => $o->delivery_department ?? null, 'city' => $o->delivery_city ?? null,
             'recipientDocument' => $o->recipient_document ?? null];
+        // El código solo lo ve el cliente (OrderController::show lo quita para el personal).
+        $pickup = $o->delivery_method === DeliveryData::PICKUP && ($o->pickup_until ?? null) ? ['code' => $o->pickup_code, 'until' => self::iso($o->pickup_until),
+            'pickedUpAt' => self::iso($o->picked_up_at), 'overdue' => $o->status === 'PAID' && now()->greaterThan($o->pickup_until)] : null;
+
+        $lines = DB::table('order_details')->where('order_id', $id)->orderBy('product_id')->get();
+        $images = DB::table('products')->whereIn('id', $lines->pluck('product_id'))->pluck('image_url', 'id');
+        // Pago aprobado (el último), para el detalle de la compra: medio, monto, referencia y fecha.
+        $paid = DB::table('payments')->where('order_id', $id)->where('status', 'APPROVED')->orderByDesc('confirmed_at')->orderByDesc('updated_at')->first();
+        $payment = $paid ? ['provider' => $paid->provider, 'method' => $paid->method, 'amount' => bcadd((string) $paid->amount, '0', 2),
+            'reference' => $paid->operation_number ?: $paid->external_reference, 'paidAt' => self::iso($paid->confirmed_at ?? $paid->updated_at)] : null;
 
         return ['id' => $o->id, 'customerId' => $o->customer_id, 'status' => $o->status, 'channel' => $o->channel ?? 'WEB', 'subtotal' => bcsub((string) $o->total, $deliveryCost, 2), 'total' => bcadd((string) $o->total, '0', 2),
             // Antes de pagar por Yape, el cliente ve si algo ya se agotó.
             'unavailable' => $o->status === 'PAYMENT_PENDING' ? $this->shortages($id) : [],
             'paymentMethods' => DB::table('payments')->where('order_id', $id)->where('status', 'APPROVED')->distinct()->pluck('provider')->all(),
             'manualPayment' => ($manual = DB::table('payments')->where('order_id', $id)->where('provider', 'MANUAL')->orderByDesc('attempt')->first()) ? PaymentController::view($manual) : null,
-            'taxes' => ['rate' => bcadd((string) $o->tax_rate, '0', 4), 'taxableAmount' => bcadd((string) $o->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $o->tax_amount, '0', 2)], 'billing' => $billing, 'delivery' => $delivery, 'createdAt' => self::iso($o->created_at), 'expiresAt' => $o->status === 'PAYMENT_PENDING' ? self::iso($o->expires_at) : null, 'details' => DB::table('order_details')->where('order_id', $id)->orderBy('product_id')->get()->map(fn ($d) => ['productId' => $d->product_id, 'sku' => $d->sku, 'name' => $d->name, 'quantity' => $d->quantity, 'unitPrice' => bcadd((string) $d->unit_price, '0', 2),
+            'taxes' => ['rate' => bcadd((string) $o->tax_rate, '0', 4), 'taxableAmount' => bcadd((string) $o->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $o->tax_amount, '0', 2)], 'billing' => $billing, 'delivery' => $delivery, 'pickup' => $pickup, 'createdAt' => self::iso($o->created_at), 'expiresAt' => $o->status === 'PAYMENT_PENDING' ? self::iso($o->expires_at) : null, 'paidWith' => $payment, 'details' => $lines->map(fn ($d) => ['productId' => $d->product_id, 'sku' => $d->sku, 'name' => $d->name, 'image' => $images[$d->product_id] ?? null, 'quantity' => $d->quantity, 'unitPrice' => bcadd((string) $d->unit_price, '0', 2),
                 'lineTotal' => bcadd((string) $d->line_total, '0', 2), 'taxableAmount' => bcadd((string) $d->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $d->tax_amount, '0', 2)])->all()];
+    }
+
+    /**
+     * Entrega en tienda: el vendedor verifica el código que muestra el cliente (y su DNI) y la compra
+     * pagada pasa a recogida, con fecha y vendedor. Un código errado no cambia nada.
+     */
+    public function pickUp(string $id, string $code, string $actor): array
+    {
+        return DB::transaction(function () use ($id, $code, $actor) {
+            $o = DB::table('orders')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($o && $o->delivery_method === DeliveryData::PICKUP, 404, 'Compra con retiro en tienda no encontrada');
+            abort_if($o->status === 'DELIVERED', 409, 'Esta compra ya fue recogida');
+            abort_unless($o->status === 'PAID' && $o->pickup_code, 409, 'La compra aún no está lista para recoger');
+            abort_unless(hash_equals($o->pickup_code, $code), 422, 'El código de retiro no coincide');
+            DB::table('orders')->where('id', $id)->update(['status' => 'DELIVERED', 'picked_up_at' => now(), 'picked_up_by' => $actor, 'updated_at' => now()]);
+            $this->record($id, $actor, 'PICKED_UP', 'PAID', 'DELIVERED', 'Recogido en tienda');
+
+            return $this->get($id);
+        }, 3);
+    }
+
+    /** Compra pagada que espera su retiro, buscada por el código que muestra el cliente. */
+    public function findForPickup(string $code): ?string
+    {
+        return DB::table('orders')->where('pickup_code', $code)->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')->value('id');
+    }
+
+    public static function pickupDays(): int
+    {
+        return max(1, (int) config('commerce.orders.pickup_days', 30));
+    }
+
+    /** Seis dígitos al azar, distintos de los de las otras compras que esperan su retiro. */
+    private static function pickupCode(): string
+    {
+        do {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        } while (DB::table('orders')->where('pickup_code', $code)->where('status', 'PAID')->exists());
+
+        return $code;
     }
 
     public static function iso(mixed $value): ?string
@@ -208,7 +258,10 @@ class OrderService
             if ($target === 'PAID' && $o->status === 'PAID') {
                 return $this->get($id);
             }
-            $next = ['PAYMENT_PENDING' => 'PAID', 'PAID' => 'PROCESSING', 'PROCESSING' => 'SHIPPED', 'SHIPPED' => 'DELIVERED'];
+            // Retiro en tienda: no se prepara ni se envía; de pagado pasa a recogido (pickUp, con código).
+            $next = $o->delivery_method === DeliveryData::PICKUP
+                ? ['PAYMENT_PENDING' => 'PAID', 'PAID' => 'DELIVERED']
+                : ['PAYMENT_PENDING' => 'PAID', 'PAID' => 'PROCESSING', 'PROCESSING' => 'SHIPPED', 'SHIPPED' => 'DELIVERED'];
             $allowed = ($next[$o->status] ?? null) === $target
                 || (in_array($target, self::RELEASED, true) && $o->status === 'PAYMENT_PENDING')
                 // Comprobante enviado; luego se aprueba (PAID), se rechaza (vuelve a pendiente) o se cancela.
@@ -248,7 +301,9 @@ class OrderService
                 $reviewed && $target === 'PAYMENT_PENDING' => ['expires_at' => self::paymentDeadline()],
                 default => [],
             };
-            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()] + $expires);
+            $pickup = $target === 'PAID' && $o->delivery_method === DeliveryData::PICKUP && ($o->channel ?? 'WEB') === 'WEB'
+                ? ['pickup_code' => self::pickupCode(), 'pickup_until' => now()->addDays(self::pickupDays())] : [];
+            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()] + $expires + $pickup);
             if (in_array($target, self::RELEASED, true)) {
                 // Una solicitud de pago pendiente o en verificación ya no puede confirmarse.
                 DB::table('payments')->where('order_id', $id)->whereIn('status', ['PENDING', 'IN_REVIEW'])->update(['status' => 'CANCELLED', 'updated_at' => now()]);

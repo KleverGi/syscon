@@ -337,6 +337,24 @@ class GatewayTest extends TestCase
             ->patchJson("/web-api/admin/orders/$id/status", ['status' => 'PROCESSING'])->assertOk()->assertJsonPath('data.status', 'PROCESSING');
     }
 
+    public function test_store_pickup_is_found_by_code_and_handed_over_with_it(): void
+    {
+        $id = '00000000-0000-0000-0000-0000000000bb';
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            'java.test/api/admin/orders/pickup/482913' => Http::response(['success' => true, 'data' => ['id' => $id, 'status' => 'PAID']], 200),
+            "java.test/api/admin/orders/$id/pickup" => Http::response(['success' => true, 'data' => ['id' => $id, 'status' => 'DELIVERED']], 200),
+        ]);
+        $staff = ['syscon' => ['access' => $this->token(['ROLE_OPERATOR', 'orders:manage']), 'refresh' => 'refresh-secret']];
+        $this->withSession($staff)->getJson('/web-api/admin/orders/pickup/482913')->assertOk()->assertJsonPath('data.id', $id);
+        $this->withSession($staff)->getJson('/web-api/admin/orders/pickup/48291')->assertNotFound();
+        $this->withSession($staff)->postJson("/web-api/admin/orders/$id/pickup", ['code' => 'abc'])->assertStatus(422);
+        $this->withSession($staff)->postJson("/web-api/admin/orders/$id/pickup", ['code' => '482913'])->assertOk()->assertJsonPath('data.status', 'DELIVERED');
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), "/$id/pickup") && $request['code'] === '482913');
+        $customer = ['syscon' => ['access' => $this->token(), 'refresh' => 'refresh-secret']];
+        $this->withSession($customer)->postJson("/web-api/admin/orders/$id/pickup", ['code' => '482913'])->assertForbidden();
+    }
+
     public function test_admin_role_without_permission_is_rejected(): void
     {
         Http::fake(['java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200)]);

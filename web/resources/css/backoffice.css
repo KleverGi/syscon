@@ -3437,3 +3437,44 @@
   font-size: 12.5px;
   color: #6b7380;
 }
+
+/* Store counter: find a purchase by its pickup code and hand it over. */
+.pickup-desk {
+  margin-bottom: 20px;
+}
+.pickup-desk-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.pickup-desk-form input {
+  width: 11ch;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  letter-spacing: 0.15em;
+}
+.pickup-desk-order {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.pickup-desk-dni {
+  font-size: 18px;
+  letter-spacing: 0.05em;
+}
+.pickup-desk-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.pickup-desk-check input {
+  width: 20px;
+  height: 20px;
+}
+.bo-tabs button.is-alert small,
+small.is-alert {
+  color: #b42318;
+  font-weight: 700;
+}

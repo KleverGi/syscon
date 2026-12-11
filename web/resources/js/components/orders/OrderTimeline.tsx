@@ -1,6 +1,8 @@
-import { orderFlow, orderStatusLabels } from '../../lib/orders';
+import { orderFlowFor, orderStatusLabelsFor } from '../../lib/orders';
 
-export function OrderTimeline({ status }: { status: string }) {
+export function OrderTimeline({ status, method }: { status: string; method?: string | null }) {
+  const labels = orderStatusLabelsFor(method);
+  const flow = orderFlowFor(method);
   if (status === 'CANCELLED') return <p className="notice error">Este pedido fue cancelado.</p>;
   if (status === 'EXPIRED')
     return (
@@ -10,10 +12,10 @@ export function OrderTimeline({ status }: { status: string }) {
       </p>
     );
   const reviewing = status === 'PAYMENT_REVIEW';
-  const current = reviewing ? 0 : orderFlow.indexOf(status);
+  const current = reviewing ? 0 : flow.indexOf(status);
   return (
     <ol className="order-timeline" aria-label="Estado del pedido">
-      {orderFlow.map((step, index) => {
+      {flow.map((step, index) => {
         const state = index < current ? 'done' : index === current ? 'current' : 'next';
         return (
           <li
@@ -22,7 +24,7 @@ export function OrderTimeline({ status }: { status: string }) {
             aria-current={state === 'current' ? 'step' : undefined}
           >
             <span aria-hidden="true" />
-            {reviewing && index === 0 ? orderStatusLabels.PAYMENT_REVIEW : orderStatusLabels[step]}
+            {reviewing && index === 0 ? labels.PAYMENT_REVIEW : labels[step]}
           </li>
         );
       })}

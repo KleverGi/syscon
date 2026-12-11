@@ -13,13 +13,13 @@ export function Orders() {
   const statuses = [...new Set(data?.map((order) => order.status) ?? [])];
   const visible = status ? (data ?? []).filter((order) => order.status === status) : (data ?? []);
   return (
-    <AccountLayout title="Mis pedidos">
+    <AccountLayout title="Mis compras">
       <section className="portal-card" aria-labelledby="orders-title">
         <div className="portal-card-head">
           <div>
-            <h2 id="orders-title">Mis pedidos</h2>
+            <h2 id="orders-title">Mis compras</h2>
             <p>
-              {visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}
+              {visible.length} {visible.length === 1 ? 'compra' : 'compras'}
             </p>
           </div>
           {statuses.length > 1 && (
@@ -47,7 +47,7 @@ export function Orders() {
             title="Aún no tienes pedidos"
             text="Cuando completes una compra aparecerá aquí."
             action={
-              <Link className="button button-primary" to="/cuenta/productos">
+              <Link className="button button-primary" to="/catalogo">
                 Explorar productos
               </Link>
             }

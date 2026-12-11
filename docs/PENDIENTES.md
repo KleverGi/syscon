@@ -42,6 +42,9 @@ _Actualizado: 10/12/2026_
 - [ ] Precios de referencia: webs reales de los mayoristas (¿muestran el precio mayorista o el público?).
 - [ ] Proveedores: la sección y su sincronización automática están **en pausa** (ocultas en el panel). Si se retoman, probar con un CSV real por HTTPS (host en `SUPPLIER_ALLOWED_HOSTS`, SKU nuevos con `imageUrl`).
 
+### Correo
+- [ ] **Correos reales a los clientes** (11/12): en la demo `MAIL_MAILER=log`, así que los avisos (compra creada, pago confirmado y comprobante con su PDF) quedan en el log y no llegan al cliente. Falta un servicio de envío (SMTP o API) con un correo de la empresa, p. ej. `ventas@…`, y su configuración en el `.env` de la plataforma. Mientras tanto el cliente descarga PDF, XML y CDR desde Mis compras.
+
 ### Decisiones del gerente
 - [ ] **Avisos por Telegram** (pedidos, pagos, comprobantes, reclamos y alertas de abuso de pagos): la instancia de n8n Cloud (prueba gratuita) dejó de existir y los avisos fallan desde el 02/12. Consultar al gerente si se usarán y cómo: (A) Telegram directo desde la plataforma, (B) plan de n8n Cloud o (C) n8n en el servidor. El flujo `n8n-flujo-telegram.json` (fuera del repositorio) ya tiene la rama "Alerta de pago" para `payment.alert`.
 

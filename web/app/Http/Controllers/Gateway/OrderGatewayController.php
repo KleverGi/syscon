@@ -81,8 +81,24 @@ class OrderGatewayController extends GatewayController
             'status' => ['nullable', 'string', 'max:200', 'regex:/^[A-Z_]+(,[A-Z_]+)*$/'], 'q' => 'nullable|string|max:120',
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100',
+            'pickup' => 'nullable|in:pending,overdue',
         ]);
         return $this->reply($this->api->authenticated('GET', '/api/admin/orders'.self::query($data)));
+    }
+
+    /** Store counter: the paid purchase that matches the pickup code the customer shows. */
+    public function pickupLookup(string $code): JsonResponse
+    {
+        if ($error = $this->requirePermission('orders:manage')) return $error;
+        return $this->reply($this->api->authenticated('GET', "/api/admin/orders/pickup/$code"));
+    }
+
+    /** Hands the purchase over: the platform checks the code and marks it picked up. */
+    public function pickUp(string $id, Request $request): JsonResponse
+    {
+        if ($error = $this->requirePermission('orders:manage')) return $error;
+        $data = $request->validate(['code' => ['required', 'regex:/^\d{6}$/']]);
+        return $this->reply($this->api->authenticated('POST', "/api/admin/orders/$id/pickup", $data));
     }
 
     /** Order with its customer, payments, invoices and history. */

@@ -106,7 +106,7 @@ export function Header() {
                   <>
                     <Link to="/registro">Crea tu cuenta</Link>
                     <Link to="/ingresar">Ingresa</Link>
-                    <Link to="/cuenta/pedidos">Mis pedidos</Link>
+                    <Link to="/cuenta/pedidos">Mis compras</Link>
                   </>
                 )}
               </nav>
@@ -206,7 +206,7 @@ export function Header() {
                 <>
                   <NavLink to="/ingresar">Iniciar sesión</NavLink>
                   <NavLink to="/registro">Crear cuenta</NavLink>
-                  <NavLink to="/cuenta/pedidos">Mis pedidos</NavLink>
+                  <NavLink to="/cuenta/pedidos">Mis compras</NavLink>
                 </>
               )}
             </div>

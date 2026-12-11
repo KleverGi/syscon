@@ -58,6 +58,9 @@ class OrderController
         $o = $this->orders->get($id);
         // El dueño, quien gestiona pedidos o quien emite su comprobante (lo lee para facturarlo).
         abort_unless($o['customerId'] === $r->user()->id || array_intersect(['orders:manage', 'invoices:submit'], $r->user()->permissions()) !== [], 403, 'Acceso denegado');
+        if ($o['customerId'] !== $r->user()->id && $o['pickup']) {
+            $o['pickup']['code'] = null; // el código lo muestra el cliente en la tienda
+        }
 
         return Api::ok('Pedido', $o);
     }
@@ -66,6 +69,8 @@ class OrderController
     {
         abort_if($status === 'PAID', 403, 'Confirmar pago mediante el módulo de pagos');
         abort_if($status === 'EXPIRED', 403, 'El vencimiento lo aplica el sistema');
+        abort_if($status === 'DELIVERED' && DB::table('orders')->where('id', $id)->value('delivery_method') === DeliveryData::PICKUP, 409,
+            'El retiro en tienda se confirma con el código del cliente');
 
         return Api::ok('Estado actualizado', $this->orders->transition($id, $status, $r->user()->id));
     }

@@ -84,6 +84,8 @@ Route::middleware('jwt')->group(function () {
     Route::prefix('admin')->group(function () {
         Route::get('orders', [AdminOrderController::class, 'index'])->middleware('permission:orders:manage');
         Route::get('orders/{id}', [AdminOrderController::class, 'show'])->middleware('permission:orders:manage')->whereUuid('id');
+        Route::get('orders/pickup/{code}', [AdminOrderController::class, 'pickupLookup'])->middleware(['permission:orders:manage', 'throttle:30,1'])->where('code', '\d{6}');
+        Route::post('orders/{id}/pickup', [AdminOrderController::class, 'pickUp'])->middleware(['permission:orders:manage', 'throttle:20,1'])->whereUuid('id');
         Route::get('payments', [AdminOrderController::class, 'payments'])->middleware('permission:payments:confirm');
         Route::get('reports/summary', [ReportController::class, 'summary'])->middleware('permission:reports:view');
         Route::get('reports/sales', [ReportController::class, 'sales'])->middleware('permission:reports:view');
