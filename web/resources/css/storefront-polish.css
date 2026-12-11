@@ -2138,3 +2138,40 @@ img.is-reference-photo {
   font-weight: 700;
   color: #111c2d;
 }
+
+/* "Retira en tienda": where the purchase is picked up, before the sections of the navbar. */
+.store-header .store-navbar-row {
+  justify-content: flex-start;
+  gap: 20px;
+}
+.store-pickup {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 2px 0;
+  color: #fff;
+  font-size: 14px;
+  line-height: 17px;
+  text-decoration: none;
+}
+.store-pickup span {
+  display: grid;
+  white-space: nowrap;
+}
+.store-pickup small {
+  font-size: 11px;
+  line-height: 13px;
+  color: #a9c6e6;
+}
+.store-pickup:hover span {
+  text-decoration: underline;
+}
+@media (min-width: 701px) {
+  .store-header .store-mainbar-row {
+    min-height: 64px;
+  }
+  .store-header .store-navbar-row {
+    min-height: 40px;
+  }
+}

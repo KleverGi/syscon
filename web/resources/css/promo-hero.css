@@ -450,3 +450,19 @@
     transition: none;
   }
 }
+
+/* Proporciones de la vista de referencia: cabecera de ~100 px y banner más bajo, para que
+   las tarjetas que se montan encima queden completas en la primera pantalla. */
+@media (min-width: 701px) {
+  .promo-slide {
+    min-height: 400px;
+    padding-top: 16px;
+    padding-bottom: 130px;
+  }
+  .promo-stage {
+    min-height: 250px;
+  }
+  .promo-headline h2 {
+    font-size: clamp(38px, 4.4vw, 62px);
+  }
+}

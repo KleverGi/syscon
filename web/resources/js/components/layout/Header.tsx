@@ -7,7 +7,7 @@ import { cartTotal } from '../../lib/cart';
 import { canUseBackoffice, initials, isSuperadmin } from '../../lib/auth';
 import { AccountMenu, fullName } from './AccountMenu';
 import { money, useShop } from '../../state';
-import { CloseIcon, MenuIcon } from '../icons';
+import { CloseIcon, MenuIcon, StoreIcon } from '../icons';
 import { CategoryMenu } from './CategoryMenu';
 import { BackToPanel } from './BackToPanel';
 import { SearchBox } from './SearchBox';
@@ -147,6 +147,13 @@ export function Header() {
         </div>
         <div className="store-navbar">
           <div className="container store-navbar-row">
+            <Link className="store-pickup" to="/contacto" title="Dónde recoger tu compra">
+              <StoreIcon size={20} />
+              <span>
+                <small>Retira en tienda</small>
+                {company.city.replace(/, Perú$/, '')}
+              </span>
+            </Link>
             <nav className="store-nav" aria-label="Navegación principal">
               {mainLinks.map((link) =>
                 link.to === '/categorias' ? (
