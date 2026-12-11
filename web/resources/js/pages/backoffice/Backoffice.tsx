@@ -185,7 +185,7 @@ export function Backoffice() {
         >
           <SidebarIcon />
         </button>
-        <Brand />
+        <Brand clear />
         <span className="bo-topbar-tag">Panel de administración</span>
         <div className="bo-topbar-user">
           {document.fullscreenEnabled && (
