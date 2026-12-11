@@ -2653,3 +2653,33 @@ main:has(> .catalog-shell) + .store-footer {
 .preview-notice strong {
   color: #fbbf24;
 }
+
+/* One page background for the whole store (#ededed): every page sits on the same gray, with
+   its content in white cards. Pages that painted their own light background follow it. */
+.store-main {
+  min-height: 60vh;
+  padding-bottom: 48px;
+  background: #ededed;
+}
+.store-main:has(> .about, > .contact, > .catalog-shell, > .product-view, > .portal) {
+  padding-bottom: 0;
+}
+.store-main + .store-footer,
+.login-main + .store-footer,
+.signup-main + .store-footer {
+  margin-top: 0;
+}
+.store-main .categories-page,
+.store-main .home,
+.store-main .page-section {
+  background: transparent;
+}
+main.login-main,
+main.signup-main,
+main.auth-main {
+  background: #ededed;
+}
+.store-main .categories-crumb,
+.store-main .categories-hero {
+  background: transparent;
+}

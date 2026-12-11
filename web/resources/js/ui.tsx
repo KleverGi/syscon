@@ -165,7 +165,7 @@ export function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       <Header />
-      <PageMain>{children}</PageMain>
+      <PageMain className="store-main">{children}</PageMain>
       <Footer />
     </>
   );
@@ -184,6 +184,12 @@ export function RequireAuth({ children, shopping }: { children: ReactNode; shopp
   return user ? (
     children
   ) : (
-    <Navigate to="/ingresar" replace state={{ from: location.pathname + location.search }} />
+    // `fromState` keeps what the page was opened with (e.g. the "Comprar ahora" product), so
+    // signing in or signing up continues the same purchase instead of falling back to the cart.
+    <Navigate
+      to="/ingresar"
+      replace
+      state={{ from: location.pathname + location.search, fromState: location.state }}
+    />
   );
 }

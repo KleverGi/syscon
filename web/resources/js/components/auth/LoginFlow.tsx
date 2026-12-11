@@ -31,6 +31,7 @@ export function LoginFlow({
   onSubmit,
   onGoogle,
   onContinue,
+  purchase = false,
 }: {
   busy: boolean;
   error: string;
@@ -40,6 +41,8 @@ export function LoginFlow({
   onSubmit: (login: string, password: string) => void;
   onGoogle: (credential: string) => void;
   onContinue: () => void;
+  /** The visitor was buying: the confirmation continues to the purchase. */
+  purchase?: boolean;
 }) {
   const location = useLocation();
   const [expired] = useState(() =>
@@ -110,7 +113,7 @@ export function LoginFlow({
           </div>
           <section className="login-card">
             {created ? (
-              <AccountCreated onContinue={onContinue} />
+              <AccountCreated onContinue={onContinue} purchase={purchase} />
             ) : step === 'login' ? (
               <>
                 {expired && !error && (

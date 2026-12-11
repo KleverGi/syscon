@@ -97,6 +97,7 @@ export function SignUpFlow({
   onSubmit,
   onGoogle,
   onContinue,
+  purchase = false,
 }: {
   busy: boolean;
   error: string;
@@ -108,6 +109,8 @@ export function SignUpFlow({
   onSubmit: (profile: SignUp, captcha: string) => void;
   onGoogle: (credential: string) => void;
   onContinue: () => void;
+  /** The visitor was buying: the confirmation continues to the purchase. */
+  purchase?: boolean;
 }) {
   const location = useLocation();
   const [expanded, setExpanded] = useState(false);
@@ -170,7 +173,7 @@ export function SignUpFlow({
   if (created)
     return (
       <SignUpShell title="¡Bienvenido a Grupo SYSCON!">
-        <AccountCreated onContinue={onContinue} />
+        <AccountCreated onContinue={onContinue} purchase={purchase} />
       </SignUpShell>
     );
 

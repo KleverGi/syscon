@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LoginFlow } from '../components/auth/LoginFlow';
 import { SignUpFlow } from '../components/auth/SignUpFlow';
-import { loginDestination, offerToSavePassword } from '../lib/auth';
+import { loginDestination, offerToSavePassword, safeRedirect } from '../lib/auth';
 import { api, ApiError } from '../services/api';
 import { useShop } from '../state';
 import type { SignUp } from '../types';
@@ -13,7 +13,14 @@ export function Auth({ register = false }: { register?: boolean }) {
   const location = useLocation();
   const { reloadUser } = useShop();
   // Page requested before RequireAuth sent the visitor here, e.g. the checkout.
-  const requestedFrom = (location.state as { from?: unknown } | null)?.from;
+  const requested = location.state as { from?: unknown; fromState?: unknown } | null;
+  const requestedFrom = requested?.from;
+  // Goes on to the requested page with what it was opened with (the "Comprar ahora" product).
+  const goOn = (destination: string) =>
+    navigate(destination, {
+      replace: true,
+      state: destination === requestedFrom ? requested?.fromState : undefined,
+    });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(false);
@@ -29,7 +36,7 @@ export function Auth({ register = false }: { register?: boolean }) {
     const signedInUser = await api.me();
     await reloadUser();
     if (isNew) setCreated(true);
-    else navigate(loginDestination(signedInUser, requestedFrom), { replace: true });
+    else goOn(loginDestination(signedInUser, requestedFrom));
   };
   const run = async (action: () => Promise<void>) => {
     setError('');
@@ -90,8 +97,10 @@ export function Auth({ register = false }: { register?: boolean }) {
       void offerToSavePassword(profile.email, profile.password, profile.firstName);
       await finish(true);
     });
-  // A new account always lands on the home page after the confirmation.
-  const onContinue = () => navigate('/', { replace: true });
+  // After the confirmation a new account continues where it was going (e.g. paying the
+  // product of "Comprar ahora"); otherwise it lands on the home page.
+  const onContinue = () => goOn(safeRedirect(requestedFrom, '/'));
+  const buying = safeRedirect(requestedFrom, '/').startsWith('/checkout');
 
   return register ? (
     <SignUpFlow
@@ -103,6 +112,7 @@ export function Auth({ register = false }: { register?: boolean }) {
       onSubmit={signUp}
       onGoogle={withGoogle}
       onContinue={onContinue}
+      purchase={buying}
     />
   ) : (
     <LoginFlow
@@ -113,6 +123,7 @@ export function Auth({ register = false }: { register?: boolean }) {
       onSubmit={signIn}
       onGoogle={withGoogle}
       onContinue={onContinue}
+      purchase={buying}
     />
   );
 }

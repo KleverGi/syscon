@@ -3,8 +3,17 @@ import { ArrowRightIcon, CheckIcon } from '../icons';
 
 const SECONDS = 5;
 
-/** Confirmation after creating an account; goes to the home page by itself after a countdown. */
-export function AccountCreated({ onContinue }: { onContinue: () => void }) {
+/**
+ * Confirmation after creating an account; goes on by itself after a countdown: to the purchase
+ * the visitor had started (`purchase`), otherwise to the home page.
+ */
+export function AccountCreated({
+  onContinue,
+  purchase = false,
+}: {
+  onContinue: () => void;
+  purchase?: boolean;
+}) {
   const [left, setLeft] = useState(SECONDS);
   const done = useRef(false);
   const go = useRef(onContinue);
@@ -31,14 +40,14 @@ export function AccountCreated({ onContinue }: { onContinue: () => void }) {
       <h2>¡Tu cuenta fue creada con éxito!</h2>
       <p>Ya puedes comprar y seguir tus pedidos en SYSCON.</p>
       <p className="auth-done-redirect">
-        Te llevaremos a la página de inicio en <strong>{left}</strong>{' '}
-        {left === 1 ? 'segundo' : 'segundos'}…
+        {purchase ? 'Seguimos con tu compra en' : 'Te llevaremos a la página de inicio en'}{' '}
+        <strong>{left}</strong> {left === 1 ? 'segundo' : 'segundos'}…
       </p>
       <span className="auth-done-progress" aria-hidden="true">
         <i style={{ animationDuration: `${SECONDS}s` }} />
       </span>
       <button type="button" className="auth-submit" onClick={leave}>
-        Ir al inicio ahora <ArrowRightIcon size={16} />
+        {purchase ? 'Continuar con mi compra' : 'Ir al inicio ahora'} <ArrowRightIcon size={16} />
       </button>
     </div>
   );
