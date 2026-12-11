@@ -1045,10 +1045,12 @@ class CommerceTest extends TestCase
         $this->acceptSubmissions();
         $this->postJson('/api/invoices/'.$boleta['id'].'/submit', [], $admin)->assertOk()->assertJsonPath('data.hasCdr', true);
 
-        $this->getJson($list, $customer)->assertOk()->assertJsonPath('data.0.serialNumber', 'B001-1')->assertJsonPath('data.0.test', true)->assertJsonPath('data.0.hasCdr', true);
+        $this->getJson($list, $customer)->assertOk()->assertJsonPath('data.0.serialNumber', 'B001-1')->assertJsonPath('data.0.test', true)->assertJsonMissingPath('data.0.hasCdr');
         $this->get($file.'/pdf', $customer)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame('B001-1', $this->getJson('/api/orders', $customer)->json('data.0.receipt.serialNumber'));
         $this->get($file.'/xml', $customer)->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="SYSCON-03-B001-1.xml"');
-        $this->get($file.'/cdr', $customer)->assertOk()->assertHeader('Content-Type', 'application/zip');
+        // La constancia de recepción (CDR) es de la empresa: no se entrega al cliente.
+        $this->get($file.'/cdr', $customer)->assertNotFound();
         $this->get($file.'/txt', $customer)->assertNotFound();
         // Pedido ajeno y comprobante de otro pedido.
         $this->getJson($list, $this->token())->assertForbidden();

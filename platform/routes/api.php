@@ -79,7 +79,7 @@ Route::middleware('jwt')->group(function () {
     Route::get('orders/{id}', [OrderController::class, 'show'])->whereUuid('id');
     // Comprobantes del cliente: solo los aceptados de sus propios pedidos.
     Route::get('orders/{id}/invoices', [InvoiceController::class, 'ofOrder'])->whereUuid('id');
-    Route::get('orders/{id}/invoices/{invoice}/{format}', [InvoiceController::class, 'customerFile'])->whereUuid(['id', 'invoice'])->whereIn('format', ['pdf', 'xml', 'cdr']);
+    Route::get('orders/{id}/invoices/{invoice}/{format}', [InvoiceController::class, 'customerFile'])->whereUuid(['id', 'invoice'])->whereIn('format', ['pdf', 'xml']);
     Route::patch('orders/{id}/status/{status}', [OrderController::class, 'status'])->middleware('permission:orders:manage')->whereUuid('id');
     Route::prefix('admin')->group(function () {
         Route::get('orders', [AdminOrderController::class, 'index'])->middleware('permission:orders:manage');

@@ -1025,3 +1025,61 @@
     line-height: 28px;
   }
 }
+
+/* Mis compras: the purchase's boleta or factura, to view or download as PDF. */
+.portal-receipt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.portal-receipt small {
+  width: 100%;
+  color: #434751;
+  font-weight: 600;
+}
+.portal-receipt a {
+  font-weight: 600;
+  color: #00658d;
+}
+
+/* Mis compras: photo and name of the purchase's (first) product. */
+.portal-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+  color: inherit;
+}
+.portal-product-thumb {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid #e6e6e6;
+  border-radius: 6px;
+  background: #fff;
+  color: #8a94a6;
+}
+.portal-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.portal-product > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.portal-product strong {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.portal-product small {
+  color: #737373;
+}
+.portal-table time,
+.portal-table td.num a {
+  white-space: nowrap;
+}

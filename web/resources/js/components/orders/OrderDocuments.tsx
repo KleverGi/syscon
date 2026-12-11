@@ -53,8 +53,7 @@ export function OrderDocuments({ orderId }: { orderId: string }) {
                 <summary>Archivos electrónicos</summary>
                 <p className="flow-note">
                   PDF: representación para leer o imprimir. XML: archivo electrónico del
-                  comprobante. CDR: respuesta de recepción de SUNAT; su contenido informa el
-                  resultado.
+                  comprobante.
                 </p>
                 <a
                   className="link-button"
@@ -63,15 +62,6 @@ export function OrderDocuments({ orderId }: { orderId: string }) {
                 >
                   XML
                 </a>
-                {invoice.hasCdr && (
-                  <a
-                    className="link-button"
-                    href={invoiceFileUrl(invoice.id, 'cdr', orderId)}
-                    download
-                  >
-                    Constancia de recepción (CDR)
-                  </a>
-                )}
               </details>
             </div>
           </li>

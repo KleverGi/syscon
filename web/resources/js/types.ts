@@ -93,6 +93,8 @@ export type Order = {
   pickup?: OrderPickup | null;
   /** The approved payment of the purchase (the latest), for its detail page. */
   paidWith?: OrderPaidWith | null;
+  /** Current boleta or factura (accepted by SUNAT, not annulled), to open or download its PDF. */
+  receipt?: { id: string; type: '01' | '03'; serialNumber: string } | null;
   details: {
     productId: string;
     sku: string;

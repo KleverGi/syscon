@@ -3,6 +3,7 @@
 namespace App\Modules\Orders;
 
 use App\Modules\Integrations\N8n;
+use App\Modules\Invoices\InvoiceLines;
 use App\Modules\Lookup\RucLookup;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Payments\PaymentController;
@@ -195,12 +196,18 @@ class OrderService
         $payment = $paid ? ['provider' => $paid->provider, 'method' => $paid->method, 'amount' => bcadd((string) $paid->amount, '0', 2),
             'reference' => $paid->operation_number ?: $paid->external_reference, 'paidAt' => self::iso($paid->confirmed_at ?? $paid->updated_at)] : null;
 
+        // Boleta o factura vigente de la compra (aceptada y no anulada), para descargarla desde Mis compras.
+        $receipt = DB::table('invoices')->where('order_id', $id)->whereIn('type', ['01', '03'])->where('status', 'ACCEPTED')
+            ->whereNotExists(fn ($q) => $q->from('invoices as notes')->whereColumn('notes.referenced_serial_number', 'invoices.serial_number')
+                ->where('notes.type', '07')->whereIn('notes.note_code', InvoiceLines::ANNULMENTS)->where('notes.status', 'ACCEPTED'))
+            ->orderByDesc('created_at')->first(['id', 'type', 'serial_number']);
+
         return ['id' => $o->id, 'customerId' => $o->customer_id, 'status' => $o->status, 'channel' => $o->channel ?? 'WEB', 'subtotal' => bcsub((string) $o->total, $deliveryCost, 2), 'total' => bcadd((string) $o->total, '0', 2),
             // Antes de pagar por Yape, el cliente ve si algo ya se agotó.
             'unavailable' => $o->status === 'PAYMENT_PENDING' ? $this->shortages($id) : [],
             'paymentMethods' => DB::table('payments')->where('order_id', $id)->where('status', 'APPROVED')->distinct()->pluck('provider')->all(),
             'manualPayment' => ($manual = DB::table('payments')->where('order_id', $id)->where('provider', 'MANUAL')->orderByDesc('attempt')->first()) ? PaymentController::view($manual) : null,
-            'taxes' => ['rate' => bcadd((string) $o->tax_rate, '0', 4), 'taxableAmount' => bcadd((string) $o->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $o->tax_amount, '0', 2)], 'billing' => $billing, 'delivery' => $delivery, 'pickup' => $pickup, 'createdAt' => self::iso($o->created_at), 'expiresAt' => $o->status === 'PAYMENT_PENDING' ? self::iso($o->expires_at) : null, 'paidWith' => $payment, 'details' => $lines->map(fn ($d) => ['productId' => $d->product_id, 'sku' => $d->sku, 'name' => $d->name, 'image' => $images[$d->product_id] ?? null, 'quantity' => $d->quantity, 'unitPrice' => bcadd((string) $d->unit_price, '0', 2),
+            'taxes' => ['rate' => bcadd((string) $o->tax_rate, '0', 4), 'taxableAmount' => bcadd((string) $o->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $o->tax_amount, '0', 2)], 'billing' => $billing, 'delivery' => $delivery, 'pickup' => $pickup, 'createdAt' => self::iso($o->created_at), 'expiresAt' => $o->status === 'PAYMENT_PENDING' ? self::iso($o->expires_at) : null, 'paidWith' => $payment, 'receipt' => $receipt ? ['id' => $receipt->id, 'type' => $receipt->type, 'serialNumber' => $receipt->serial_number] : null, 'details' => $lines->map(fn ($d) => ['productId' => $d->product_id, 'sku' => $d->sku, 'name' => $d->name, 'image' => $images[$d->product_id] ?? null, 'quantity' => $d->quantity, 'unitPrice' => bcadd((string) $d->unit_price, '0', 2),
                 'lineTotal' => bcadd((string) $d->line_total, '0', 2), 'taxableAmount' => bcadd((string) $d->taxable_amount, '0', 2), 'taxAmount' => bcadd((string) $d->tax_amount, '0', 2)])->all()];
     }
 

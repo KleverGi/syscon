@@ -57,7 +57,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::match(['get', 'post'], '/orders', [OrderGatewayController::class, 'orders'])->middleware('throttle:30,1');
     Route::get('/orders/{id}', [OrderGatewayController::class, 'order'])->whereUuid('id');
     Route::get('/orders/{id}/invoices', [OrderGatewayController::class, 'invoices'])->whereUuid('id');
-    Route::get('/orders/{id}/invoices/{invoice}/{format}', [OrderGatewayController::class, 'invoiceFile'])->whereUuid(['id', 'invoice'])->whereIn('format', ['pdf', 'xml', 'cdr']);
+    Route::get('/orders/{id}/invoices/{invoice}/{format}', [OrderGatewayController::class, 'invoiceFile'])->whereUuid(['id', 'invoice'])->whereIn('format', ['pdf', 'xml']);
     Route::get('/payment-methods', [PaymentGatewayController::class, 'methods']);
     Route::post('/payments', [PaymentGatewayController::class, 'pay']);
     Route::get('/payments/{id}', [PaymentGatewayController::class, 'payment'])->whereUuid('id');

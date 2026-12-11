@@ -84,7 +84,6 @@ export function SearchBox() {
 
   return (
     <form className="store-search" role="search" onSubmit={submit}>
-      <img src={searchIcon} alt="" />
       <label className="visually-hidden" htmlFor="store-search-input">
         Buscar productos
       </label>
@@ -92,7 +91,7 @@ export function SearchBox() {
         ref={inputRef}
         id="store-search-input"
         type="search"
-        placeholder="Buscar productos, marcas o categorías..."
+        placeholder="Buscar productos, marcas y más…"
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"
@@ -109,7 +108,9 @@ export function SearchBox() {
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
       />
-      <button type="submit">Buscar</button>
+      <button type="submit" aria-label="Buscar" title="Buscar">
+        <img src={searchIcon} alt="" />
+      </button>
       {shown && (
         <ul className="search-suggestions" id={listId} role="listbox" aria-label="Sugerencias">
           {suggestions.map((text, index) => (

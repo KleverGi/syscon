@@ -2175,3 +2175,36 @@ img.is-reference-photo {
     min-height: 40px;
   }
 }
+
+/* Header search like Mercado Libre: plain field, magnifier button after a thin divider. */
+.store-header .store-search {
+  padding-left: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0000002e;
+}
+.store-header .store-search input {
+  padding-left: 12px;
+}
+.store-header .store-search button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin: 8px 0;
+  padding: 0 16px;
+  border-left: 1px solid #e0e0e0;
+  border-radius: 0;
+  background: transparent;
+}
+.store-header .store-search button:hover {
+  background: transparent;
+}
+.store-header .store-search button img {
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+}
+.store-header .store-search button:hover img {
+  opacity: 1;
+}
