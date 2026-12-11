@@ -13,6 +13,8 @@ class OrderController
 
     public function store(Request $r)
     {
+        // The superadmin sees the store as customers do but doesn't buy from it.
+        abort_if($r->user()->role === 'SUPERADMIN', 403, 'Una cuenta de superadministrador no compra en la tienda');
         $input = $r->all();
         $input['billing'] = is_array($input['billing'] ?? null) ? BillingData::normalize($input['billing']) : ($input['billing'] ?? null);
         $input['delivery'] = is_array($input['delivery'] ?? null) ? DeliveryData::normalize($input['delivery']) : ($input['delivery'] ?? null);

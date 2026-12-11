@@ -2627,3 +2627,29 @@ main:has(> .catalog-shell) + .store-footer {
 .catalog-sort-line select {
   field-sizing: content;
 }
+
+/* Superadmin preview: a buying click shows this instead of buying. */
+.preview-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 200;
+  display: grid;
+  gap: 2px;
+  width: min(460px, calc(100% - 32px));
+  padding: 14px 18px;
+  border-left: 4px solid #f59e0b;
+  border-radius: 10px;
+  background: #1f2430;
+  box-shadow: 0 14px 34px #0000004d;
+  color: #e5e7eb;
+  font-size: 14px;
+  line-height: 1.45;
+  transform: translateX(-50%);
+}
+.preview-notice[hidden] {
+  display: none;
+}
+.preview-notice strong {
+  color: #fbbf24;
+}

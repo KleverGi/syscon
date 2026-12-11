@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import cartIcon from '../../../images/catalog/cart.svg';
-import { isSuperadmin } from '../../lib/auth';
+import { stopPreviewPurchase } from '../shared/PreviewNotice';
 import { money, useShop } from '../../state';
 import { QuickAddButton } from '../cart/QuickAddButton';
 import type { Product } from '../../types';
@@ -17,8 +17,8 @@ export function CatalogCard({ product }: { product: Product }) {
   const { user } = useShop();
   const plan = isServicePlan(product);
   // Like "Comprar ahora" of the product page: straight to payment with one unit; whatever is in
-  // the cart stays there. Plans are quoted and the superadmin doesn't buy, so they keep the detail.
-  const canBuy = !plan && !isSuperadmin(user);
+  // the cart stays there. Plans are quoted, so they keep the detail.
+  const canBuy = !plan;
   return (
     <article className={`catalog-card${out ? ' is-out' : ''}`}>
       <Link to={url} className="catalog-card-media" tabIndex={-1} aria-hidden="true">
@@ -47,7 +47,10 @@ export function CatalogCard({ product }: { product: Product }) {
               className="catalog-card-buy"
               disabled={out}
               aria-label={`Comprar ahora ${product.name}`}
-              onClick={() => navigate('/checkout', { state: { buyNow: { product, quantity: 1 } } })}
+              onClick={() =>
+                stopPreviewPurchase(user) ||
+                navigate('/checkout', { state: { buyNow: { product, quantity: 1 } } })
+              }
             >
               Comprar ahora
             </button>

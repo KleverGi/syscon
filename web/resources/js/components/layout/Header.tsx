@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
+import { PreviewNotice, stopPreviewPurchase } from '../shared/PreviewNotice';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import cartIcon from '../../../images/header/cart.svg';
 import logo from '../../../images/header/logo-grupo-syscon.jpg';
 import wordmark from '../../../images/header/logo-syscon-palabra.png';
 import { cartTotal } from '../../lib/cart';
-import { canUseBackoffice, initials, isSuperadmin } from '../../lib/auth';
+import { canUseBackoffice, initials } from '../../lib/auth';
 import { AccountMenu, fullName } from './AccountMenu';
 import { money, useShop } from '../../state';
 import { CloseIcon, MenuIcon, StoreIcon } from '../icons';
@@ -62,7 +64,8 @@ export function Header() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const staff = canUseBackoffice(user);
-  const shopper = !isSuperadmin(user);
+  // The superadmin sees the store as customers do; buying clicks only show a notice.
+  const guard = (event: MouseEvent) => stopPreviewPurchase(user, event);
 
   useEffect(() => {
     setOpen(false);
@@ -89,15 +92,17 @@ export function Header() {
   return (
     <>
       {staff && user && <BackToPanel user={user} />}
+      <PreviewNotice />
       <header className="store-header">
         <div className="store-mainbar">
           <div className="container store-mainbar-row">
             <Brand clear />
             <SearchBox />
             <div className="store-actions store-actions-compact">
-              {shopper && (
+              {
                 <Link
                   to="/carrito"
+                  onClick={guard}
                   className="store-cart"
                   aria-label={
                     count
@@ -116,7 +121,7 @@ export function Header() {
                     </span>
                   )}
                 </Link>
-              )}
+              }
               <button
                 type="button"
                 className="menu-toggle"
@@ -155,7 +160,9 @@ export function Header() {
                 {user ? (
                   <>
                     <AccountMenu user={user} onSignOut={() => void signOut()} />
-                    {shopper && <Link to="/cuenta/pedidos">Mis compras</Link>}
+                    <Link to="/cuenta/pedidos" onClick={guard}>
+                      Mis compras
+                    </Link>
                   </>
                 ) : (
                   <>
@@ -165,9 +172,10 @@ export function Header() {
                   </>
                 )}
               </nav>
-              {shopper && (
+              {
                 <Link
                   to="/carrito"
+                  onClick={guard}
                   className="store-cart"
                   aria-label={
                     count
@@ -186,7 +194,7 @@ export function Header() {
                     </span>
                   )}
                 </Link>
-              )}
+              }
             </div>
           </div>
         </div>
@@ -213,7 +221,9 @@ export function Header() {
                     </span>
                   </span>
                   <NavLink to="/cuenta/perfil">Mi perfil</NavLink>
-                  {shopper && <NavLink to="/cuenta/pedidos">Compras</NavLink>}
+                  <NavLink to="/cuenta/pedidos" onClick={guard}>
+                    Compras
+                  </NavLink>
                   <NavLink to="/cuenta/historial">Historial</NavLink>
                   <NavLink to="/cuenta/preguntas">Preguntas</NavLink>
                   <NavLink to="/cuenta/opiniones">Opiniones</NavLink>

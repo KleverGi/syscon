@@ -78,6 +78,12 @@ class CommerceTest extends TestCase
         return ['orderId' => $order, 'type' => '01', 'customerDocumentType' => '6', 'customerDocumentNumber' => self::RUC, 'customerName' => 'Cliente & Cía'];
     }
 
+    public function test_superadmin_does_not_buy_in_the_store(): void
+    {
+        $this->postJson('/api/orders', ['items' => [['productId' => $this->product()['id'], 'quantity' => 1]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $this->token('SUPERADMIN'))
+            ->assertForbidden();
+    }
+
     public function test_authentication_rotation_logout_and_role_protection(): void
     {
         $id = $this->postJson('/api/auth/register', ['email' => 'CUSTOMER@example.com', 'password' => 'secure-password-123'])->assertCreated()->json('data');

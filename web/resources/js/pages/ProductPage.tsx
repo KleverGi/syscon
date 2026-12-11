@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api';
-import { isSuperadmin } from '../lib/auth';
 import { money, useShop } from '../state';
 import { useConfirmAdd } from '../components/cart/AddToCartDialog';
 import { PageSection } from '../components/layout/PageHero';
@@ -9,6 +8,7 @@ import { QuantityStepper } from '../components/shared/QuantityStepper';
 import { ProductShowcase } from '../components/product/ProductShowcase';
 import { ProductReviews } from '../components/product/ProductReviews';
 import { CartIcon, ChevronRightIcon, HeadsetIcon } from '../components/icons';
+import { stopPreviewPurchase } from '../components/shared/PreviewNotice';
 import {
   lengthVariants,
   relatedProducts,
@@ -128,6 +128,7 @@ export function ProductPage() {
   const plan = isServicePlan(data);
   const inquiryUrl = plan ? planInquiryUrl(data) : productInquiryUrl(data);
   const addToCart = () => {
+    if (stopPreviewPurchase(user)) return;
     confirmAdd(data, units, related);
     setQuantity(1);
   };
@@ -148,6 +149,7 @@ export function ProductPage() {
     }
   };
   const buyNow = () =>
+    stopPreviewPurchase(user) ||
     navigate('/checkout', { state: { buyNow: { product: data, quantity: units } } });
 
   return (
@@ -228,10 +230,6 @@ export function ProductPage() {
                     <Link className="flow-button" to={inquiryUrl}>
                       Consultar cobertura
                     </Link>
-                  ) : isSuperadmin(user) ? (
-                    <p className="notice">
-                      Vista de superadministrador: desde esta cuenta no se compra en la tienda.
-                    </p>
                   ) : remaining > 0 ? (
                     <>
                       <QuantityStepper
@@ -360,7 +358,7 @@ export function ProductPage() {
         </PageSection>
       )}
       {!plan && <ProductReviews productId={data.id} />}
-      {showQuickBuy && !plan && remaining > 0 && !isSuperadmin(user) && (
+      {showQuickBuy && !plan && remaining > 0 && (
         <aside className="product-quick-buy" aria-label="Compra rápida">
           <span>
             <small>Precio por unidad</small>
