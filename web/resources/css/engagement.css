@@ -467,3 +467,87 @@
     gap: 12px;
   }
 }
+
+/* Product page reviews, marketplace style: score and bars on the left, the reviews on the right. */
+.reviews-score {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.reviews-score > span {
+  display: grid;
+  gap: 4px;
+}
+.reviews-score .reviews-average {
+  font-size: 56px;
+  font-weight: 600;
+  color: var(--store-brand, #0b2f6b);
+}
+.reviews-summary .reviews-bars li {
+  grid-template-columns: 1fr 40px;
+  font-size: 14px;
+}
+.reviews-summary .reviews-bar {
+  height: 4px;
+  background: #e5e5e5;
+}
+.reviews-summary .reviews-bar i {
+  background: #737373;
+}
+.reviews-main {
+  min-width: 0;
+  max-width: 640px;
+}
+.reviews-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.reviews-filters select {
+  padding: 8px 14px;
+  border: 1px solid #d6d6d6;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: #1f2430;
+  cursor: pointer;
+}
+.reviews-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.reviews-main > .reviews-count {
+  margin: 2px 0 18px;
+  font-size: 13px;
+}
+.reviews-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reviews-item-head time {
+  font-size: 13px;
+  color: var(--syscon-text-secondary);
+}
+.reviews-item-head time span {
+  margin: 0 4px;
+  color: #c4c9d1;
+}
+.reviews-more {
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0d6fd1;
+  cursor: pointer;
+}
+.reviews-more:hover {
+  text-decoration: underline;
+}

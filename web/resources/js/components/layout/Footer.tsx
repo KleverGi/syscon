@@ -31,7 +31,6 @@ export function Footer() {
         </div>
         <nav aria-label="Tienda">
           <h2>Tienda</h2>
-          <Link to="/catalogo">Productos</Link>
           <Link to="/categorias">Categorías</Link>
         </nav>
         <nav aria-label="Ayuda">

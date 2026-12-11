@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import cartIcon from '../../../images/catalog/cart.svg';
-import { money } from '../../state';
+import { isSuperadmin } from '../../lib/auth';
+import { money, useShop } from '../../state';
 import { QuickAddButton } from '../cart/QuickAddButton';
 import type { Product } from '../../types';
 import { ProductImage } from '../ProductImage';
@@ -12,6 +13,12 @@ export function CatalogCard({ product }: { product: Product }) {
   const url = `/producto/${product.id}`;
   const out = product.stock < 1;
   const origin = [product.category, product.brand].filter(Boolean).join(' / ');
+  const navigate = useNavigate();
+  const { user } = useShop();
+  const plan = isServicePlan(product);
+  // Like "Comprar ahora" of the product page: straight to payment with one unit; whatever is in
+  // the cart stays there. Plans are quoted and the superadmin doesn't buy, so they keep the detail.
+  const canBuy = !plan && !isSuperadmin(user);
   return (
     <article className={`catalog-card${out ? ' is-out' : ''}`}>
       <Link to={url} className="catalog-card-media" tabIndex={-1} aria-hidden="true">
@@ -34,10 +41,22 @@ export function CatalogCard({ product }: { product: Product }) {
           {planPriceSuffix(product) && <small>{planPriceSuffix(product)}</small>}
         </strong>
         <div className="catalog-card-actions">
-          <Link className="catalog-card-view" to={url}>
-            Ver detalle
-          </Link>
-          {isServicePlan(product) ? (
+          {canBuy ? (
+            <button
+              type="button"
+              className="catalog-card-buy"
+              disabled={out}
+              aria-label={`Comprar ahora ${product.name}`}
+              onClick={() => navigate('/checkout', { state: { buyNow: { product, quantity: 1 } } })}
+            >
+              Comprar ahora
+            </button>
+          ) : (
+            <Link className="catalog-card-view" to={url}>
+              Ver detalle
+            </Link>
+          )}
+          {plan ? (
             <Link className="catalog-card-add" to={planInquiryUrl(product)}>
               Consultar
             </Link>

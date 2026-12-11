@@ -18,9 +18,6 @@ export function Orders() {
         <div className="portal-card-head">
           <div>
             <h2 id="orders-title">Mis compras</h2>
-            <p>
-              {visible.length} {visible.length === 1 ? 'compra' : 'compras'}
-            </p>
           </div>
           {statuses.length > 1 && (
             <label className="browser-select">

@@ -64,3 +64,14 @@ export function groupByDay(entries: HistoryEntry[], now = new Date()) {
 /** Share of reviews with a number of stars, as a whole percentage for the bar. */
 export const sharePercent = (part: number, total: number) =>
   total ? Math.round((part / total) * 100) : 0;
+
+/** "Hace 3 semanas": how long ago a review was written, as the product page shows it. */
+export function timeAgo(value: string, now = new Date()) {
+  const days = Math.floor((now.getTime() - new Date(value).getTime()) / 86_400_000);
+  const plural = (n: number, one: string, many: string) => `Hace ${n} ${n === 1 ? one : many}`;
+  if (days < 1) return 'Hoy';
+  if (days < 7) return plural(days, 'día', 'días');
+  if (days < 30) return plural(Math.floor(days / 7), 'semana', 'semanas');
+  if (days < 365) return plural(Math.floor(days / 30), 'mes', 'meses');
+  return plural(Math.floor(days / 365), 'año', 'años');
+}

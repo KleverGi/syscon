@@ -162,8 +162,9 @@ class EngagementTest extends TestCase
         $this->assertEquals(3.0, $page['average']);
         $this->assertSame(2, $page['count']);
         $this->assertSame(['5' => 1, '4' => 0, '3' => 0, '2' => 0, '1' => 1], $page['distribution']);
-        // Newest first; only the first given name is public, or "Cliente" without one.
-        $this->assertSame(['Cliente', 'Ana'], array_column($page['reviews'], 'author'));
+        // Best rated first (Ana's 5 before the 1); only the first given name is public, or "Cliente" without one.
+        $this->assertSame(['Ana', 'Cliente'], array_column($page['reviews'], 'author'));
+        $this->assertSame([5, 1], array_column($page['reviews'], 'rating'));
         $this->assertArrayNotHasKey('customer', $page['reviews'][1]);
 
         $this->postJson("/api/admin/reviews/{$hidden['id']}/visibility", ['hidden' => true], $buyer)->assertForbidden();

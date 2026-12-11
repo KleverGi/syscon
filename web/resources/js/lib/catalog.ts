@@ -28,11 +28,22 @@ export function productInquiryUrl(product: Pick<Product, 'name' | 'sku'>) {
 export const inStore = (product: Pick<Product, 'active' | 'stock'>) =>
   product.active && product.stock > 0;
 
-/** Groups the catalog by category or brand, most populated first. */
-export function groupProducts(products: Product[], key: 'category' | 'brand'): CatalogGroup[] {
+/** The model of a product: its "Modelo: …" specification line, when it has one. */
+export function productModel(product: Pick<Product, 'specifications'>): string | null {
+  const line = productSpecifications(product.specifications).find(
+    ({ label }) => label && normalize(label) === 'modelo',
+  );
+  return line?.value || null;
+}
+
+/** Groups the catalog by category, brand or model, most populated first. */
+export function groupProducts(
+  products: Product[],
+  key: 'category' | 'brand' | 'model',
+): CatalogGroup[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    const value = product[key];
+    const value = key === 'model' ? productModel(product) : product[key];
     if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return [...counts]
@@ -89,6 +100,8 @@ export type CatalogFilters = {
   query: string;
   category: string;
   brand: string;
+  /** "Modelo: …" line of the product's specifications. */
+  model: string;
   onlyAvailable: boolean;
   /** Price range in soles; null when that bound is not set. */
   minPrice: number | null;
@@ -101,11 +114,14 @@ export const catalogParams = {
   query: 'q',
   category: 'categoria',
   brand: 'marca',
+  model: 'modelo',
   onlyAvailable: 'disponible',
   minPrice: 'desde',
   maxPrice: 'hasta',
   sort: 'orden',
   page: 'pagina',
+  /** "general": a category chosen inside "Catálogo general" keeps that layout. */
+  view: 'vista',
 } as const;
 
 const readPrice = (value: string | null) => {
@@ -119,6 +135,7 @@ export function readFilters(params: URLSearchParams): CatalogFilters {
     query: params.get(catalogParams.query) ?? '',
     category: params.get(catalogParams.category) ?? '',
     brand: params.get(catalogParams.brand) ?? '',
+    model: params.get(catalogParams.model) ?? '',
     onlyAvailable: params.get(catalogParams.onlyAvailable) === '1',
     minPrice: readPrice(params.get(catalogParams.minPrice)),
     maxPrice: readPrice(params.get(catalogParams.maxPrice)),
@@ -159,6 +176,7 @@ export function filterProducts(products: Product[], filters: CatalogFilters): Pr
       matchesQuery(product, filters.query) &&
       (!filters.category || product.category === filters.category) &&
       (!filters.brand || product.brand === filters.brand) &&
+      (!filters.model || productModel(product) === filters.model) &&
       (!filters.onlyAvailable || product.stock > 0) &&
       (filters.minPrice === null || Number(product.price) >= filters.minPrice) &&
       (filters.maxPrice === null || Number(product.price) <= filters.maxPrice),

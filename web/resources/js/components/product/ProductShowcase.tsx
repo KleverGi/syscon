@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { deliveryCost } from '../../lib/delivery';
-import { productSpecifications } from '../../lib/catalog';
+import { Link } from 'react-router-dom';
+import { catalogParams, productSpecifications } from '../../lib/catalog';
 import { isServicePlan } from '../../lib/servicePlans';
 import { api } from '../../services/api';
 import { money } from '../../state';
@@ -28,8 +29,8 @@ function Price({ value, monthly }: { value: number; monthly?: boolean }) {
 }
 
 /**
- * The top of a product page, as the customer sees it: image, what the product is, and the buy
- * box with delivery and stock. The store passes its real buttons in `buy`; the backoffice uses
+ * The top of a product page, as the customer sees it: image, what the product is (with what to
+ * know about it), and the buy box with delivery and stock. The store passes its real buttons in `buy`; the backoffice uses
  * the same component as a live preview while editing, so both always look the same.
  */
 export function ProductShowcase({
@@ -68,6 +69,14 @@ export function ProductShowcase({
       </div>
 
       <div className="showcase-info">
+        {product.brand && !plan && (
+          <Link
+            className="showcase-link showcase-brand-link"
+            to={`/catalogo?${catalogParams.brand}=${encodeURIComponent(product.brand)}`}
+          >
+            Ver más productos marca {product.brand}
+          </Link>
+        )}
         <p className="showcase-meta">Nuevo{product.category && <span>{product.category}</span>}</p>
         <Title className="showcase-title">{product.name || 'Nombre del producto'}</Title>
         <p className="showcase-brand">
@@ -86,9 +95,8 @@ export function ProductShowcase({
             ? 'Precio mensual referencial · servicio de Ficon, empresa aliada'
             : 'Precio con IGV · boleta o factura electrónica'}
         </p>
-        {description && <p className="showcase-description">{description}</p>}
         {options}
-        {specifications.length > 0 && (
+        {specifications.length > 0 ? (
           <section className="showcase-facts" aria-label="Lo que tienes que saber de este producto">
             <h3>Lo que tienes que saber de este producto</h3>
             <ul>
@@ -112,10 +120,12 @@ export function ProductShowcase({
               </a>
             )}
           </section>
+        ) : (
+          description && <p className="showcase-description">{description}</p>
         )}
       </div>
 
-      <aside className="showcase-box" aria-label="Compra">
+      <div className="showcase-box">
         {plan ? (
           <p className="showcase-delivery">
             <strong>Instalación coordinada</strong> en tu domicilio u oficina, según cobertura.
@@ -162,7 +172,7 @@ export function ProductShowcase({
             <HeadsetIcon size={16} /> Asesoría técnica antes y después de comprar
           </li>
         </ul>
-      </aside>
+      </div>
     </div>
   );
 }

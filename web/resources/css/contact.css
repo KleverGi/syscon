@@ -806,3 +806,255 @@
     transition: none;
   }
 }
+
+/* "Contáctanos" redesign: brand-blue hero, channels overlapping it, then white cards on the
+   gray page (#ededed), like the rest of the store. */
+.contact {
+  padding-bottom: 56px;
+  background: #ededed;
+}
+main:has(> .contact) + .store-footer {
+  margin-top: 0;
+}
+.contact-top {
+  background:
+    radial-gradient(circle at 85% 10%, #29c4f033 0, transparent 45%),
+    linear-gradient(135deg, #0b2f6b 0%, #1b4279 55%, #0d5aa7 100%);
+  color: #fff;
+}
+.contact-top .container {
+  padding: 48px 0 108px;
+}
+.contact-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff1f;
+  font-size: 13px;
+  font-weight: 600;
+  color: #bfe9fb;
+}
+.contact-top h1 {
+  margin: 16px 0 10px;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.contact-top p {
+  max-width: 620px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: #dbe7f6;
+}
+.contact-body {
+  display: grid;
+  gap: 20px;
+  margin-top: -72px;
+}
+
+/* Channels */
+.contact-ways {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contact-ways li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 18px #00122e14;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5b6472;
+}
+.contact-ways i {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+}
+.contact-ways strong {
+  font-size: 17px;
+  color: #1f2430;
+}
+.contact-ways b {
+  font-size: 15px;
+  color: #1f2430;
+  overflow-wrap: anywhere;
+}
+.contact-ways .contact-hours-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.contact-ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-weight: 700;
+}
+.contact-ways a:hover {
+  text-decoration: underline;
+}
+.contact-ways i.is-green {
+  background: #e3f7ec;
+  color: #0f9d58;
+}
+.contact-ways a.is-green {
+  color: #0f9d58;
+}
+.contact-ways i.is-blue {
+  background: #e8f4fd;
+  color: #0d6fd1;
+}
+.contact-ways a.is-blue {
+  color: #0d6fd1;
+}
+.contact-ways i.is-navy {
+  background: #e6ebf5;
+  color: #0b2f6b;
+}
+.contact-ways a.is-navy {
+  color: #0b2f6b;
+}
+.contact-ways i.is-cyan {
+  background: #e0f6fd;
+  color: #0a8fb8;
+}
+.contact-ways a.is-cyan {
+  color: #0a8fb8;
+}
+
+/* Form and side column */
+.contact-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.contact .contact-form,
+.contact-card,
+.contact .contact-faq {
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000000f;
+}
+.contact .contact-form h2,
+.contact-card h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #1f2430;
+}
+.contact .contact-eyebrow {
+  color: #0d6fd1;
+}
+.contact-aside {
+  display: grid;
+  gap: 20px;
+}
+.contact-shortcuts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.contact-shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  color: #1f2430;
+  transition: background 0.2s;
+}
+.contact-shortcuts a:hover {
+  background: #f3f6fa;
+}
+.contact-shortcuts a > svg:first-child {
+  flex: none;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: 10px;
+  background: #e8f4fd;
+  color: #0d6fd1;
+}
+.contact-shortcuts a > svg:last-child {
+  flex: none;
+  margin-left: auto;
+  color: #8a94a6;
+}
+.contact-shortcuts span {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: #5b6472;
+}
+.contact-shortcuts strong {
+  font-size: 15px;
+  color: #1f2430;
+}
+.contact-note p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #5b6472;
+}
+.contact .contact-faq {
+  margin: 0;
+}
+
+/* Inside "Mi cuenta" the page sits in the account column: a calmer hero. */
+.contact.is-account {
+  background: none;
+}
+.contact.is-account .contact-top {
+  border-radius: 14px;
+}
+.contact.is-account .contact-top .container,
+.contact.is-account .contact-body {
+  width: auto;
+  padding-inline: 28px;
+}
+.contact.is-account .contact-body {
+  padding-inline: 0;
+}
+
+@media (max-width: 1000px) {
+  .contact-ways {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contact-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .contact-top h1 {
+    font-size: 32px;
+  }
+  .contact-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contact .contact-form,
+  .contact-card,
+  .contact .contact-faq {
+    padding: 20px;
+  }
+}

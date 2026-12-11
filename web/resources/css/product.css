@@ -329,66 +329,6 @@
 .product-delivery-preview a {
   text-decoration: underline;
 }
-.product-comparison {
-  padding: 16px;
-  margin-bottom: 24px;
-  border: 1px solid var(--store-line, #dbe3ee);
-  border-radius: 10px;
-}
-.product-comparison summary {
-  cursor: pointer;
-  color: var(--store-brand);
-  font-weight: 600;
-  padding-block: 8px;
-}
-.product-comparison .field {
-  margin-block: 16px;
-}
-.product-comparison table {
-  width: 100%;
-  table-layout: fixed;
-}
-.product-comparison th,
-.product-comparison td {
-  width: auto;
-  overflow-wrap: anywhere;
-}
-.product-comparison caption {
-  padding-block: 12px;
-  text-align: left;
-  font-size: 13px;
-}
-@media (max-width: 480px) {
-  .product-comparison .product-specifications thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-  .product-comparison .product-specifications,
-  .product-comparison .product-specifications tbody {
-    display: block;
-  }
-  .product-comparison .product-specifications tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-bottom: 12px;
-    border: 1px solid #dbe3ee;
-    border-radius: 8px;
-  }
-  .product-comparison .product-specifications th {
-    grid-column: 1 / -1;
-  }
-  .product-comparison .product-specifications td::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 6px;
-    font-size: 11px;
-    color: #526477;
-  }
-}
-
 /* Buy box: "Comprar ahora" first and strongest, "Agregar al carrito" soft below it. */
 .product-buy-actions {
   display: flex;
@@ -424,5 +364,125 @@
   }
   .product-quick-buy .flow-button.is-soft svg + * {
     display: none;
+  }
+}
+
+/* Product page top line: back, the category trail and share. */
+.product-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.product-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.product-trail a,
+.product-back,
+.product-share {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3483fa;
+  font: inherit;
+  cursor: pointer;
+}
+.product-trail a:hover,
+.product-back:hover,
+.product-share:hover {
+  text-decoration: underline;
+}
+.product-trail svg {
+  color: #8a94a6;
+}
+.product-trail-sep {
+  margin: 0 4px;
+  color: #c4c9d1;
+}
+
+/* "Características del producto": general data and specifications side by side. */
+.product-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 48px;
+  align-items: start;
+}
+.product-features h3,
+.product-about h3 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.product-features .product-specifications {
+  margin-bottom: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #e6e6e6;
+}
+.product-features .product-specifications th,
+.product-features .product-specifications td {
+  border-bottom: 0;
+}
+.product-features .product-specifications th {
+  width: 45%;
+  color: #1f2430;
+}
+.product-features .product-specifications tr:nth-child(odd) {
+  background: #ebebeb;
+}
+.product-features .product-specifications tr:nth-child(even) {
+  background: #fff;
+}
+.product-about {
+  margin-top: 28px;
+}
+.product-about p {
+  margin: 0;
+  max-width: 760px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .product-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Gray page like the reference: the sections sit on it as white cards. */
+.product-view {
+  background: #ededed;
+}
+.product-view .product-hero,
+.product-view .page-section {
+  background: transparent;
+}
+.product-view .product-hero > .container {
+  padding-bottom: 16px;
+}
+.product-view .page-section {
+  padding: 0 0 16px;
+}
+.product-view .page-section > .container {
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+}
+@media (max-width: 720px) {
+  .product-view .page-section > .container {
+    padding: 18px 16px;
+  }
+}
+/* The gray reaches the footer (no light strip between them). */
+main:has(> .product-view) + .store-footer {
+  margin-top: 0;
+}
+@media (min-width: 701px) {
+  .product-view {
+    padding-bottom: 48px;
   }
 }

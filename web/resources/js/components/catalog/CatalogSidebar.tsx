@@ -1,56 +1,56 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
 import filterIcon from '../../../images/catalog/filter.svg';
-import {
-  catalogParams,
-  normalize,
-  type CatalogFilters,
-  type CatalogGroup,
-} from '../../lib/catalog';
-import { ArrowRightIcon, CloseIcon, HeadsetIcon, SearchIcon } from '../icons';
+import { catalogParams, type CatalogFilters, type CatalogGroup } from '../../lib/catalog';
+import { CloseIcon } from '../icons';
 import '../../../css/products.css';
-import { useAccountPath } from '../../hooks/useAccountPath';
 
 type Change = (changes: Record<string, string>, replace?: boolean) => void;
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="side-block" open>
-      <summary>{title}</summary>
+    <section className="side-block">
+      <h3>{title}</h3>
       {children}
-    </details>
+    </section>
   );
 }
 
+/** A filter value as plain text; the chosen one shows a ✕ to remove it. */
 function Option({
   label,
   checked,
   onChange,
-  strong,
 }: {
-  label: ReactNode;
+  label: string;
   checked: boolean;
   onChange: () => void;
-  strong?: boolean;
 }) {
   return (
-    <label className={`side-option${checked ? ' is-checked' : ''}${strong ? ' is-strong' : ''}`}>
-      <input type="checkbox" checked={checked} onChange={onChange} />
+    <button
+      type="button"
+      className={`side-option${checked ? ' is-checked' : ''}`}
+      aria-pressed={checked}
+      aria-label={checked ? `Quitar filtro ${label}` : undefined}
+      onClick={onChange}
+    >
       <span>{label}</span>
-    </label>
+      {checked && <i aria-hidden="true">✕</i>}
+    </button>
   );
 }
 
 /**
- * Filter panel of Figma "Client / Productos": categories, brands with their own search and
- * availability, plus the corporate desk banner.
+ * Filter panel of the catalog: brands with their own search and, when the products have one,
+ * their model. The category is chosen from the "Categorías" menu of the header.
  * On small screens it is a full-screen panel that `open` shows and `onClose` hides.
  */
 export function CatalogSidebar({
   filters,
   categories,
   brands,
+  models,
+  intro,
   results,
   open,
   onChange,
@@ -58,19 +58,25 @@ export function CatalogSidebar({
   onClose,
 }: {
   filters: CatalogFilters;
+  /** Categories to filter by in "Catálogo general"; empty in a category page. */
   categories: CatalogGroup[];
   brands: CatalogGroup[];
+  /**
+   * Top of the panel in a category view: where it is, its title and the chosen filters as
+   * chips. The chosen brand and model then show only as chips, not again in their lists.
+   */
+  intro?: ReactNode;
+  /** Models read from the specifications; the block shows only when some product has one. */
+  models: CatalogGroup[];
   results: number;
   open: boolean;
   onChange: Change;
   onClear: () => void;
   onClose: () => void;
 }) {
-  const [brandQuery, setBrandQuery] = useState('');
-  const accountPath = useAccountPath();
-  const shownBrands = brands.filter((brand) =>
-    normalize(brand.name).includes(normalize(brandQuery)),
-  );
+  // Once a brand or model is chosen only that one shows (with its ✕), as marketplaces do.
+  const shownBrands = filters.brand ? [{ name: filters.brand, count: 0 }] : brands;
+  const shownModels = filters.model ? [{ name: filters.model, count: 0 }] : models;
 
   const panel = (
     <aside
@@ -79,6 +85,7 @@ export function CatalogSidebar({
       aria-label="Filtros del catálogo"
     >
       <div className="side-card">
+        {intro}
         <div className="side-head">
           <h2>
             <img src={filterIcon} alt="" /> Filtros
@@ -95,38 +102,33 @@ export function CatalogSidebar({
             <CloseIcon />
           </button>
         </div>
-        <Block title="Categorías">
-          <Option
-            label="Todos"
-            checked={!filters.category}
-            strong
-            onChange={() => onChange({ [catalogParams.category]: '' })}
-          />
-          {categories.map((category) => (
-            <Option
-              key={category.name}
-              label={category.name}
-              checked={filters.category === category.name}
-              onChange={() =>
-                onChange({
-                  [catalogParams.category]: filters.category === category.name ? '' : category.name,
-                })
-              }
-            />
-          ))}
-        </Block>
-        {(brands.length > 0 || filters.brand) && (
+        {(categories.length > 0 || (!intro && filters.category)) && (
+          <Block title="Categoría">
+            <div className="side-scroll">
+              {(filters.category ? [{ name: filters.category, count: 0 }] : categories).map(
+                (category) => (
+                  <Option
+                    key={category.name}
+                    label={category.name}
+                    checked={filters.category === category.name}
+                    onChange={() =>
+                      onChange(
+                        filters.category === category.name
+                          ? { [catalogParams.category]: '', [catalogParams.view]: '' }
+                          : {
+                              [catalogParams.category]: category.name,
+                              [catalogParams.view]: 'general',
+                            },
+                      )
+                    }
+                  />
+                ),
+              )}
+            </div>
+          </Block>
+        )}
+        {!(intro && filters.brand) && (brands.length > 0 || filters.brand) && (
           <Block title="Marca">
-            <label className="side-search">
-              <SearchIcon size={14} />
-              <span className="visually-hidden">Buscar marca</span>
-              <input
-                type="search"
-                placeholder="Buscar marca..."
-                value={brandQuery}
-                onChange={(event) => setBrandQuery(event.target.value)}
-              />
-            </label>
             <div className="side-scroll">
               {shownBrands.map((brand) => (
                 <Option
@@ -143,16 +145,24 @@ export function CatalogSidebar({
             </div>
           </Block>
         )}
-      </div>
-      <div className="side-desk">
-        <p>
-          <HeadsetIcon size={14} /> MESA CORPORATIVA
-        </p>
-        <h2>¿Compras por volumen?</h2>
-        <span>Consulta disponibilidad y condiciones para las compras de tu empresa.</span>
-        <Link to={accountPath('/contacto')}>
-          Cotizar con Asesor <ArrowRightIcon size={14} />
-        </Link>
+        {!(intro && filters.model) && (models.length > 0 || filters.model) && (
+          <Block title="Modelo">
+            <div className="side-scroll">
+              {shownModels.map((model) => (
+                <Option
+                  key={model.name}
+                  label={model.name}
+                  checked={filters.model === model.name}
+                  onChange={() =>
+                    onChange({
+                      [catalogParams.model]: filters.model === model.name ? '' : model.name,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </Block>
+        )}
       </div>
       <div className="side-apply">
         <button type="button" onClick={onClose}>

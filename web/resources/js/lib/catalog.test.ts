@@ -6,6 +6,7 @@ import {
   filterProducts,
   catalogSearchQuery,
   groupProducts,
+  productModel,
   pageNumbers,
   paginate,
   pickFeatured,
@@ -78,6 +79,7 @@ describe('catalog filters', () => {
       query: '',
       category: '',
       brand: '',
+      model: '',
       onlyAvailable: false,
       minPrice: null,
       maxPrice: null,
@@ -224,5 +226,23 @@ describe('store visibility', () => {
     expect(inStore({ active: true, stock: 3 })).toBe(true);
     expect(inStore({ active: true, stock: 0 })).toBe(false);
     expect(inStore({ active: false, stock: 5 })).toBe(false);
+  });
+});
+
+describe('productModel', () => {
+  const withSpecs = (specifications: string) =>
+    ({ id: 'x', name: 'X', sku: 'X', price: 1, stock: 1, specifications }) as Product;
+  it('reads the "Modelo" line of the specifications and filters and groups by it', () => {
+    const a = withSpecs('Resolución: 4 MP\nModelo: DS-2CD1143');
+    const b = withSpecs('modelo:  TC70 ');
+    const c = withSpecs('Lente: 2.8 mm');
+    expect(productModel(a)).toBe('DS-2CD1143');
+    expect(productModel(b)).toBe('TC70');
+    expect(productModel(c)).toBeNull();
+    expect(groupProducts([a, b, c], 'model').map(({ name }) => name)).toEqual([
+      'DS-2CD1143',
+      'TC70',
+    ]);
+    expect(filterProducts([a, b, c], { ...base, model: 'TC70' })).toEqual([b]);
   });
 });

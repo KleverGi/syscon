@@ -49,7 +49,8 @@ export function CategoryMenu() {
   const hide = () => {
     closeTimer.current = window.setTimeout(() => setOpen(false), 180);
   };
-  const current = families[Math.min(active, families.length - 1)];
+  // -1: "Catálogo general" is under the pointer, so no family's categories are shown.
+  const current = active < 0 ? undefined : families[Math.min(active, families.length - 1)];
 
   return (
     <div className="category-menu" ref={root} onMouseEnter={show} onMouseLeave={hide}>
@@ -69,6 +70,11 @@ export function CategoryMenu() {
       {open && (
         <div id="category-menu-panel" className="category-menu-panel">
           <ul className="category-menu-families">
+            <li className="category-menu-all">
+              <Link to="/catalogo" onMouseEnter={() => setActive(-1)}>
+                Catálogo general
+              </Link>
+            </li>
             {families.map((family, index) => (
               <li key={family.name}>
                 <button

@@ -51,7 +51,6 @@ export function Brand({ clear = false }: { clear?: boolean }) {
 }
 
 const mainLinks = [
-  { to: '/catalogo', label: 'Productos' },
   { to: '/categorias', label: 'Categorías' },
   { to: '/nosotros', label: 'Nosotros' },
   { to: '/contacto', label: 'Contacto' },
@@ -95,21 +94,7 @@ export function Header() {
           <div className="container store-mainbar-row">
             <Brand clear />
             <SearchBox />
-            <div className="store-actions">
-              <nav className="store-account" aria-label="Cuenta">
-                {user ? (
-                  <>
-                    <AccountMenu user={user} onSignOut={() => void signOut()} />
-                    {shopper && <Link to="/cuenta/pedidos">Mis compras</Link>}
-                  </>
-                ) : (
-                  <>
-                    <Link to="/registro">Crea tu cuenta</Link>
-                    <Link to="/ingresar">Ingresa</Link>
-                    <Link to="/cuenta/pedidos">Mis compras</Link>
-                  </>
-                )}
-              </nav>
+            <div className="store-actions store-actions-compact">
               {shopper && (
                 <Link
                   to="/carrito"
@@ -165,11 +150,50 @@ export function Header() {
                 ),
               )}
             </nav>
+            <div className="store-actions store-actions-full">
+              <nav className="store-account" aria-label="Cuenta">
+                {user ? (
+                  <>
+                    <AccountMenu user={user} onSignOut={() => void signOut()} />
+                    {shopper && <Link to="/cuenta/pedidos">Mis compras</Link>}
+                  </>
+                ) : (
+                  <>
+                    <Link to="/registro">Crea tu cuenta</Link>
+                    <Link to="/ingresar">Ingresa</Link>
+                    <Link to="/cuenta/pedidos">Mis compras</Link>
+                  </>
+                )}
+              </nav>
+              {shopper && (
+                <Link
+                  to="/carrito"
+                  className="store-cart"
+                  aria-label={
+                    count
+                      ? `Carrito con ${count} ${count === 1 ? 'producto' : 'productos'}`
+                      : 'Carrito'
+                  }
+                >
+                  <span className="store-cart-icon">
+                    <img src={cartIcon} alt="" />
+                    {count > 0 && <span className="store-badge">{count}</span>}
+                  </span>
+                  {count > 0 && (
+                    <span className="store-cart-text">
+                      <small>Carrito</small>
+                      <strong>{money(cartTotal(cart))}</strong>
+                    </span>
+                  )}
+                </Link>
+              )}
+            </div>
           </div>
         </div>
         <div id="store-menu" className="store-menu" hidden={!open}>
           <nav className="container" aria-label="Menú">
             <div className="store-menu-main">
+              <NavLink to="/catalogo">Catálogo general</NavLink>
               {mainLinks.map((link) => (
                 <NavLink key={link.to} to={link.to}>
                   {link.label}

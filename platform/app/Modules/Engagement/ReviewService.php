@@ -59,7 +59,8 @@ class ReviewService
             'count' => $count,
             'distribution' => $distribution,
             'reviews' => $this->query()->where('product_reviews.product_id', $productId)->where('product_reviews.hidden', false)
-                ->orderByDesc('product_reviews.created_at')->limit(50)->get()
+                // Best rated first (newest among equals), so the page opens with the top reviews.
+                ->orderByDesc('product_reviews.rating')->orderByDesc('product_reviews.created_at')->limit(50)->get()
                 ->map(fn ($r) => ['id' => $r->id, 'rating' => (int) $r->rating, 'comment' => $r->comment,
                     'author' => Products::author($r->customer_first_name), 'createdAt' => OrderService::iso($r->created_at),
                     'edited' => OrderService::iso($r->updated_at) !== OrderService::iso($r->created_at)])

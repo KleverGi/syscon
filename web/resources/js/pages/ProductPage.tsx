@@ -4,14 +4,11 @@ import { api } from '../services/api';
 import { isSuperadmin } from '../lib/auth';
 import { money, useShop } from '../state';
 import { useConfirmAdd } from '../components/cart/AddToCartDialog';
-import { InfoRows } from '../components/cart/OrderSummary';
 import { PageSection } from '../components/layout/PageHero';
 import { QuantityStepper } from '../components/shared/QuantityStepper';
 import { ProductShowcase } from '../components/product/ProductShowcase';
-import { ProductComparison } from '../components/product/ProductComparison';
-import { ProductQuestions } from '../components/product/ProductQuestions';
 import { ProductReviews } from '../components/product/ProductReviews';
-import { CartIcon, HeadsetIcon } from '../components/icons';
+import { CartIcon, ChevronRightIcon, HeadsetIcon } from '../components/icons';
 import {
   lengthVariants,
   relatedProducts,
@@ -32,6 +29,7 @@ export function ProductPage() {
   const [quantity, setQuantity] = useState(1);
   const buyRef = useRef<HTMLDivElement>(null);
   const [showQuickBuy, setShowQuickBuy] = useState(false);
+  const [shared, setShared] = useState(false);
 
   useEffect(() => {
     setQuantity(1);
@@ -48,6 +46,16 @@ export function ProductPage() {
     () => (data && catalog.data ? relatedProducts(data, catalog.data) : []),
     [data, catalog.data],
   );
+  // Products from other categories, so the customer keeps browsing past the related ones.
+  const others = useMemo(() => {
+    if (!data || !catalog.data) return [];
+    const shown = new Set([data.id, ...related.map(({ id }) => id)]);
+    return catalog.data
+      .filter(
+        (other) => !shown.has(other.id) && other.stock > 0 && other.category !== data.category,
+      )
+      .slice(0, 4);
+  }, [data, catalog.data, related]);
 
   const lengths = useMemo(
     () => (data && catalog.data ? lengthVariants(data, catalog.data) : []),
@@ -125,6 +133,20 @@ export function ProductPage() {
   };
   // Straight to payment with the chosen quantity; checkout asks to sign in first if needed.
   // Pays only this product and quantity; whatever is in the cart stays there for later.
+  // Shares the product page (phones open their share sheet; elsewhere the link is copied).
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: data.name, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        setTimeout(() => setShared(false), 2000);
+      }
+    } catch {
+      // The customer closed the share sheet: nothing to do.
+    }
+  };
   const buyNow = () =>
     navigate('/checkout', { state: { buyNow: { product: data, quantity: units } } });
 
@@ -132,20 +154,32 @@ export function ProductPage() {
     <div className="product-view">
       <section className="product-hero">
         <div className="container">
-          <nav className="breadcrumb" aria-label="Ruta de navegación">
-            <Link to="/">Inicio</Link> <span aria-hidden="true">/</span>{' '}
-            <Link to="/catalogo">Productos</Link>
-            {data.category && (
-              <>
-                {' '}
-                <span aria-hidden="true">/</span>{' '}
-                <Link to={`/catalogo?categoria=${encodeURIComponent(data.category)}`}>
-                  {data.category}
-                </Link>
-              </>
-            )}{' '}
-            <span aria-hidden="true">/</span> <span aria-current="page">{data.name}</span>
-          </nav>
+          <div className="product-topbar">
+            <nav className="product-trail" aria-label="Ruta de navegación">
+              <button
+                type="button"
+                className="product-back"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalogo'))}
+              >
+                Volver
+              </button>
+              <span className="product-trail-sep" aria-hidden="true">
+                |
+              </span>
+              <Link to="/categorias">Categorías</Link>
+              {data.category && (
+                <>
+                  <ChevronRightIcon size={14} />
+                  <Link to={`/catalogo?categoria=${encodeURIComponent(data.category)}`}>
+                    {data.category}
+                  </Link>
+                </>
+              )}
+            </nav>
+            <button type="button" className="product-share" onClick={share}>
+              {shared ? 'Enlace copiado' : 'Compartir'}
+            </button>
+          </div>
           <ProductShowcase
             product={data}
             moreInfoHref="#product-information"
@@ -245,55 +279,70 @@ export function ProductPage() {
           />
         </div>
       </section>
-      <PageSection id="product-information" title="Información del producto">
-        {specifications.length > 0 && (
-          <section aria-label="Características técnicas">
-            <h3>Características técnicas</h3>
+      <PageSection id="product-information" title="Características del producto">
+        <div className="product-features">
+          <section aria-labelledby="features-general">
+            <h3 id="features-general">Características generales</h3>
             <table className="product-specifications">
-              <caption className="visually-hidden">Características técnicas de {data.name}</caption>
               <tbody>
-                {specifications.map(({ label, value, text }, index) =>
-                  label ? (
-                    <tr key={index}>
-                      <th scope="row">{label}</th>
-                      <td>{value}</td>
-                    </tr>
-                  ) : (
-                    <tr key={index}>
-                      <td colSpan={2}>{text}</td>
-                    </tr>
-                  ),
-                )}
+                <tr>
+                  <th scope="row">Marca</th>
+                  <td>{data.brand || '—'}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Categoría</th>
+                  <td>{data.category || '—'}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Código (SKU)</th>
+                  <td>{data.sku}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Condición</th>
+                  <td>Nuevo</td>
+                </tr>
               </tbody>
             </table>
           </section>
+          <section aria-labelledby="features-specs">
+            <h3 id="features-specs">Especificaciones</h3>
+            {specifications.length > 0 ? (
+              <table className="product-specifications">
+                <caption className="visually-hidden">
+                  Características técnicas de {data.name}
+                </caption>
+                <tbody>
+                  {specifications.map(({ label, value, text }, index) =>
+                    label ? (
+                      <tr key={index}>
+                        <th scope="row">{label}</th>
+                        <td>{value}</td>
+                      </tr>
+                    ) : (
+                      <tr key={index}>
+                        <td colSpan={2}>{text}</td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              <p className="product-information-empty">
+                Las características técnicas todavía no están publicadas.{' '}
+                <Link to={inquiryUrl}>Consulta con nuestro equipo antes de comprar.</Link>
+              </p>
+            )}
+          </section>
+        </div>
+        {data.description?.trim() && specifications.length > 0 && (
+          <section className="product-about" aria-labelledby="product-about">
+            <h3 id="product-about">Descripción</h3>
+            <p>{data.description}</p>
+          </section>
         )}
-        {!specifications.length && (
-          <p className="product-information-empty">
-            Las características técnicas todavía no están publicadas.{' '}
-            <Link to={inquiryUrl}>Consulta con nuestro equipo antes de comprar.</Link>
-          </p>
-        )}
-        <InfoRows
-          rows={[
-            { label: 'Marca', value: data.brand || '—' },
-            { label: 'Categoría', value: data.category || '—' },
-            { label: 'SKU', value: data.sku },
-          ]}
-        />
-        <p className="flow-note">
-          El precio queda fijo al confirmar tu compra; el stock se asegura cuando pagas.
-        </p>
       </PageSection>
-      {!plan && (
-        <>
-          <ProductReviews productId={data.id} />
-          <ProductQuestions productId={data.id} />
-        </>
-      )}
       {related.length > 0 && (
-        <PageSection title={data.category ? `Más en ${data.category}` : `Más de ${data.brand}`}>
-          <ProductComparison product={data} alternatives={related} />
+        <PageSection title="Productos relacionados">
           <div className="featured-grid">
             {related.map((product) => (
               <ProductCard key={product.id} product={product} />
@@ -301,6 +350,16 @@ export function ProductPage() {
           </div>
         </PageSection>
       )}
+      {others.length > 0 && (
+        <PageSection title="Otros productos que te pueden interesar">
+          <div className="featured-grid">
+            {others.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </PageSection>
+      )}
+      {!plan && <ProductReviews productId={data.id} />}
       {showQuickBuy && !plan && remaining > 0 && !isSuperadmin(user) && (
         <aside className="product-quick-buy" aria-label="Compra rápida">
           <span>

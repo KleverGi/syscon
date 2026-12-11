@@ -19,7 +19,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
             <th>Producto</th>
             <th>Compra</th>
             <th>Fecha</th>
-            <th>Ítems</th>
+            <th>Cantidad</th>
             <th>Monto total</th>
             <th>Estado</th>
             <th>Comprobante</th>
@@ -43,12 +43,6 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                       </span>
                       <span>
                         <strong>{order.details[0].name}</strong>
-                        {order.details.length > 1 && (
-                          <small>
-                            y {order.details.length - 1}{' '}
-                            {order.details.length === 2 ? 'producto más' : 'productos más'}
-                          </small>
-                        )}
                       </span>
                     </Link>
                   )}
@@ -76,21 +70,13 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                 <td>
                   {order.receipt ? (
                     <span className="portal-receipt">
-                      <small>{order.receipt.serialNumber}</small>
                       <a
                         href={invoiceFileUrl(order.receipt.id, 'pdf', order.id)}
                         target="_blank"
                         rel="noopener"
-                        title="Abrir el comprobante en otra pestaña"
+                        title={`Ver ${order.receipt.serialNumber} en otra pestaña`}
                       >
                         Ver
-                      </a>
-                      <a
-                        href={invoiceFileUrl(order.receipt.id, 'pdf', order.id)}
-                        download={`${order.receipt.serialNumber}.pdf`}
-                        title="Descargar el comprobante en PDF"
-                      >
-                        Descargar PDF
                       </a>
                     </span>
                   ) : (

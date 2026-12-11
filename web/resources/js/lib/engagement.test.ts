@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, formatAverage, groupByDay, sharePercent } from './engagement';
+import { dayLabel, formatAverage, groupByDay, sharePercent, timeAgo } from './engagement';
 import type { HistoryEntry, Product } from '../types';
 
 const product = (id: string) => ({ id }) as Product;
@@ -40,5 +40,16 @@ describe('review figures', () => {
   it('turns counts into bar percentages without dividing by zero', () => {
     expect(sharePercent(1, 3)).toBe(33);
     expect(sharePercent(0, 0)).toBe(0);
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date('2026-12-11T12:00:00Z');
+  it('says how long ago a review was written', () => {
+    expect(timeAgo('2026-12-11T08:00:00Z', now)).toBe('Hoy');
+    expect(timeAgo('2026-12-10T08:00:00Z', now)).toBe('Hace 1 día');
+    expect(timeAgo('2026-11-20T12:00:00Z', now)).toBe('Hace 3 semanas');
+    expect(timeAgo('2026-10-01T12:00:00Z', now)).toBe('Hace 2 meses');
+    expect(timeAgo('2025-12-01T12:00:00Z', now)).toBe('Hace 1 año');
   });
 });

@@ -2208,3 +2208,422 @@ img.is-reference-photo {
 .store-header .store-search button:hover img {
   opacity: 1;
 }
+
+/* Second row: the pickup place under the logo and the main links starting under the search box. */
+.store-header .store-navbar-row {
+  justify-content: flex-start;
+  gap: var(--store-bar-gap, 28px);
+}
+.store-header .store-pickup {
+  flex: none;
+  width: var(--store-brand-width, 200px);
+}
+/* "Catálogo general": the whole catalog with every filter, above the families. */
+.category-menu-families .category-menu-all {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ffffff26;
+}
+.category-menu-families .category-menu-all a {
+  font-weight: 700;
+}
+
+/* Account, "Mis compras" and the cart on the lower row, at the right; the phone keeps the
+   cart and the menu button on the top row (the lower row is hidden there). */
+.store-header .store-actions-full {
+  margin-left: auto;
+}
+.store-header .store-actions-compact {
+  display: none;
+}
+@media (max-width: 900px) {
+  .store-header .store-actions-compact {
+    display: flex;
+  }
+}
+/* The search box starts right after the logo, above the main links. */
+.store-header .store-mainbar-row {
+  justify-content: flex-start;
+}
+@media (max-width: 900px) {
+  .store-header .store-actions-compact {
+    margin-left: auto;
+  }
+}
+
+/* Catalog redesign: gray page (#ededed) with white cards, cleaner product tiles and a
+   results bar with the sort control. */
+.catalog-shell {
+  background: #ededed;
+}
+main:has(> .catalog-shell) + .store-footer {
+  margin-top: 0;
+}
+.catalog-shell .catalog-page {
+  padding: 18px 0 56px;
+}
+.catalog-shell .catalog-crumb {
+  font-weight: 500;
+  color: #5b6472;
+}
+.catalog-shell .catalog-crumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #0d6fd1;
+}
+.catalog-shell .catalog-crumb a:hover {
+  text-decoration: underline;
+}
+.catalog-shell .catalog-crumb > span[aria-current] {
+  color: #1f2430;
+  font-weight: 600;
+}
+.catalog-shell .catalog-head {
+  padding: 10px 0 14px;
+}
+.catalog-shell .catalog-head h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #1f2430;
+}
+.catalog-shell .catalog-head p {
+  color: #5b6472;
+}
+.catalog-shell .catalog-related {
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000000f;
+}
+.catalog-shell .catalog-related a {
+  color: #0d6fd1;
+}
+.catalog-shell .catalog-body {
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 20px;
+}
+.catalog-shell .side-card {
+  border-radius: 10px;
+  box-shadow: 0 1px 2px #0000000f;
+}
+
+/* Results bar: only the Filters button of phones. */
+.catalog-shell .catalog-bar {
+  padding: 10px 14px;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px #0000000f;
+}
+/* Product tiles */
+.catalog-shell .catalog-cards {
+  gap: 16px;
+}
+.catalog-shell .catalog-card {
+  gap: 6px;
+  padding: 0 0 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000000f;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.catalog-shell .catalog-card:hover {
+  box-shadow: 0 10px 26px #00265d1f;
+  transform: translateY(-2px);
+}
+.catalog-shell .catalog-card > :not(.catalog-card-media) {
+  margin-inline: 16px;
+}
+.catalog-shell .catalog-card-media {
+  height: 210px;
+  border-radius: 0;
+  background: #fff;
+  border-bottom: 1px solid #f0f1f3;
+}
+.catalog-shell .catalog-card-meta {
+  padding-top: 12px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0d6fd1;
+}
+.catalog-shell .catalog-card-meta code {
+  display: none;
+}
+.catalog-shell .catalog-card-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  color: #1f2430;
+}
+.catalog-shell .catalog-card-foot {
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 0;
+}
+.catalog-shell .catalog-card-price {
+  order: -1;
+  font-size: 24px;
+  font-weight: 500;
+  color: #1f2430;
+}
+.catalog-shell .catalog-card-stock {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #00a650;
+}
+.catalog-shell .catalog-card-stock i {
+  background: #00a650;
+}
+.catalog-shell .catalog-card-stock.is-out {
+  color: #6b7380;
+}
+.catalog-shell .catalog-card-actions {
+  padding-top: 8px;
+}
+
+/* Help and pager as white cards on the gray page. */
+.catalog-shell .catalog-pager {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000000f;
+}
+.catalog-shell .catalog-pager {
+  padding: 12px 16px;
+}
+@media (max-width: 860px) {
+  .catalog-shell .catalog-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Catalog card buttons: "Comprar ahora" is the main action, "Agregar" the soft one. */
+.catalog-card-buy {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--syscon-control-height);
+  border: 0;
+  border-radius: 8px;
+  background: #00265d;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.catalog-card-buy:hover:not(:disabled) {
+  background: #0d3b82;
+}
+.catalog-card-buy:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.catalog-page .catalog-card-buy + .catalog-card-add {
+  background: #e6f7fc;
+  color: #00265d;
+}
+.catalog-page .catalog-card-buy + .catalog-card-add img {
+  filter: brightness(0) saturate(100%) invert(11%) sepia(56%) saturate(3000%) hue-rotate(205deg);
+}
+.catalog-page .catalog-card-buy + .catalog-card-add:hover:not(:disabled) {
+  background: #d3effa;
+}
+
+/* Catalog filters as plain text on the gray page (no card, title or checkboxes). The panel
+   header stays only on phones, where it holds the close button. */
+@media (min-width: 861px) {
+  .catalog-shell .side-card {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .catalog-shell .side-head {
+    display: none;
+  }
+}
+.catalog-shell .side-block {
+  gap: 2px;
+  padding-bottom: 18px;
+  border-bottom: 0;
+}
+.catalog-shell .side-block h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2430;
+}
+.catalog-shell .side-option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  color: #3f4652;
+  text-align: left;
+  cursor: pointer;
+}
+.catalog-shell .side-option span {
+  flex: none;
+  display: inline;
+}
+.catalog-shell .side-option:hover span {
+  color: #0d6fd1;
+}
+.catalog-shell .side-option small {
+  padding: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: #8a94a6;
+}
+.catalog-shell .side-option.is-checked span {
+  font-weight: 700;
+  color: #1f2430;
+}
+.catalog-shell .side-option i {
+  font-style: normal;
+  font-size: 12px;
+  color: #8a94a6;
+}
+.catalog-shell .side-option.is-checked:hover i {
+  color: #b4473a;
+}
+.catalog-shell .side-search {
+  margin-bottom: 6px;
+  background: #fff;
+}
+.catalog-shell .side-scroll {
+  max-height: 320px;
+}
+
+/* Category page (chosen from the "Categorías" menu): title and chosen filters in the side
+   column, sort above a 4-column grid. */
+.catalog-shell.is-category .catalog-page {
+  padding-top: 22px;
+}
+.catalog-shell.is-category .catalog-body {
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 0;
+}
+.side-intro {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.side-intro-family {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #5b6472;
+}
+.side-intro h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1f2430;
+  overflow-wrap: anywhere;
+}
+.side-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.side-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000001a;
+  font: inherit;
+  font-size: 14px;
+  color: #1f2430;
+  cursor: pointer;
+}
+.side-chips button span {
+  font-size: 12px;
+  color: #8a94a6;
+}
+.side-chips button:hover span {
+  color: #b4473a;
+}
+.catalog-sort-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2430;
+}
+.catalog-sort-line select {
+  padding: 2px 20px 2px 4px;
+  border: 0;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%230d6fd1' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 4px center;
+  font: inherit;
+  font-weight: 400;
+  color: #1f2430;
+  appearance: none;
+  cursor: pointer;
+}
+.catalog-shell.is-category .catalog-main {
+  gap: 14px;
+}
+.catalog-shell.is-category .catalog-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.catalog-shell.is-category .catalog-card-media {
+  height: 190px;
+}
+.catalog-shell.is-category .catalog-card > :not(.catalog-card-media) {
+  margin-inline: 14px;
+}
+.catalog-shell.is-category .catalog-card-actions {
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 1180px) {
+  .catalog-shell.is-category .catalog-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .catalog-shell.is-category .catalog-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-shell.is-category .catalog-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .side-intro h1 {
+    font-size: 20px;
+  }
+}
+/* All brands visible, without an inner scroll. */
+.catalog-shell .side-scroll {
+  max-height: none;
+  overflow: visible;
+}
+.catalog-sort-line select {
+  field-sizing: content;
+}
