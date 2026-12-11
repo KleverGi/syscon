@@ -3531,35 +3531,36 @@ small.is-alert {
   color: #bcd0ea;
 }
 
-/* Side menu: white, like the store cards */
+/* Side menu: SYSCON blue, a shade darker than the top bar, so both frame the page */
 .bo-sidebar {
-  background: #fff;
-  border-right: 1px solid var(--bo-line);
-  scrollbar-color: #c9d1dc transparent;
+  background: linear-gradient(180deg, #163a6e 0%, #0f2d5a 100%);
+  border-right: 0;
+  scrollbar-color: #ffffff40 transparent;
 }
 .bo-nav-group > span {
-  color: #8a94a6;
+  color: #8fb0d8;
 }
 .bo-nav-group a {
-  color: #3d4656;
+  color: #e3ecf8;
 }
 .bo-nav-icon {
-  color: #7b8798;
+  color: #9ec3ec;
 }
 .bo-nav-group a:hover {
-  background: #f1f5fa;
-  color: #0b2f6b;
+  background: #ffffff14;
+  color: #fff;
 }
 .bo-nav-group a:hover .bo-nav-icon {
-  color: #0d6fd1;
+  color: #fff;
 }
 .bo-nav-group a.active {
-  background: #e8f4fd;
+  background: #29c4f0;
   color: #0b2f6b;
-  box-shadow: inset 3px 0 0 #29c4f0;
+  font-weight: 700;
+  box-shadow: none;
 }
 .bo-nav-group a.active .bo-nav-icon {
-  color: #0d6fd1;
+  color: #0b2f6b;
 }
 
 /* Page and cards */
