@@ -25,7 +25,7 @@ function Summary({ data }: { data: SalesSummary }) {
         <StatCard
           label="Ventas"
           value={money(Number(data.sales.total))}
-          hint={`${plural(data.sales.orders, 'pedido pagado', 'pedidos pagados')} · ticket ${money(Number(data.sales.averageTicket))}`}
+          hint={plural(data.sales.orders, 'venta pagada', 'ventas pagadas')}
         />
         <StatCard
           label="Op. gravada / IGV"
@@ -33,14 +33,14 @@ function Summary({ data }: { data: SalesSummary }) {
           hint={`IGV ${money(Number(data.sales.taxAmount))} · envíos ${money(Number(data.sales.deliveryTotal))}`}
         />
         <StatCard
-          label="Pagos pendientes (ahora)"
-          value={money(Number(data.pendingPayments.total))}
-          hint={`${plural(data.pendingPayments.orders, 'pedido', 'pedidos')} · ${data.pendingPayments.expiringIn24h} vencen en 24 h`}
+          label="Tienda web"
+          value={money(Number(data.sales.byChannel.WEB.total))}
+          hint={plural(data.sales.byChannel.WEB.orders, 'compra pagada', 'compras pagadas')}
         />
         <StatCard
-          label="En pedidos sin pagar (ahora)"
-          value={`${data.reservations.units} u.`}
-          hint={`${data.reservations.products} productos · ${money(Number(data.reservations.value))}`}
+          label="Venta en local"
+          value={money(Number(data.sales.byChannel.STORE.total))}
+          hint={plural(data.sales.byChannel.STORE.orders, 'venta', 'ventas')}
         />
       </div>
 
@@ -303,7 +303,7 @@ export function SalesReport() {
     <>
       <PageHeader
         title="Ventas y conciliación"
-        description="Ventas por fecha de pago confirmado, pagos pendientes, comprobantes y reservas, con la conciliación entre pedido, pago y comprobante."
+        description="Ventas por fecha de pago confirmado, por canal y medio de pago, con sus comprobantes y la conciliación entre pedido, pago y comprobante."
         actions={
           <a
             className="button button-secondary"

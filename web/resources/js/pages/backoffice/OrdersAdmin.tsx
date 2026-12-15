@@ -48,7 +48,7 @@ export function OrdersAdmin() {
   const [params, setParams] = useSearchParams();
   const id = params.get('id') ?? '';
   const requestedView = params.get('vista') as View | null;
-  // A link with a status (e.g. the panel's "Pedidos por preparar") opens the full list.
+  // A link with only a status opens the full list.
   const view: View =
     requestedView && views.includes(requestedView)
       ? requestedView

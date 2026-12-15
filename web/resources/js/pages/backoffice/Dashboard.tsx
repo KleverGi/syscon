@@ -8,11 +8,10 @@ import {
   BoltIcon,
   BoxIcon,
   BuildingIcon,
-  CardIcon,
-  CartIcon,
   ChartIcon,
   ReceiptIcon,
   TagIcon,
+  TruckIcon,
 } from '../../components/icons';
 import { can, displayName, permissions, roleLabel } from '../../lib/auth';
 import { groupProducts } from '../../lib/catalog';
@@ -38,6 +37,7 @@ export function Dashboard() {
   const { user } = useShop();
   const { data, loading, error, reload } = useData(api.products);
   const outOfStock = data?.filter((product) => product.stock < 1) ?? [];
+  const inventory = can(user, permissions.catalogWrite) ? '/admin/existencias' : undefined;
   const now = new Date();
   const date = today.format(now);
 
@@ -59,10 +59,6 @@ export function Dashboard() {
   // Quick actions in the welcome banner, limited to what this account may do.
   const quick = [
     can(user, permissions.salesCreate) && { to: '/admin/venta-directa', label: 'Nueva venta' },
-    can(user, permissions.catalogWrite) && {
-      to: '/admin/productos?nuevo=1',
-      label: 'Registrar producto',
-    },
     can(user, permissions.reportsView) && { to: '/admin/reportes/ventas', label: 'Ver reportes' },
   ].filter((item): item is { to: string; label: string } => Boolean(item));
 
@@ -95,33 +91,33 @@ export function Dashboard() {
         </div>
       </section>
 
-      {(shortcuts.length > 0 ||
-        can(user, permissions.ordersManage) ||
-        can(user, permissions.paymentsConfirm)) && (
+      {(shortcuts.length > 0 || can(user, permissions.ordersManage)) && (
         <section className="bo-daily-tasks" aria-labelledby="daily-tasks-title">
           <h2 className="bo-section-title" id="daily-tasks-title">
             Atención diaria
           </h2>
           <div className="bo-shortcuts">
             {can(user, permissions.ordersManage) && (
-              <PendingTask
-                title="Pedidos por preparar"
-                to="/admin/pedidos?estado=PAID"
-                description="Pedidos pagados que esperan pasar a preparación."
-                icon={<CartIcon />}
-                tone="blue"
-                load={() => api.adminOrders({ status: 'PAID', page: 1 })}
-              />
-            )}
-            {can(user, permissions.paymentsConfirm) && (
-              <PendingTask
-                title="Pagos pendientes"
-                to="/admin/pagos?estado=PENDING"
-                description="Consulta el estado de los pagos y verifica los abonos manuales."
-                icon={<CardIcon />}
-                tone="amber"
-                load={() => api.adminPayments({ status: 'PENDING', page: 1 })}
-              />
+              <>
+                <PendingTask
+                  title="Productos por entregar"
+                  to="/admin/pedidos?vista=oficina&etapa=pendientes"
+                  description="Compras pagadas que el cliente recoge en la oficina con su código y DNI."
+                  icon={<BoxIcon />}
+                  tone="blue"
+                  load={() => api.adminOrders({ pickup: 'pending', page: 1 })}
+                />
+                <PendingTask
+                  title="Pedidos por preparar"
+                  to="/admin/pedidos?vista=envios&etapa=alistar"
+                  description="Envíos a provincia pagados que hay que alistar y despachar por agencia."
+                  icon={<TruckIcon />}
+                  tone="amber"
+                  load={() =>
+                    api.adminOrders({ delivery: 'AGENCY', status: 'PAID,PROCESSING', page: 1 })
+                  }
+                />
+              </>
             )}
             {shortcuts.map((item) => (
               <Link key={item.to} to={item.to} className="bo-shortcut tone-violet">
@@ -150,11 +146,6 @@ export function Dashboard() {
 
       <div className="bo-catalog-heading">
         <h2 className="bo-section-title">Catálogo</h2>
-        {can(user, permissions.catalogWrite) && (
-          <Link className="button button-secondary" to="/admin/productos?nuevo=1">
-            Registrar producto
-          </Link>
-        )}
       </div>
       {loading ? (
         <Loading />
@@ -169,6 +160,7 @@ export function Dashboard() {
                 icon={<BoxIcon />}
                 tone="blue"
                 value={data.length}
+                to={inventory}
               />
               <StatCard
                 label="Sin stock"
@@ -180,6 +172,7 @@ export function Dashboard() {
                     ? `${Math.round((outOfStock.length / data.length) * 100)}% del catálogo`
                     : undefined
                 }
+                to={inventory && `${inventory}?stock=sin-stock`}
               />
               <StatCard
                 label="Categorías"
@@ -194,32 +187,6 @@ export function Dashboard() {
                 value={groupProducts(data, 'brand').length}
               />
             </div>
-            {outOfStock.length > 0 && can(user, permissions.catalogWrite) && (
-              <section className="bo-card" aria-labelledby="out-of-stock-title">
-                <div className="checkout-card-head">
-                  <h2 id="out-of-stock-title">Productos sin stock</h2>
-                  <Link className="link-button" to="/admin/productos?stock=sin-stock">
-                    Ver todos
-                  </Link>
-                </div>
-                <ul className="bo-simple-list">
-                  {outOfStock.slice(0, 5).map((product) => (
-                    <li key={product.id}>
-                      <span>
-                        <strong>{product.name}</strong>
-                        <small>Código {product.sku}</small>
-                      </span>
-                      <Link
-                        className="link-button"
-                        to={`/admin/productos?editar=${encodeURIComponent(product.sku)}`}
-                      >
-                        Editar
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
             {can(user, permissions.reportsView) && (
               <Link to="/admin/reportes" className="bo-report-link">
                 <ChartIcon size={18} /> Ver el resumen completo del catálogo

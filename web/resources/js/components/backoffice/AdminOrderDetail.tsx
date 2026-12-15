@@ -202,7 +202,7 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
         <h3 className="flow-subtitle">Estado</h3>
         {data.status === 'PAYMENT_PENDING' && (
           <p className="notice">
-            El pedido pasa a “Pagado” cuando se confirma su pago manual en la sección Pagos.
+            El pedido pasa a “Pagado” en cuanto Mercado Pago confirma el pago.
             {data.expiresAt &&
               ` Si no se confirma antes del ${formatDateTime(data.expiresAt)}, vence y libera su stock.`}
           </p>

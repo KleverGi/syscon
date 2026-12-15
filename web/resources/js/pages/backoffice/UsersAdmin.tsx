@@ -236,7 +236,11 @@ const permissionGroups: {
         label: 'Pedidos y reclamaciones',
         hint: 'Preparar, enviar y entregar pedidos; Libro de Reclamaciones.',
       },
-      { value: 'payments:confirm', label: 'Pagos', hint: 'Verificar y confirmar pagos manuales.' },
+      {
+        value: 'payments:confirm',
+        label: 'Pagos',
+        hint: 'Consultar pagos, rechazos y devoluciones.',
+      },
       { value: 'cash:manage', label: 'Caja', hint: 'Abrir, registrar movimientos y cerrar caja.' },
       {
         value: 'invoices:submit',

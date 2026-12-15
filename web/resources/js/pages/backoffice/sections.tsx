@@ -135,7 +135,7 @@ export const sections: Section[] = [
   },
   {
     path: 'pagos',
-    description: 'Revisar pagos y confirmar abonos manuales después de verificarlos.',
+    description: 'Consultar los pagos de Mercado Pago y los cobros de las ventas en el local.',
     label: 'Pagos',
     group: 'Ventas',
     permission: permissions.paymentsConfirm,

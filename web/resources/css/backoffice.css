@@ -3816,3 +3816,231 @@ small.is-alert {
 .data-table td[data-label='Venta'] small {
   white-space: nowrap;
 }
+
+/* Panel: sales of today and of the week, split by tienda web and local. */
+.bo-sales-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.bo-sales-card {
+  --sales-web: #0ea5e9;
+  --sales-web-soft: #e0f2fe;
+  --sales-store: #8b5cf6;
+  --sales-store-soft: #ede9fe;
+  overflow: hidden;
+  border: 1px solid var(--bo-line);
+  border-radius: var(--bo-radius);
+  background: #fff;
+  box-shadow: var(--bo-shadow);
+}
+.bo-sales-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 100% 0%, #38bdf859 0, transparent 50%),
+    linear-gradient(120deg, #13305a 0%, #1e4f8f 60%, #2b6cb8 100%);
+}
+.bo-sales-card.is-week .bo-sales-head {
+  background:
+    radial-gradient(circle at 100% 0%, #a78bfa66 0, transparent 50%),
+    linear-gradient(120deg, #241a5c 0%, #3b2d8f 55%, #5b45c2 100%);
+}
+.bo-sales-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #fff;
+}
+.bo-sales-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #d6e4f7;
+}
+.bo-sales-head p::first-letter {
+  text-transform: uppercase;
+}
+.bo-sales-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.bo-sales-total span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+.bo-sales-card.is-week .bo-sales-total span {
+  color: #c4b5fd;
+}
+.bo-sales-total strong {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.bo-sales-total small {
+  font-size: 12px;
+  color: #d6e4f7;
+}
+.bo-sales-channels {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 22px 20px;
+  list-style: none;
+}
+.bo-sales-channels li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  --channel: var(--sales-web);
+  --channel-soft: var(--sales-web-soft);
+}
+.bo-sales-channels li.is-store {
+  --channel: var(--sales-store);
+  --channel-soft: var(--sales-store-soft);
+}
+.bo-sales-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--channel-soft);
+  color: var(--channel);
+}
+.bo-sales-name,
+.bo-sales-amount {
+  display: flex;
+  flex-direction: column;
+}
+.bo-sales-amount {
+  align-items: flex-end;
+}
+.bo-sales-name strong,
+.bo-sales-amount strong {
+  font-size: 15px;
+  color: var(--bo-ink);
+}
+.bo-sales-name small,
+.bo-sales-amount small {
+  font-size: 12px;
+  color: var(--bo-muted);
+}
+.bo-sales-share {
+  grid-column: 1 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--channel-soft);
+}
+.bo-sales-share span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--channel);
+  transition: width 0.3s;
+}
+/* A KPI card that opens its section. */
+a.bo-stat {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  cursor: pointer;
+}
+a.bo-stat:hover {
+  border-color: var(--tone, #1d4ed8);
+}
+a.bo-stat:focus-visible {
+  outline: 2px solid var(--tone, #1d4ed8);
+  outline-offset: 2px;
+}
+
+/* Panel: paid sales per day as a filled curve. */
+.bo-area {
+  position: relative;
+  margin-top: 8px;
+}
+.bo-area svg {
+  display: block;
+  overflow: visible;
+}
+.bo-area-grid line {
+  stroke: var(--bo-line);
+  stroke-width: 1;
+}
+.bo-area-grid text,
+.bo-area-day {
+  font-size: 11px;
+  fill: var(--bo-muted);
+}
+.bo-area-line {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bo-area-dot {
+  fill: #2563eb;
+  stroke: #fff;
+  stroke-width: 2;
+  transition: r 0.12s;
+}
+.bo-area-cross {
+  stroke: var(--bo-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.bo-area-peak {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--bo-ink);
+}
+.bo-area-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+.bo-area-hit:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.bo-area-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: var(--bo-ink);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  box-shadow: var(--bo-shadow);
+}
+.bo-area-tip span::first-letter {
+  text-transform: uppercase;
+}
+.bo-area-tip span,
+.bo-area-tip small {
+  color: #cbd5e1;
+}
+.bo-area-tip strong {
+  font-size: 15px;
+}

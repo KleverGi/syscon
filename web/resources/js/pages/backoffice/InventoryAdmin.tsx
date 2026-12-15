@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ExportButtons } from '../../components/backoffice/ExportButtons';
 import { PageHeader } from '../../components/backoffice/PageHeader';
 import { ProductCell } from '../../components/backoffice/ProductCell';
@@ -17,7 +17,9 @@ const PAGE_SIZE = 25;
 export function InventoryAdmin() {
   const { data, loading, error, reload } = useData(api.adminProducts);
   const [query, setQuery] = useState('');
-  const [onlyOut, setOnlyOut] = useState(false);
+  const [params] = useSearchParams();
+  // The panel's "Sin stock" card opens this list already filtered.
+  const [onlyOut, setOnlyOut] = useState(params.get('stock') === 'sin-stock');
   const [page, setPage] = useState(1);
 
   const rows = useMemo(

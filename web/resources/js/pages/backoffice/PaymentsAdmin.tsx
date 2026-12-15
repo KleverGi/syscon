@@ -13,14 +13,17 @@ import type { Payment } from '../../types';
 import { useData, Empty, ErrorBox, Loading } from '../../ui';
 
 /** Yape proofs waiting to be checked come first. */
+/** Mercado Pago confirms its payments by itself, so the list opens on the confirmed ones. */
+const DEFAULT_STATUS = 'APPROVED';
 const paymentTabs = [
-  { value: 'IN_REVIEW', label: 'En verificación' },
-  { value: 'PENDING', label: 'Sin comprobante' },
   { value: 'APPROVED', label: 'Confirmados' },
-  { value: 'REJECTED', label: 'Rechazados' },
   { value: 'REFUND_REQUIRED', label: 'Por devolver' },
+  { value: 'REJECTED', label: 'Rechazados' },
+  { value: 'PENDING', label: 'En curso' },
   { value: 'CANCELLED', label: 'Anulados' },
 ];
+/** Only when manual payments (Yape with proof) are enabled. */
+const reviewTab = { value: 'IN_REVIEW', label: 'En verificación' };
 
 function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { user } = useShop();
@@ -195,7 +198,8 @@ export function PaymentsAdmin() {
   const methods = useData(api.paymentMethods);
   const [params, setParams] = useSearchParams();
   const id = params.get('id') ?? '';
-  const status = params.get('estado') || 'IN_REVIEW';
+  const status = params.get('estado') || DEFAULT_STATUS;
+  const tabs = methods.data?.manual ? [reviewTab, ...paymentTabs] : paymentTabs;
   const q = params.get('q') ?? '';
   const page = Number(params.get('pagina') || 1);
   const [search, setSearch] = useState(q);
@@ -223,7 +227,7 @@ export function PaymentsAdmin() {
     <>
       <PageHeader
         title="Pagos"
-        description="Verifica los comprobantes de Yape en la app y confírmalos o recházalos."
+        description="Pagos de la tienda web con Mercado Pago, que se confirman solos, y cobros de las ventas en el local."
       />
       {!id && methods.error ? (
         <ErrorBox
@@ -262,12 +266,12 @@ export function PaymentsAdmin() {
               </p>
             )}
             <div className="bo-tabs payment-tabs" role="group" aria-label="Estado del pago">
-              {paymentTabs.map((tab) => (
+              {tabs.map((tab) => (
                 <button
                   key={tab.value}
                   type="button"
                   aria-pressed={status === tab.value}
-                  onClick={() => update({ estado: tab.value === 'IN_REVIEW' ? '' : tab.value })}
+                  onClick={() => update({ estado: tab.value === DEFAULT_STATUS ? '' : tab.value })}
                 >
                   {tab.label}
                 </button>
@@ -278,10 +282,12 @@ export function PaymentsAdmin() {
               <select
                 value={status}
                 onChange={(event) =>
-                  update({ estado: event.target.value === 'IN_REVIEW' ? '' : event.target.value })
+                  update({
+                    estado: event.target.value === DEFAULT_STATUS ? '' : event.target.value,
+                  })
                 }
               >
-                {paymentTabs.map((tab) => (
+                {tabs.map((tab) => (
                   <option key={tab.value} value={tab.value}>
                     {tab.label}
                   </option>
