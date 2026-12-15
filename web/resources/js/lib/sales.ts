@@ -58,7 +58,22 @@ export function gatewayReturnNotice(orderStatus: string | null): {
   };
 }
 
-export type SalePayment = { method: PaymentMethod; reference: string; received: string };
+export type SalePayment = {
+  method: PaymentMethod;
+  reference: string;
+  received: string;
+  /** The seller checked that the money arrived; without it the sale is not charged. */
+  confirmed?: boolean;
+};
+
+/** What the seller confirms before charging, for each way of paying at the counter. */
+export const paymentConfirmations: Record<PaymentMethod, string> = {
+  CASH: 'Recibí el efectivo completo.',
+  CARD: 'El POS aprobó el pago y entregué el voucher.',
+  YAPE: 'Verifiqué en la app que el Yape llegó a la cuenta de la tienda.',
+  PLIN: 'Verifiqué en la app que el Plin llegó a la cuenta de la tienda.',
+  TRANSFER: 'Verifiqué que la transferencia ya está abonada en la cuenta.',
+};
 
 /** Same rule as the platform: every method except cash needs the operation reference. */
 export function paymentError(payment: SalePayment, total: number): string | null {

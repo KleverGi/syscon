@@ -49,6 +49,7 @@ import type {
   SignUp,
   SupplierJob,
   User,
+  DeliveryMethod,
 } from '../types';
 
 /** A card kept in Mercado Pago's vault for the next purchases. */
@@ -133,6 +134,10 @@ export type OrderFilters = {
   page?: number;
   /** Store pickups: every one waiting (pending) or only those past their deadline (overdue). */
   pickup?: 'pending' | 'overdue';
+  /** Only one way of delivery (e.g. AGENCY: the province shipments to prepare). */
+  delivery?: DeliveryMethod;
+  /** WEB: bought in the online store; STORE: sold at the shop counter. */
+  channel?: 'WEB' | 'STORE';
 };
 export type PaymentFilters = { status?: string; q?: string; page?: number };
 export const api = {
@@ -252,7 +257,7 @@ export const api = {
     customerId: string | null;
     /** null: a sale without boleta or factura (it can be issued later from Comprobantes). */
     billing: Billing | null;
-    payment: { method: string; reference: string | null };
+    payment: { method: string; reference: string | null; confirmed: boolean };
     idempotencyKey: string;
   }) => request<StoreSale>('/admin/sales', { method: 'POST', body: json(sale) }),
   cashCurrent: () => request<CashSession | null>('/admin/cash/current'),

@@ -66,7 +66,7 @@ export function PickupDesk({ onDelivered }: { onDelivered: () => void }) {
   const delivery = order?.delivery;
   return (
     <section className="bo-card pickup-desk" aria-labelledby="pickup-desk-title">
-      <h2 id="pickup-desk-title">Entregar en tienda</h2>
+      <h2 id="pickup-desk-title">Entregar en oficina</h2>
       <p className="muted">
         Pide al cliente su código de retiro (lo ve en Mis compras) y el DNI de quien recoge.
       </p>

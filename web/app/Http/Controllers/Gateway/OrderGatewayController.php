@@ -82,6 +82,8 @@ class OrderGatewayController extends GatewayController
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100',
             'pickup' => 'nullable|in:pending,overdue',
+            'delivery' => 'nullable|in:PICKUP,DELIVERY,AGENCY',
+            'channel' => 'nullable|in:WEB,STORE',
         ]);
         return $this->reply($this->api->authenticated('GET', '/api/admin/orders'.self::query($data)));
     }

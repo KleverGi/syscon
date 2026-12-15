@@ -415,7 +415,7 @@ class RolesTest extends TestCase
         $this->postJson('/api/admin/cash/open', ['openingAmount' => '0.00'], $super);
         $billing = ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana Quispe'];
         $sale = fn (string $id, int $quantity) => $this->postJson('/api/admin/sales', ['items' => [['productId' => $id, 'quantity' => $quantity]],
-            'billing' => $billing, 'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) \Illuminate\Support\Str::uuid()], $super);
+            'billing' => $billing, 'payment' => ['confirmed' => true, 'method' => 'CASH'], 'idempotencyKey' => (string) \Illuminate\Support\Str::uuid()], $super);
         // The one router left can still be sold: the rule only blocks what was withdrawn.
         $sale($router['id'], 1)->assertOk();
         $sale($router['id'], 2)->assertConflict();

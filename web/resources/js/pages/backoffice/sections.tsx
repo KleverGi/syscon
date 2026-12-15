@@ -111,8 +111,8 @@ export const sections: Section[] = [
   {
     path: 'pedidos',
     description:
-      'Atender pedidos, consultar pagos y comprobantes y avanzar la preparación y entrega.',
-    label: 'Pedidos',
+      'Ventas en general: envíos por agencia, recojo en oficina y ventas en el local, con su pago y comprobante.',
+    label: 'Ventas',
     group: 'Ventas',
     permission: permissions.ordersManage,
     element: <OrdersAdmin />,

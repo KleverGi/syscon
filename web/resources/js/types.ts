@@ -216,7 +216,18 @@ export type AdminOrderSummary = {
   customer: { id: string; email: string; name: string | null };
   billing: { type: '01' | '03'; documentNumber: string; name: string } | null;
   deliveryMethod: DeliveryMethod | null;
+  /** WEB: online store; STORE: shop counter sale. */
+  channel?: 'WEB' | 'STORE';
+  /** Province shipments: agency and destination. */
+  destination?: {
+    agency: string | null;
+    city: string | null;
+    department: string | null;
+    contactName: string | null;
+  } | null;
   pickupUntil?: string | null;
+  /** 6-digit code the customer shows to pick up the purchase at the office. */
+  pickupCode?: string | null;
   pickupOverdue?: boolean;
   payment: { id: string; status: string } | null;
   invoice: { id: string; serialNumber: string; status: string } | null;
@@ -225,6 +236,12 @@ export type AdminOrderList = AdminPage<AdminOrderSummary> & {
   counts: Record<string, number>;
   /** Paid store pickups past their deadline. */
   pickupOverdue?: number;
+  /** Paid store pickups still waiting for the customer. */
+  pickupPending?: number;
+  /** Paid province shipments still to prepare and dispatch. */
+  agencyToPrepare?: number;
+  /** Sales registered at the shop counter today. */
+  storeSalesToday?: number;
 };
 export type OrderEvent = {
   type: string;

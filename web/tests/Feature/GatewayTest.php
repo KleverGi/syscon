@@ -373,6 +373,11 @@ class GatewayTest extends TestCase
         $this->withSession($orders)->getJson('/web-api/admin/orders?status=PAID,PROCESSING&q=ana&page=2&from=')->assertOk();
         Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/orders?status=PAID%2CPROCESSING&q=ana&page=2');
         $this->withSession($orders)->getJson('/web-api/admin/orders?status=paid;drop')->assertUnprocessable();
+        $this->withSession($orders)->getJson('/web-api/admin/orders?delivery=AGENCY')->assertOk();
+        Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/orders?delivery=AGENCY');
+        $this->withSession($orders)->getJson('/web-api/admin/orders?delivery=CAMION')->assertUnprocessable();
+        $this->withSession($orders)->getJson('/web-api/admin/orders?channel=STORE')->assertOk();
+        Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/orders?channel=STORE');
         $this->withSession($orders)->getJson('/web-api/admin/payments')->assertForbidden();
         $payments = ['syscon' => ['access' => $this->token(['ROLE_OPERATOR', 'payments:confirm']), 'refresh' => 'r']];
         $this->withSession($payments)->getJson('/web-api/admin/orders')->assertForbidden();
@@ -486,12 +491,13 @@ class GatewayTest extends TestCase
         $sale = [
             'items' => [['productId' => '00000000-0000-0000-0000-0000000000dd', 'quantity' => 1]],
             'billing' => ['type' => '03', 'documentType' => '1', 'documentNumber' => '12345678', 'name' => 'Ana'],
-            'payment' => ['method' => 'CASH'], 'idempotencyKey' => '00000000-0000-0000-0000-0000000000ee',
+            'payment' => ['confirmed' => true, 'method' => 'CASH'], 'idempotencyKey' => '00000000-0000-0000-0000-0000000000ee',
         ];
         $this->withSession(['syscon' => ['access' => $this->token(['ROLE_ADMIN', 'orders:manage']), 'refresh' => 'r']])
             ->postJson('/web-api/admin/sales', $sale)->assertForbidden();
         $session = ['syscon' => ['access' => $this->token(['ROLE_ADMIN', 'sales:create']), 'refresh' => 'r']];
-        $this->withSession($session)->postJson('/web-api/admin/sales', [...$sale, 'payment' => ['method' => 'YAPE']])->assertUnprocessable();
+        $this->withSession($session)->postJson('/web-api/admin/sales', [...$sale, 'payment' => ['confirmed' => true, 'method' => 'YAPE']])->assertUnprocessable();
+        $this->withSession($session)->postJson('/web-api/admin/sales', [...$sale, 'payment' => ['method' => 'CASH']])->assertUnprocessable();
         $this->withSession($session)->postJson('/web-api/admin/sales', array_diff_key($sale, ['idempotencyKey' => 1]))->assertUnprocessable();
         $this->withSession($session)->postJson('/web-api/admin/sales', $sale)->assertOk()->assertJsonPath('data.status', 'DELIVERED');
         Http::assertSent(fn ($request) => $request->url() === 'http://java.test/api/admin/sales' && $request['payment']['method'] === 'CASH');

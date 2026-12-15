@@ -3612,3 +3612,207 @@ small.is-alert {
 .bo-topbar .brand.is-clear .brand-lockup-bottom {
   font-size: 7.5px;
 }
+
+/* Orders desk: the two daily jobs (province shipments, store pickups) and the full list. */
+.orders-jobs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.orders-job {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 2px solid transparent;
+  border-radius: var(--bo-radius);
+  background: #fff;
+  box-shadow: var(--bo-shadow);
+  text-align: left;
+  color: #1f2430;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.orders-job:hover {
+  box-shadow: var(--bo-shadow-hover);
+}
+.orders-job[aria-pressed='true'] {
+  border-color: #29c4f0;
+  background: #f3fbfe;
+}
+.orders-job > i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #e8f4fd;
+  color: #0d6fd1;
+}
+.orders-job.is-tienda > i {
+  background: #e3f7ec;
+  color: #0f9d58;
+}
+.orders-job.is-todos > i {
+  background: #eef0f4;
+  color: #5b6472;
+}
+.orders-job > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.orders-job strong {
+  font-size: 16px;
+}
+.orders-job > span small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5b6472;
+}
+.orders-job > b {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  margin-left: auto;
+  min-width: 64px;
+  font-size: 26px;
+  line-height: 1;
+  color: #8a94a6;
+}
+.orders-job > b.has-work {
+  color: #0b2f6b;
+}
+.orders-job > b small {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8a94a6;
+}
+.orders-prepare {
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .orders-jobs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.orders-all-link {
+  margin: -8px 0 18px;
+  font-size: 13px;
+  color: #5b6472;
+}
+.orders-all-link .link-button {
+  font-size: 13px;
+}
+.orders-job.is-oficina > i {
+  background: #e3f7ec;
+  color: #0f9d58;
+}
+.orders-job.is-local > i {
+  background: #fff3e0;
+  color: #c76a00;
+}
+
+/* Back arrow beside each page title. */
+.bo-page-header .bo-page-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--bo-shadow);
+  color: #0b2f6b;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.bo-page-header .bo-page-back:hover {
+  background: #0b2f6b;
+  color: #fff;
+}
+.bo-page-header .bo-page-title {
+  flex: 1;
+  min-width: 0;
+}
+/* The pickup code the customer shows at the office. */
+.orders-pickup-code {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #e8f4fd;
+  color: #0b2f6b;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+/* Direct sale: the seller confirms the money arrived before charging. */
+.ds-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 2px solid #f5c26b;
+  border-radius: 12px;
+  background: #fff8eb;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #5b4a1f;
+}
+.ds-confirm.is-checked {
+  border-color: #34c27a;
+  background: #ecfaf2;
+  color: #1d5c3c;
+}
+.ds-confirm input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: #0f9d58;
+}
+.ds-confirm span {
+  display: grid;
+  gap: 2px;
+}
+.ds-confirm strong {
+  color: inherit;
+  font-size: 15px;
+}
+
+/* "Otras operaciones en la web": unpaid, in review, cancelled and expired purchases. */
+.orders-other select {
+  min-height: 34px;
+  padding: 0 32px 0 14px;
+  border: 1px solid var(--bo-line);
+  border-radius: 999px;
+  background-color: #fff;
+  color: #3d4656;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.orders-other.is-active select {
+  border-color: #0b2f6b;
+  background-color: #0b2f6b;
+  color: #fff;
+}
+
+/* Sales list: the sale code stays on one line. */
+.data-table td[data-label='Venta'] strong,
+.data-table td[data-label='Venta'] small {
+  white-space: nowrap;
+}

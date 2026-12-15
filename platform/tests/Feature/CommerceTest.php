@@ -297,7 +297,8 @@ class CommerceTest extends TestCase
     public function test_pickups_past_their_deadline_are_flagged_for_the_store(): void
     {
         [$order, $admin] = $this->paidOrder();
-        $this->getJson('/api/admin/orders?pickup=pending', $admin)->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.pickupOverdue', 0);
+        $pending = $this->getJson('/api/admin/orders?pickup=pending', $admin)->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.pickupOverdue', 0)->json('data.items.0');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $pending['pickupCode']);
         $this->travel(31)->days();
         $this->getJson('/api/admin/orders?pickup=overdue', $admin)->assertOk()->assertJsonPath('data.total', 1)
             ->assertJsonPath('data.items.0.pickupOverdue', true)->assertJsonPath('data.pickupOverdue', 1);
@@ -1130,10 +1131,12 @@ class CommerceTest extends TestCase
         Mail::fake();
         $admin = $this->token('SUPERADMIN');
         $product = $this->product(5);
-        $sale = ['items' => [['productId' => $product['id'], 'quantity' => 2]], 'billing' => self::BILLING, 'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()];
+        $sale = ['items' => [['productId' => $product['id'], 'quantity' => 2]], 'billing' => self::BILLING, 'payment' => ['confirmed' => true, 'method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()];
         $this->postJson('/api/admin/sales', $sale, $this->token())->assertForbidden();
-        $this->postJson('/api/admin/sales', ['payment' => ['method' => 'YAPE']] + $sale, $admin)->assertUnprocessable();
-        $this->postJson('/api/admin/sales', ['payment' => ['method' => 'BITCOIN']] + $sale, $admin)->assertUnprocessable();
+        $this->postJson('/api/admin/sales', ['payment' => ['confirmed' => true, 'method' => 'YAPE']] + $sale, $admin)->assertUnprocessable();
+        $this->postJson('/api/admin/sales', ['payment' => ['confirmed' => true, 'method' => 'BITCOIN']] + $sale, $admin)->assertUnprocessable();
+        // Sin la confirmación de quien vende de que el dinero llegó, la venta no se registra.
+        $this->postJson('/api/admin/sales', ['payment' => ['method' => 'CARD', 'reference' => 'POS-1']] + $sale, $admin)->assertUnprocessable();
         $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 6]]] + $sale, $admin)->assertConflict();
         // Sin caja abierta no se vende, y el intento no deja reservas.
         $this->postJson('/api/admin/sales', $sale, $admin)->assertConflict()->assertJsonPath('message', 'Abre tu caja antes de registrar ventas');
@@ -1163,7 +1166,7 @@ class CommerceTest extends TestCase
         $this->assertSame(['luz@example.com', 'Luz Paz'], [$found['email'], $found['name']]);
         $this->assertSame([], $this->getJson('/api/admin/customers?q=mostrador', $admin)->json('data'));
         $this->postJson('/api/admin/sales', ['customerId' => (string) Str::uuid(), 'idempotencyKey' => (string) Str::uuid()] + $sale, $admin)->assertUnprocessable();
-        $second = $this->postJson('/api/admin/sales', ['customerId' => $found['id'], 'payment' => ['method' => 'YAPE', 'reference' => 'YP-778899'], 'idempotencyKey' => (string) Str::uuid()] + $sale, $admin)
+        $second = $this->postJson('/api/admin/sales', ['customerId' => $found['id'], 'payment' => ['confirmed' => true, 'method' => 'YAPE', 'reference' => 'YP-778899'], 'idempotencyKey' => (string) Str::uuid()] + $sale, $admin)
             ->assertOk()->assertJsonPath('data.payment.externalReference', 'YP-778899')->json('data');
         Mail::assertSent(OrderMail::class, fn ($m) => $m->kind === 'PAYMENT_CONFIRMED' && $m->hasTo('luz@example.com'));
 
@@ -1180,7 +1183,7 @@ class CommerceTest extends TestCase
         $admin = $this->token('SUPERADMIN');
         $product = $this->product(5);
         $this->postJson('/api/admin/cash/open', ['openingAmount' => '0.00'], $admin)->assertOk();
-        $sale = $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'payment' => ['method' => 'CASH'],
+        $sale = $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'payment' => ['confirmed' => true, 'method' => 'CASH'],
             'idempotencyKey' => (string) Str::uuid()], $admin)->assertOk()->assertJsonPath('data.status', 'DELIVERED')->json('data');
         // No billing data: the automatic issuing (orders with a billing type) leaves it alone.
         $this->assertNull(DB::table('orders')->where('id', $sale['id'])->value('billing_type'));
@@ -1189,7 +1192,7 @@ class CommerceTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $product['id'], 'stock' => 4]);
         // Half a billing block is still rejected.
         $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => ['type' => '03'],
-            'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertUnprocessable();
+            'payment' => ['confirmed' => true, 'method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertUnprocessable();
     }
 
     public function test_lost_sunat_responses_are_reconciled_without_duplicating_documents(): void
@@ -1252,7 +1255,7 @@ class CommerceTest extends TestCase
 
         $product = $this->product(10);
         $sell = fn (string $method, ?string $reference = null) => $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => self::BILLING,
-            'payment' => ['method' => $method, 'reference' => $reference], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertOk();
+            'payment' => ['confirmed' => true, 'method' => $method, 'reference' => $reference], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertOk();
         $sell('CASH');
         $sell('CASH');
         $sell('CARD', 'VISA-4455');
@@ -1275,7 +1278,7 @@ class CommerceTest extends TestCase
         // En MySQL sin DEFAULT explícito la apertura se sobrescribía al cerrar (ON UPDATE CURRENT_TIMESTAMP).
         $this->assertSame($current['openedAt'], $closed['openedAt']);
         $this->postJson('/api/admin/cash/close', ['countedCash' => '1'], $admin)->assertConflict();
-        $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => self::BILLING, 'payment' => ['method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertConflict();
+        $this->postJson('/api/admin/sales', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => self::BILLING, 'payment' => ['confirmed' => true, 'method' => 'CASH'], 'idempotencyKey' => (string) Str::uuid()], $admin)->assertConflict();
         $this->getJson('/api/admin/cash/sessions', $admin)->assertOk()->assertJsonPath('data.total', 1)->assertJsonPath('data.items.0.difference', '-0.80');
         // Una caja nueva empieza de cero.
         $this->postJson('/api/admin/cash/open', ['openingAmount' => '50'], $admin)->assertOk()->assertJsonPath('data.expectedCash', '50.00');

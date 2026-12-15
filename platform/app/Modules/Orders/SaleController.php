@@ -36,6 +36,9 @@ class SaleController
             'customerId' => 'nullable|uuid', 'billing' => 'nullable|array',
             'payment' => 'required|array', 'payment.method' => 'required|in:'.implode(',', self::METHODS),
             'payment.reference' => 'nullable|required_unless:payment.method,CASH|string|max:255',
+            // Quien vende confirma que el dinero llegó (efectivo en mano, POS aprobado, Yape/Plin o
+            // transferencia abonados) antes de registrar la venta como pagada.
+            'payment.confirmed' => 'accepted',
             'idempotencyKey' => 'required|uuid',
         ] + (is_array($input['billing']) ? BillingData::rules('billing.') : []));
         $validator->after(fn ($v) => is_array($input['billing']) && BillingData::check($v, $input['billing'], 'billing.'));

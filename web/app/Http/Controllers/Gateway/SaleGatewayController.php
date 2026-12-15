@@ -26,6 +26,8 @@ class SaleGatewayController extends GatewayController
             'payment' => 'required|array',
             'payment.method' => 'required|in:CASH,CARD,YAPE,PLIN,TRANSFER',
             'payment.reference' => 'nullable|required_unless:payment.method,CASH|string|max:255',
+            // The seller confirms the money arrived before the sale is registered as paid.
+            'payment.confirmed' => 'accepted',
             // The same key on a retry returns the registered sale instead of charging twice.
             'idempotencyKey' => 'required|uuid',
         ]);

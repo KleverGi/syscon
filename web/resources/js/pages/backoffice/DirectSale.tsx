@@ -23,6 +23,7 @@ import {
   paymentError,
   paymentMethods,
   type SalePayment,
+  paymentConfirmations,
 } from '../../lib/sales';
 import { api } from '../../services/api';
 import { money } from '../../state';
@@ -297,6 +298,7 @@ export function DirectSale() {
       return setError('Abre una caja antes de cobrar esta venta.');
     if (!lines.length) return setError('Agrega al menos un producto.');
     if (payError) return;
+    if (!payment.confirmed) return setError('Confirma que el pago llegó antes de cobrar.');
     setBusy(true);
     try {
       const billingData = receipt ? billingPayload(billing) : null;
@@ -307,6 +309,7 @@ export function DirectSale() {
         payment: {
           method: payment.method,
           reference: payment.method === 'CASH' ? null : payment.reference.trim(),
+          confirmed: Boolean(payment.confirmed),
         },
         idempotencyKey: attempt,
       });
@@ -534,7 +537,9 @@ export function DirectSale() {
                       type="button"
                       role="radio"
                       aria-checked={payment.method === item.value}
-                      onClick={() => setPayment({ ...payment, method: item.value })}
+                      onClick={() =>
+                        setPayment({ ...payment, method: item.value, confirmed: false })
+                      }
                     >
                       <span className="ds-pay-icon">{payIcons[item.value]}</span>
                       <span>
@@ -568,6 +573,17 @@ export function DirectSale() {
                   </label>
                 )}
                 {payError && <small className="field-error">{payError}</small>}
+                <label className={`ds-confirm${payment.confirmed ? ' is-checked' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(payment.confirmed)}
+                    onChange={(e) => setPayment({ ...payment, confirmed: e.target.checked })}
+                  />
+                  <span>
+                    <strong>Confirmo el pago</strong>
+                    {paymentConfirmations[payment.method]}
+                  </span>
+                </label>
               </div>
             )}
           </div>
@@ -600,7 +616,7 @@ export function DirectSale() {
                 key="charge"
                 type="button"
                 className="button button-primary"
-                disabled={busy || !lines.length || cashUnavailable}
+                disabled={busy || !lines.length || cashUnavailable || !payment.confirmed}
                 onClick={() => void charge()}
               >
                 {busy

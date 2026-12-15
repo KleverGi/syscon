@@ -27,10 +27,20 @@ class AdminOrderController
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100',
             // Retiro en tienda: compras pagadas por recoger, o solo las que pasaron su plazo.
             'pickup' => 'nullable|in:pending,overdue',
+            // Forma de entrega: los envíos a provincia (AGENCY) se alistan y despachan aparte.
+            'delivery' => 'nullable|in:PICKUP,DELIVERY,AGENCY',
+            // Canal: compras de la tienda web (WEB) o ventas en el local (STORE).
+            'channel' => 'nullable|in:WEB,STORE',
         ]);
         $statuses = $this->statuses($data['status'] ?? null);
         $base = DB::table('orders')->join('users', 'users.id', '=', 'orders.customer_id');
         $this->search($base, $data);
+        if (! empty($data['delivery'])) {
+            $base->where('orders.delivery_method', $data['delivery']);
+        }
+        if (! empty($data['channel'])) {
+            $base->where('orders.channel', $data['channel']);
+        }
         if (! empty($data['pickup'])) {
             $base->where('orders.delivery_method', DeliveryData::PICKUP)->where('orders.status', 'PAID')
                 ->when($data['pickup'] === 'overdue', fn ($q) => $q->where('orders.pickup_until', '<', now()));
@@ -54,6 +64,10 @@ class AdminOrderController
             'page' => $page, 'perPage' => $perPage, 'total' => $total,
             'counts' => collect(self::STATUSES)->mapWithKeys(fn ($s) => [$s => $counts[$s] ?? 0])->all(),
             'pickupOverdue' => DB::table('orders')->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')->where('pickup_until', '<', now())->count(),
+            // Trabajo pendiente del día: compras pagadas por recoger y envíos a provincia por alistar.
+            'pickupPending' => DB::table('orders')->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')->count(),
+            'agencyToPrepare' => DB::table('orders')->where('delivery_method', DeliveryData::AGENCY)->whereIn('status', ['PAID', 'PROCESSING'])->count(),
+            'storeSalesToday' => DB::table('orders')->where('channel', 'STORE')->where('created_at', '>=', now()->startOfDay())->count(),
         ]);
     }
 
@@ -168,7 +182,11 @@ class AdminOrderController
             'customer' => ['id' => $o->customer_id, 'email' => $o->customer_email, 'name' => self::name($o->first_name, $o->last_name)],
             'billing' => $o->billing_type ? ['type' => $o->billing_type, 'documentNumber' => $o->billing_document_number, 'name' => $o->billing_name] : null,
             'deliveryMethod' => $o->delivery_method,
+            'channel' => $o->channel ?? 'WEB',
+            'destination' => $o->delivery_method === 'AGENCY' ? ['agency' => $o->delivery_agency ?? null, 'city' => $o->delivery_city ?? null, 'department' => $o->delivery_department ?? null, 'contactName' => $o->contact_name ?? null] : null,
             'pickupUntil' => OrderService::iso($o->pickup_until ?? null),
+            // Código de retiro asignado a la compra, para ubicarla en la oficina.
+            'pickupCode' => $o->delivery_method === DeliveryData::PICKUP ? ($o->pickup_code ?? null) : null,
             'pickupOverdue' => $o->status === 'PAID' && ($o->pickup_until ?? null) && now()->greaterThan($o->pickup_until),
             'payment' => $payment ? ['id' => $payment->id, 'status' => $payment->status] : null,
             'invoice' => $invoice ? ['id' => $invoice->id, 'serialNumber' => $invoice->serial_number, 'status' => $invoice->status] : null,

@@ -55,17 +55,9 @@ export const customerOrderHint = (status: string, method?: string | null) =>
   'Consulta el estado informado y contacta al equipo si necesitas ayuda.';
 
 /** Tabs of the backoffice orders inbox, in working order; '' lists every state. */
-export const orderInboxTabs = [
-  '',
-  'PAYMENT_PENDING',
-  'PAYMENT_REVIEW',
-  'PAID',
-  'PROCESSING',
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-  'EXPIRED',
-];
+export const orderInboxTabs = ['', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
+/** Web purchases that never got paid or are still being checked: in "Otras operaciones en la web". */
+export const orderOtherStatuses = ['PAYMENT_PENDING', 'PAYMENT_REVIEW', 'CANCELLED', 'EXPIRED'];
 
 /** Forward path of OrderService::transition; CANCELLED and EXPIRED only happen before payment. */
 export const orderFlow = ['PAYMENT_PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
