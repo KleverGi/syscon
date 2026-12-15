@@ -4,13 +4,7 @@ import yapeLogo from '../../../images/payments/yape.jpg';
 import mercadoPagoLogo from '../../../images/payments/mercadopago.svg';
 import plinLogo from '../../../images/payments/plin.png';
 import { company } from '../layout/Header';
-import {
-  ArrowLeftIcon,
-  BoxIcon,
-  CashIcon,
-  CardIcon,
-  ChevronRightIcon,
-} from '../icons';
+import { ArrowLeftIcon, BoxIcon, CashIcon, CardIcon, ChevronRightIcon } from '../icons';
 import { BILLABLE, OrderDocuments } from './OrderDocuments';
 import { PickupCard } from './PickupCard';
 import { deliveryMethodLabels } from '../../lib/delivery';
@@ -131,6 +125,13 @@ export function PurchaseDetail({ order, notice }: { order: Order; notice?: strin
                   Recógela en nuestra tienda de {company.city.replace(/, Perú$/, '')} con tu código
                   y el DNI de quien recoge
                   {order.delivery?.contactName ? ` (${order.delivery.contactName})` : ''}.
+                </p>
+              )}
+              {order.delivery?.method === 'AGENCY' && order.delivery.tracking && (
+                <p className="purchase-tracking">
+                  Número de guía o clave de envío: <strong>{order.delivery.tracking}</strong>.
+                  {order.status === 'SHIPPED' &&
+                    ` Recógelo en ${order.delivery.agency ?? 'la agencia'} de ${order.delivery.city ?? 'destino'} con el DNI de ${order.delivery.contactName || 'quien recoge'}; el flete se paga allí.`}
                 </p>
               )}
               {['CANCELLED', 'EXPIRED'].includes(order.status) && !payment && (

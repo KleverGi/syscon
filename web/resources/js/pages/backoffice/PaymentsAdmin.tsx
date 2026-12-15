@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/backoffice/PageHeader';
 import { BackToList } from '../../components/backoffice/BackToList';
@@ -12,7 +12,6 @@ import { useShop } from '../../state';
 import type { Payment } from '../../types';
 import { useData, Empty, ErrorBox, Loading } from '../../ui';
 
-/** Yape proofs waiting to be checked come first. */
 /** Mercado Pago confirms its payments by itself, so the list opens on the confirmed ones. */
 const DEFAULT_STATUS = 'APPROVED';
 const paymentTabs = [
@@ -22,82 +21,22 @@ const paymentTabs = [
   { value: 'PENDING', label: 'En curso' },
   { value: 'CANCELLED', label: 'Anulados' },
 ];
-/** Only when manual payments (Yape with proof) are enabled. */
-const reviewTab = { value: 'IN_REVIEW', label: 'En verificación' };
 
-function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
+/** A payment, read-only: Mercado Pago confirms them and counter sales are charged by the seller. */
+function PaymentDetail({ id }: { id: string }) {
   const { user } = useShop();
   const { data, loading, error, reload } = useData<Payment>(() => api.payment(id), [id]);
-  const [reference, setReference] = useState('');
-  const [reason, setReason] = useState('');
-  const [rejecting, setRejecting] = useState(false);
-  // The operation number the customer sent is the reference to verify.
-  const sentOperation = data?.operationNumber ?? '';
-  useEffect(() => {
-    if (sentOperation) setReference((current) => current || sentOperation);
-  }, [sentOperation]);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [actionError, setActionError] = useState('');
-
-  const confirm = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!reference.trim()) {
-      setActionError('Ingresa la referencia verificada del pago.');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    setActionError('');
-    try {
-      await api.confirmPayment(id, reference.trim());
-      setMessage('Pago confirmado. El pedido quedó como pagado.');
-      reload();
-      onChanged();
-    } catch (e) {
-      setActionError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reject = async (event: FormEvent) => {
-    event.preventDefault();
-    if (reason.trim().length < 5) {
-      setActionError('Escribe el motivo para el cliente (al menos 5 caracteres).');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    setActionError('');
-    try {
-      await api.rejectPayment(id, reason.trim());
-      setMessage('Pago rechazado. Se liberó el stock apartado y el cliente verá el motivo.');
-      setRejecting(false);
-      setReason('');
-      reload();
-      onChanged();
-    } catch (e) {
-      setActionError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (loading) return <Loading />;
   if (error || !data) return <ErrorBox message={error || 'Pago no encontrado.'} retry={reload} />;
-  const confirmable =
-    (data.status === 'PENDING' || data.status === 'IN_REVIEW') &&
-    data.provider === 'MANUAL' &&
-    can(user, permissions.paymentsConfirm);
-  const reviewing = data.status === 'IN_REVIEW';
 
   return (
     <div className="bo-detail-grid">
       <section className="bo-card" aria-labelledby="payment-title">
-        <h2 id="payment-title">Solicitud de pago</h2>
-        <PaymentDetails payment={{ ...data, instructions: null }} />
-        {reviewing && data.hasProof && (
+        <h2 id="payment-title">Pago</h2>
+        <PaymentDetails payment={data} />
+        {/* Yape payments checked by hand before 01/12/2026 keep their screenshot. */}
+        {data.hasProof && (
           <a
             className="payment-proof"
             href={api.paymentProofUrl(data.id)}
@@ -115,80 +54,21 @@ function PaymentDetail({ id, onChanged }: { id: string; onChanged: () => void })
           </Link>
         )}
       </section>
-      <aside className="bo-card" aria-labelledby="payment-confirm-title">
-        <h2 id="payment-confirm-title">Confirmación</h2>
-        {message && (
-          <p className="notice success" role="status">
-            {message}
-          </p>
-        )}
-        {confirmable && rejecting ? (
-          <form className="form-stack" onSubmit={reject} noValidate>
-            <p className="muted">
-              El stock apartado se libera y la compra vuelve a esperar pago. El cliente verá este
-              motivo y podrá enviar su comprobante otra vez.
-            </p>
-            <label className="field">
-              Motivo del rechazo
-              <input
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                maxLength={255}
-                placeholder="Ej.: No encontramos el pago en Yape con ese número de operación"
-              />
-            </label>
-            {actionError && <ErrorBox message={actionError} />}
-            <button type="submit" className="button button-danger" disabled={busy}>
-              {busy ? 'Rechazando…' : 'Rechazar pago'}
-            </button>
-            <button type="button" className="link-button" onClick={() => setRejecting(false)}>
-              Volver
-            </button>
-          </form>
-        ) : confirmable ? (
-          <form className="form-stack" onSubmit={confirm} noValidate>
-            <p className="muted">
-              {reviewing
-                ? `Busca en el banco o la app un ${data.method === 'TRANSFER' ? 'abono' : 'pago'} de ${data.amount} con el número de operación ${data.operationNumber}. Confirma solo si lo encuentras.`
-                : 'Confirma solo después de verificar el pago fuera de este sistema (por ejemplo, en el estado de cuenta bancario).'}
-            </p>
-            <label className="field">
-              Referencia verificada
-              <input
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                maxLength={255}
-                required
-              />
-            </label>
-            {actionError && <ErrorBox message={actionError} />}
-            <button type="submit" className="button button-primary" disabled={busy}>
-              {busy ? 'Confirmando…' : 'Confirmar pago'}
-            </button>
-            {reviewing && (
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  setActionError('');
-                  setRejecting(true);
-                }}
-              >
-                No encuentro el pago: rechazar
-              </button>
-            )}
-          </form>
-        ) : (
-          <p className="muted">
-            {data.status === 'APPROVED'
-              ? 'Este pago ya fue confirmado.'
+      <aside className="bo-card" aria-labelledby="payment-state-title">
+        <h2 id="payment-state-title">Estado</h2>
+        <p className="muted">
+          {data.status === 'APPROVED'
+            ? 'Pago confirmado.'
+            : data.status === 'PENDING'
+              ? 'El cliente está pagando en Mercado Pago. Se confirma solo cuando Mercado Pago lo aprueba; si no paga a tiempo, la compra vence y el pago se anula.'
               : data.status === 'CANCELLED'
                 ? 'Este pago se anuló porque su pedido fue cancelado o venció.'
-                : data.status === 'REFUND_REQUIRED'
-                  ? 'Hay un cobro que requiere devolución. Revisa el movimiento con el proveedor; este estado no confirma que el dinero se haya devuelto.'
-                  : 'Este pago no admite confirmación manual. Su estado se consulta con el proveedor.'}
-          </p>
-        )}
+                : data.status === 'REJECTED'
+                  ? 'Mercado Pago rechazó este pago. El cliente puede intentar de nuevo con otro medio.'
+                  : data.status === 'REFUND_REQUIRED'
+                    ? 'Hay un cobro que requiere devolución. Revisa el movimiento en Mercado Pago; este estado no confirma que el dinero se haya devuelto.'
+                    : 'Pago registrado antes de que la tienda cobrara solo con Mercado Pago.'}
+        </p>
       </aside>
     </div>
   );
@@ -199,7 +79,7 @@ export function PaymentsAdmin() {
   const [params, setParams] = useSearchParams();
   const id = params.get('id') ?? '';
   const status = params.get('estado') || DEFAULT_STATUS;
-  const tabs = methods.data?.manual ? [reviewTab, ...paymentTabs] : paymentTabs;
+  const tabs = paymentTabs;
   const q = params.get('q') ?? '';
   const page = Number(params.get('pagina') || 1);
   const [search, setSearch] = useState(q);
@@ -238,8 +118,6 @@ export function PaymentsAdmin() {
         <details className="bo-disclosure payment-methods">
           <summary>Medios de pago habilitados</summary>
           <p className="notice">
-            {methods.data.manual &&
-              'Yape habilitado: el cliente envía número de operación y captura, y el personal lo verifica. '}
             {methods.data.gateways.includes('MERCADOPAGO')
               ? 'Mercado Pago está habilitado para este entorno; sus pagos se confirman consultando al proveedor.'
               : 'Mercado Pago no está habilitado en este entorno.'}
@@ -254,7 +132,7 @@ export function PaymentsAdmin() {
             label="Volver a pagos"
             onBack={() => update({ id: '', pagina: params.get('pagina') ?? '' })}
           />
-          <PaymentDetail key={id} id={id} onChanged={reload} />
+          <PaymentDetail key={id} id={id} />
         </>
       )}
       {!id && (
@@ -327,14 +205,7 @@ export function PaymentsAdmin() {
                       }}
                     />
                   ) : (
-                    <Empty
-                      title="Sin pagos"
-                      text={
-                        status === 'IN_REVIEW'
-                          ? 'No hay comprobantes por verificar.'
-                          : 'No hay pagos que coincidan con los filtros.'
-                      }
-                    />
+                    <Empty title="Sin pagos" text="No hay pagos que coincidan con los filtros." />
                   )}
                   <Pagination
                     page={data.page}

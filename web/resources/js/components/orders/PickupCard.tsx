@@ -27,7 +27,7 @@ export function PickupCard({ pickup, status }: { pickup: OrderPickup; status: st
       {pickup.until && (
         <p className="pickup-card-until">
           {pickup.overdue
-            ? `El plazo para recoger venció el ${formatDateTime(pickup.until)}: comunícate con la tienda para coordinar la entrega.`
+            ? `La fecha sugerida para recoger fue el ${formatDateTime(pickup.until)}. Tu compra sigue guardada: recógela cuando puedas con este código.`
             : `Recógela hasta el ${formatDateTime(pickup.until)}`}
         </p>
       )}

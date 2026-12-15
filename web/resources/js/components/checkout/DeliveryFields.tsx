@@ -34,7 +34,6 @@ export function DeliveryFields({
 }) {
   const showPlace = part !== 'contact';
   const showContact = part !== 'place';
-  const home = showPlace && form.method === 'DELIVERY';
   const agency = showPlace && form.method === 'AGENCY';
   const fieldProps = (key: keyof DeliveryForm) => ({
     'aria-invalid': errors[key] ? true : undefined,
@@ -53,15 +52,6 @@ export function DeliveryFields({
         ? options.pickup.address + (options.pickup.hours ? ' · ' + options.pickup.hours : '')
         : 'Te indicaremos la tienda y el horario al confirmar el pedido.',
       enabled: Boolean(options?.pickup.enabled),
-    },
-    {
-      value: 'DELIVERY',
-      text: options?.delivery.enabled
-        ? options.delivery.areas
-          ? 'Cobertura: ' + options.delivery.areas
-          : 'Llevamos tu pedido a la dirección que indiques.'
-        : 'No disponible por ahora.',
-      enabled: Boolean(options?.delivery.enabled),
     },
   ];
 
@@ -109,11 +99,9 @@ export function DeliveryFields({
           </p>
           <div className="field-row">
             <label className="field">
-              {form.method === 'DELIVERY'
-                ? 'Quién recibe (obligatorio)'
-                : form.method === 'AGENCY'
-                  ? 'Quién recoge en la agencia (obligatorio)'
-                  : 'Quién retira (obligatorio)'}
+              {form.method === 'AGENCY'
+                ? 'Quién recoge en la agencia (obligatorio)'
+                : 'Quién retira (obligatorio)'}
               <input
                 value={form.contactName}
                 onChange={(event) => onChange({ contactName: event.target.value })}
@@ -247,47 +235,6 @@ export function DeliveryFields({
           <p className="flow-note">
             Pagas el flete en la agencia al recoger tu pedido. Te avisaremos cuando lo despachemos.
           </p>
-        </>
-      )}
-      {home && (
-        <>
-          <div className="field-row">
-            <label className="field">
-              Dirección completa de entrega (obligatorio)
-              <input
-                value={form.address}
-                onChange={(event) => onChange({ address: event.target.value })}
-                maxLength={255}
-                autoComplete="street-address"
-                placeholder="Calle, número, dpto., provincia y departamento"
-                {...fieldProps('address')}
-              />
-              {fieldError('address')}
-            </label>
-            <label className="field">
-              Distrito (obligatorio)
-              <input
-                value={form.district}
-                onChange={(event) => onChange({ district: event.target.value })}
-                maxLength={80}
-                autoComplete="address-level2"
-                placeholder="Ej. Miraflores"
-                {...fieldProps('district')}
-              />
-              {fieldError('district')}
-            </label>
-          </div>
-          <label className="field">
-            <span>
-              Referencia <small>(opcional)</small>
-            </span>
-            <input
-              value={form.reference}
-              onChange={(event) => onChange({ reference: event.target.value })}
-              maxLength={255}
-              placeholder="Ej. Frente al parque, portón negro"
-            />
-          </label>
         </>
       )}
     </fieldset>

@@ -82,7 +82,7 @@ class OrderGatewayController extends GatewayController
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
             'page' => 'nullable|integer|min:1', 'perPage' => 'nullable|integer|min:1|max:100',
             'pickup' => 'nullable|in:pending,overdue',
-            'delivery' => 'nullable|in:PICKUP,DELIVERY,AGENCY',
+            'delivery' => 'nullable|in:PICKUP,AGENCY',
             'channel' => 'nullable|in:WEB,STORE',
         ]);
         return $this->reply($this->api->authenticated('GET', '/api/admin/orders'.self::query($data)));
@@ -113,8 +113,10 @@ class OrderGatewayController extends GatewayController
     public function orderStatus(string $id, Request $request): JsonResponse
     {
         if ($error = $this->requirePermission('orders:manage')) return $error;
-        $data = $request->validate(['status' => 'required|in:PROCESSING,SHIPPED,DELIVERED,CANCELLED']);
-        return $this->reply($this->api->authenticated('PATCH', "/api/orders/$id/status/{$data['status']}"));
+        $data = $request->validate(['status' => 'required|in:PROCESSING,SHIPPED,DELIVERED,CANCELLED', 'tracking' => 'nullable|string|max:60']);
+        // Province shipments are dispatched with the agency's tracking number (the platform requires it).
+        $body = isset($data['tracking']) ? ['tracking' => $data['tracking']] : null;
+        return $this->reply($this->api->authenticated('PATCH', "/api/orders/$id/status/{$data['status']}", $body));
     }
 
     /** Sends a customer email again; the platform never repeats the order operation. */

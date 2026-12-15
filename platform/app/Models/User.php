@@ -9,19 +9,23 @@ class User extends Authenticatable
 {
     use HasUuids;
 
-    /** Operación diaria del vendedor: catálogo, pedidos, pagos, caja y comprobantes SUNAT. */
-    public const ADMIN_PERMISSIONS = ['catalog:write', 'orders:manage', 'payments:confirm', 'cash:manage', 'invoices:submit'];
+    /**
+     * Operación diaria del administrador: catálogo, pedidos, pagos y comprobantes SUNAT. La caja va con
+     * la venta directa (solo sirve para cobrar en mostrador), así que no está entre los estándar.
+     */
+    public const ADMIN_PERMISSIONS = ['catalog:write', 'orders:manage', 'payments:confirm', 'invoices:submit'];
 
     /** Además de lo del admin: venta directa, proveedores, reportes, compras/uso interno, usuarios y bitácora. */
-    public const SUPERADMIN_PERMISSIONS = [...self::ADMIN_PERMISSIONS, 'sales:create', 'suppliers:manage', 'reports:view', 'inventory:manage', 'users:manage', 'audit:view'];
+    public const SUPERADMIN_PERMISSIONS = [...self::ADMIN_PERMISSIONS, 'cash:manage', 'sales:create', 'suppliers:manage', 'reports:view', 'inventory:manage', 'users:manage', 'audit:view'];
 
     public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN', 'SELLER'];
 
     /**
      * Vendedor de tienda física: por defecto los módulos para vender y cobrar en mostrador (venta
-     * directa con su caja y la boleta o factura). El superadmin puede cambiarlos, como los de un admin.
+     * directa con su caja y la boleta o factura) y los pedidos, porque es quien entrega en la oficina
+     * las compras con retiro y alista los envíos. El superadmin puede cambiarlos, como los de un admin.
      */
-    public const SELLER_PERMISSIONS = ['cash:manage', 'invoices:submit', 'sales:create'];
+    public const SELLER_PERMISSIONS = ['orders:manage', 'cash:manage', 'invoices:submit', 'sales:create'];
 
     /**
      * Lo que cada tarea necesita para hacerse completa. Vender en la tienda física (venta directa)

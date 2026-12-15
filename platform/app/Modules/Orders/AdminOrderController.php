@@ -6,6 +6,7 @@ use App\Modules\Notifications\Notifier;
 use App\Modules\Payments\PaymentController;
 use App\Support\Api;
 use Illuminate\Database\Query\Builder;
+use App\Modules\Reports\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +29,7 @@ class AdminOrderController
             // Retiro en tienda: compras pagadas por recoger, o solo las que pasaron su plazo.
             'pickup' => 'nullable|in:pending,overdue',
             // Forma de entrega: los envíos a provincia (AGENCY) se alistan y despachan aparte.
-            'delivery' => 'nullable|in:PICKUP,DELIVERY,AGENCY',
+            'delivery' => 'nullable|in:PICKUP,AGENCY',
             // Canal: compras de la tienda web (WEB) o ventas en el local (STORE).
             'channel' => 'nullable|in:WEB,STORE',
         ]);
@@ -67,7 +68,7 @@ class AdminOrderController
             // Trabajo pendiente del día: compras pagadas por recoger y envíos a provincia por alistar.
             'pickupPending' => DB::table('orders')->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')->count(),
             'agencyToPrepare' => DB::table('orders')->where('delivery_method', DeliveryData::AGENCY)->whereIn('status', ['PAID', 'PROCESSING'])->count(),
-            'storeSalesToday' => DB::table('orders')->where('channel', 'STORE')->where('created_at', '>=', now()->startOfDay())->count(),
+            'storeSalesToday' => DB::table('orders')->where('channel', 'STORE')->where('created_at', '>=', ReportService::bounds($today = now(ReportService::TZ)->toDateString(), $today)[0])->count(),
         ]);
     }
 
@@ -187,6 +188,7 @@ class AdminOrderController
             'pickupUntil' => OrderService::iso($o->pickup_until ?? null),
             // Código de retiro asignado a la compra, para ubicarla en la oficina.
             'pickupCode' => $o->delivery_method === DeliveryData::PICKUP ? ($o->pickup_code ?? null) : null,
+            'tracking' => $o->shipping_tracking ?? null,
             'pickupOverdue' => $o->status === 'PAID' && ($o->pickup_until ?? null) && now()->greaterThan($o->pickup_until),
             'payment' => $payment ? ['id' => $payment->id, 'status' => $payment->status] : null,
             'invoice' => $invoice ? ['id' => $invoice->id, 'serialNumber' => $invoice->serial_number, 'status' => $invoice->status] : null,

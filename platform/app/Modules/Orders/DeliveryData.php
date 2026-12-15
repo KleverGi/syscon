@@ -6,13 +6,15 @@ use App\Models\User;
 use Illuminate\Validation\Validator;
 
 /**
- * Modalidad de entrega del pedido. El costo lo decide siempre el servidor según la configuración
- * (commerce.delivery); el cliente solo elige la modalidad y envía sus datos de contacto.
+ * Modalidad de entrega del pedido: retiro en la oficina (gratis) o envío a provincia por agencia
+ * (el flete se paga en destino). SYSCON no hace envíos a domicilio; DELIVERY queda solo para leer
+ * pedidos antiguos. El cliente elige la modalidad y envía sus datos de contacto; nada se cobra aquí.
  */
 class DeliveryData
 {
     public const PICKUP = 'PICKUP';
 
+    /** Envío a domicilio de pedidos antiguos (ya no se ofrece). */
     public const DELIVERY = 'DELIVERY';
 
     /** Envío a provincia por agencia de transporte; el cliente paga el flete al recoger. */
@@ -34,41 +36,30 @@ class DeliveryData
         return (bool) config('commerce.delivery.agency');
     }
 
-    /** Tarifa de envío configurada como decimal "0.00", o null si el envío no está habilitado. */
-    public static function fee(): ?string
-    {
-        $fee = trim((string) config('commerce.delivery.fee'));
-
-        return preg_match('/^\d{1,8}(\.\d{1,2})?$/', $fee) ? bcadd($fee, '0', 2) : null;
-    }
-
-    /** Opciones visibles en el checkout; el costo mostrado es el mismo que se cobra. */
+    /** Opciones visibles en el checkout; ninguna se cobra en la tienda. */
     public static function options(): array
     {
-        $fee = self::fee();
-
         return [
             'pickup' => ['enabled' => true, 'cost' => '0.00', 'address' => self::text('pickup_address'), 'hours' => self::text('pickup_hours')],
-            'delivery' => ['enabled' => $fee !== null, 'cost' => $fee, 'areas' => self::text('areas')],
             // El flete no se cobra en la web: se paga en la agencia de destino.
             'agency' => ['enabled' => self::agencyEnabled(), 'cost' => '0.00', 'paysAtDestination' => true,
                 'agencies' => self::agencies(), 'departments' => self::DEPARTMENTS],
         ];
     }
 
+    /** La entrega no se cobra en la tienda: el retiro es gratis y el flete de la agencia se paga en destino. */
     public static function cost(string $method): string
     {
-        return $method === self::DELIVERY ? (self::fee() ?? '0.00') : '0.00';
+        return '0.00';
     }
 
     public static function rules(string $prefix): array
     {
         return [
-            $prefix.'method' => ['required', 'in:'.self::PICKUP.','.self::DELIVERY.','.self::AGENCY],
+            $prefix.'method' => ['required', 'in:'.self::PICKUP.','.self::AGENCY],
             $prefix.'contactName' => ['required', 'string', 'min:2', 'max:120'],
             $prefix.'contactPhone' => ['required', 'regex:/^9\d{8}$/'],
-            $prefix.'address' => ['nullable', 'required_if:'.$prefix.'method,'.self::DELIVERY.','.self::AGENCY, 'string', 'min:3', 'max:255'],
-            $prefix.'district' => ['nullable', 'required_if:'.$prefix.'method,'.self::DELIVERY, 'string', 'min:2', 'max:80'],
+            $prefix.'address' => ['nullable', 'required_if:'.$prefix.'method,'.self::AGENCY, 'string', 'min:3', 'max:255'],
             $prefix.'reference' => ['nullable', 'string', 'max:255'],
             // Envío a provincia: agencia y destino. El DNI de quien retira o recoge se pide siempre:
             // la tienda y la agencia lo verifican al entregar.
@@ -81,9 +72,6 @@ class DeliveryData
 
     public static function check(Validator $validator, array $data, string $prefix): void
     {
-        if (($data['method'] ?? null) === self::DELIVERY && self::fee() === null) {
-            $validator->errors()->add($prefix.'method', 'El envío a domicilio no está disponible por ahora.');
-        }
         if (($data['method'] ?? null) === self::AGENCY && ! self::agencyEnabled()) {
             $validator->errors()->add($prefix.'method', 'El envío a provincia no está disponible por ahora.');
         }
@@ -117,10 +105,9 @@ class DeliveryData
         if ($method === self::PICKUP) {
             $data['address'] = $data['district'] = $data['reference'] = null;
         }
+        $data['district'] = null;
         if ($method !== self::AGENCY) {
             $data['agency'] = $data['department'] = $data['city'] = null;
-        } else {
-            $data['district'] = null;
         }
 
         return $data;

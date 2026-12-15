@@ -75,15 +75,9 @@ export function validateDelivery(
   if (options && deliveryCost(form.method, options) === null)
     errors.method =
       'Esta modalidad no tiene una tarifa disponible. Elige otra opción o consulta con SYSCON.';
-  if (form.method === 'DELIVERY' && options && !options.delivery.enabled)
-    errors.method = 'El envío a domicilio no está disponible por ahora.';
   if (squash(form.contactName).length < 2) errors.contactName = 'Ingresa quién recibe o retira.';
   if (!/^9\d{8}$/.test(form.contactPhone.replace(/\s+/g, '')))
     errors.contactPhone = 'Ingresa un celular de 9 dígitos que empiece con 9.';
-  if (form.method === 'DELIVERY') {
-    if (squash(form.address).length < 5) errors.address = 'Ingresa la dirección de entrega.';
-    if (squash(form.district).length < 2) errors.district = 'Ingresa el distrito.';
-  }
   if (form.method === 'AGENCY') {
     if (options?.agency && !options.agency.enabled)
       errors.method = 'El envío a provincia no está disponible por ahora.';
@@ -105,15 +99,14 @@ export function validateDelivery(
 }
 
 export function deliveryPayload(form: DeliveryForm): Delivery {
-  const home = form.method === 'DELIVERY';
   const agency = form.method === 'AGENCY';
   return {
     method: form.method,
     contactName: squash(form.contactName),
     contactPhone: form.contactPhone.replace(/\s+/g, ''),
-    address: home || agency ? squash(form.address) : null,
-    district: home ? squash(form.district) : null,
-    reference: home || agency ? squash(form.reference) || null : null,
+    address: agency ? squash(form.address) : null,
+    district: null,
+    reference: agency ? squash(form.reference) || null : null,
     agency: agency ? agencyName(form) : null,
     department: agency ? form.department : null,
     city: agency ? squash(form.city) : null,
@@ -126,7 +119,9 @@ export function deliveryCost(method: DeliveryMethod, options: DeliveryOptions | 
   if (!options) return null;
   // The freight of an agency shipment is paid at destination: nothing is charged here.
   if (method === 'AGENCY') return options.agency?.enabled ? 0 : null;
-  const option = method === 'DELIVERY' ? options.delivery : options.pickup;
+  // There is no home delivery (old orders only): pickup is the other way.
+  if (method !== 'PICKUP') return null;
+  const option = options.pickup;
   if (!option.enabled || option.cost == null || option.cost.trim() === '') return null;
   const cost = Number(option.cost);
   return Number.isFinite(cost) && cost >= 0 ? cost : null;
@@ -150,6 +145,7 @@ export function deliveryRows(delivery: Delivery | null | undefined) {
       label: 'Destino',
       value: [delivery.address, delivery.city, delivery.department].filter(Boolean).join(', '),
     });
+    if (delivery.tracking) rows.push({ label: 'Número de guía', value: delivery.tracking });
   }
   if (delivery.recipientDocument)
     rows.push({

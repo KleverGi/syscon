@@ -72,9 +72,6 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::get('/admin/payments', [PaymentGatewayController::class, 'adminPayments']);
     Route::patch('/admin/orders/{id}/status', [OrderGatewayController::class, 'orderStatus'])->whereUuid('id');
     Route::post('/admin/notifications/{id}/resend', [OrderGatewayController::class, 'resendNotification'])->whereUuid('id');
-    Route::post('/admin/payments/{id}/confirm', [PaymentGatewayController::class, 'confirmPayment'])->whereUuid('id');
-    Route::post('/admin/payments/{id}/reject', [PaymentGatewayController::class, 'rejectPayment'])->whereUuid('id');
-    Route::post('/payments/{id}/proof', [PaymentGatewayController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
     Route::get('/payments/{id}/proof', [PaymentGatewayController::class, 'proof'])->whereUuid('id');
     Route::post('/payments/{id}/yape', [PaymentGatewayController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
     Route::post('/payments/yape-token-error', [PaymentGatewayController::class, 'yapeTokenError'])->middleware('throttle:10,1');

@@ -144,6 +144,13 @@ Schedule::call(fn () => Artisan::call('orders:expire'))
     ->name('orders-expire')
     ->everyMinute()
     ->withoutOverlapping();
+Artisan::command('orders:pickup-reminders', function (OrderService $orders) {
+    $this->info('Recordatorios de retiro: '.$orders->remindPickups());
+})->purpose('Recuerda a los clientes recoger su compra antes del plazo y al vencer (sigue guardada)');
+Schedule::call(fn () => Artisan::call('orders:pickup-reminders'))
+    ->name('orders-pickup-reminders')
+    ->hourly()
+    ->withoutOverlapping();
 // Supplier feeds are paused: the "Proveedores" section is hidden in the panel at the owner's
 // request, so nothing changes products or stock behind it. `php artisan suppliers:sync` still
 // runs by hand; to resume it, schedule it again (in the current PHP process, since shared

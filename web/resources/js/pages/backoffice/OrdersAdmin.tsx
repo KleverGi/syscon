@@ -404,6 +404,7 @@ function OrdersTable({
                           .filter(Boolean)
                           .join(' · ')}
                       </small>
+                      {order.tracking && <small>Guía {order.tracking}</small>}
                     </>
                   ) : order.deliveryMethod === 'PICKUP' && order.pickupUntil ? (
                     <>

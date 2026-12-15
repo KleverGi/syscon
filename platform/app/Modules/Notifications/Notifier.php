@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class Notifier
 {
-    public const TYPES = ['ORDER_CREATED', 'PAYMENT_CONFIRMED', 'INVOICE_AVAILABLE'];
+    public const TYPES = ['ORDER_CREATED', 'PAYMENT_CONFIRMED', 'INVOICE_AVAILABLE', 'ORDER_SHIPPED', 'PICKUP_REMINDER', 'ORDER_DELIVERED'];
 
     /** Intentos automáticos antes de dejar el aviso para reenvío manual. */
     public const MAX_ATTEMPTS = 5;
@@ -100,7 +100,7 @@ class Notifier
         $invoice = $n->type === 'INVOICE_AVAILABLE' ? DB::table('invoices')->where('id', $n->reference)->first() : null;
         $pdf = $invoice && $invoice->status === 'ACCEPTED' ? $this->files->pdf($invoice)->getContent() : null;
 
-        return new OrderMail($n->type, $order, $invoice, $pdf);
+        return new OrderMail($n->type, $order, $invoice, $pdf, $n->reference ?: null);
     }
 
     public static function view(object $n): array

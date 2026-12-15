@@ -49,13 +49,13 @@ function AccountSummary() {
             Gestiona tus pedidos activos, revisa tus compras y sigue el estado de cada entrega desde
             un solo lugar.
           </p>
-          {summary.pendingPayment > 0 && (
+          {summary.readyToPickUp > 0 && (
             <p className="portal-callout">
               <ReceiptIcon size={18} />
               <span>
-                Tienes <strong>{summary.pendingPayment}</strong>{' '}
-                {summary.pendingPayment === 1 ? 'pedido' : 'pedidos'} con pago pendiente de
-                confirmación.
+                Tienes <strong>{summary.readyToPickUp}</strong>{' '}
+                {summary.readyToPickUp === 1 ? 'compra lista' : 'compras listas'} para recoger en
+                nuestra oficina.
               </span>
             </p>
           )}
@@ -98,9 +98,9 @@ function AccountSummary() {
           </li>
           <li>
             <span>
-              <span className="portal-kpi-label">Pagos pendientes</span>
-              <strong>{summary.pendingPayment}</strong>
-              <small>Esperando confirmación</small>
+              <span className="portal-kpi-label">Por recoger</span>
+              <strong>{summary.readyToPickUp}</strong>
+              <small>Listas en nuestra oficina</small>
             </span>
             <i className="is-red">
               <TagIcon size={20} />

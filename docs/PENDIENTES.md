@@ -1,6 +1,6 @@
 # SYSCON — Lo que falta
 
-_Actualizado: 10/12/2026_
+_Actualizado: 15/12/2026_
 
 ## Estado actual
 
@@ -9,7 +9,7 @@ _Actualizado: 10/12/2026_
 | Código | Repositorio privado `KleverGi/syscon`, rama `main`: `platform/` (API Laravel) y `web/` (tienda y backoffice). Todo subido a GitHub (incluye el reCAPTCHA del registro, 08/12). Los repositorios anteriores de devzone-software quedaron congelados el 23/11 (platform `8555c9e`, web `0dba5f0`). |
 | Entorno local | `platform/` en `:8000` y `web/` en `:8001`; base SQLite en `platform/database/database.sqlite`. |
 | Demo en EC2 | Caddy + PHP-FPM + MySQL. Se despliega desde este repositorio (ver [DESPLIEGUE.md](DESPLIEGUE.md)), y está al día con `main` (`10e8ba0`, desplegado el 09/12: textos legales, IP real del visitante, reCAPTCHA en ingreso y registro, plazos de SUNAT 3/7 días, un solo superadmin, ingreso con Google). Retiro en tienda con la dirección y el horario de demostración (los mismos de local, inventados). IP, accesos y rutas reales: guía privada fuera de git. |
-| Entrega | Solo retiro en tienda y envío a provincia por agencia (flete pagado en destino). Sin envío a domicilio (`DELIVERY_FEE` vacío). |
+| Entrega | Solo retiro en tienda y envío a provincia por agencia (flete pagado en destino). Sin envío a domicilio (quitado del sistema el 15/12). |
 | Pagos | Tienda online **solo con Mercado Pago** (cuenta vendedora de **prueba**), sin verificación manual desde el 01/12: tarjetas por Checkout Pro (sin PagoEfectivo ni PayCash) y **Yape directo** (celular + código de aprobación, se confirma al instante; necesita `MERCADOPAGO_PUBLIC_KEY`). El pago manual con captura quedó apagado (`MANUAL_PAYMENTS=false`). La venta directa sigue aceptando efectivo, tarjeta, Yape, Plin y transferencia. Pasarela simulada apagada en la demo. |
 | Facturación | SUNAT **beta** (modalidad SEE – Del contribuyente): boleta, factura, notas y anulaciones; emisión automática al confirmarse el pago. |
 | Panel | Un solo superadministrador; administradores y vendedores de tienda física con los módulos que elija el superadmin. |
@@ -21,6 +21,14 @@ _Actualizado: 10/12/2026_
 - [ ] Anulaciones enviadas con ticket el 23/11 cuya consulta (`getStatus`) no responde por una caída del servicio beta ("Failed to establish a backside connection"): `RC-20261123-1` (boleta B001-4, entorno local). El cron las vuelve a consultar solo.
 
 ## 2. Depende de nosotros
+
+### Revisión de la lógica (15/12/2026): recomendaciones por decidir
+Encontradas al evaluar todo el sistema. Los puntos 5 a 9 y 11 de esa revisión ya se corrigieron (ver "Hecho").
+- [ ] **Venta en local sin comprobante**: hoy se puede cobrar sin boleta ni factura y la emisión automática nunca la toma. La norma exige comprobante en toda venta (salvo montos de hasta S/ 5 si el cliente no lo pide; que lo confirme el contador). Recomendación: permitir "sin comprobante" solo hasta S/ 5 y, por encima, exigir boleta (anónima hasta S/ 700).
+- [ ] **Ingreso de mercadería**: el registro de compras (suma stock, guarda costo e historial) existe en la API pero no tiene pantalla; Existencias indica editar el stock del producto, que no deja rastro ni costo. Recomendación: pantalla "Ingreso de mercadería" con costo y proveedor, y que la ficha del producto ya no cambie el stock a mano (solo ingresos, ventas, retiros y devoluciones).
+- [ ] **Devoluciones**: un pedido pagado no puede devolverse; la nota de crédito no repone stock ni cambia el pedido, y el reporte sigue contando la venta. Recomendación: acción "Registrar devolución" (total o por productos) que emita la nota de crédito, reponga el stock si el producto vuelve en buen estado, marque el pedido como devuelto y deje el reembolso pendiente; los reportes restan lo devuelto.
+- [ ] **Pagos "Por devolver"**: quedan así para siempre. Recomendación: botón "Devolver en Mercado Pago" que haga el reembolso por su API (o "Marcar como devuelto" con el número de operación si se devolvió por fuera), con estado REFUNDED y registro de quién lo hizo.
+- [ ] **Última unidad pagada dos veces**: como una compra sin pagar no aparta stock, dos clientes pueden pagar la última unidad y uno queda con cobro por devolver. Recomendación: apartar el stock solo mientras el cliente está en Mercado Pago (los minutos del plazo de pago), devolverlo al vencer, y avisar "quedan pocas unidades"; si aun así pasa, el reembolso automático del punto anterior lo resuelve.
 
 ### Demo en EC2
 - [ ] `.env` de la plataforma: cambiar `PICKUP_ADDRESS` y `PICKUP_HOURS` por los reales cuando SYSCON los dé (desde el 09/12 tienen los de demostración) y poner `MERCADOPAGO_PUBLIC_KEY` cuando se usen las credenciales reales.
@@ -72,6 +80,8 @@ _Actualizado: 10/12/2026_
 - La PC de desarrollo tiene poca RAM libre: el sistema llega a detener los servidores locales. Cerrar Docker Desktop y otros programas pesados mientras se trabaja.
 
 ## 5. Hecho (resumen)
+
+- **Revisión de la lógica (15/12)**: el vendedor de tienda física trae "Pedidos" (entrega recojos y alista envíos) y el administrador ya no trae "Caja" sin venta directa; "ventas en el local hoy" por día de Lima; el envío a provincia se marca como enviado con el **número de guía** de la agencia, que el cliente ve en Mis compras y recibe por correo; correos nuevos: compra lista para recoger (con código, dirección y horario), pedido enviado, pedido entregado y recordatorios de retiro (unos días antes del plazo y al vencer; la compra sigue guardada y se entrega igual); quitados el envío a domicilio, el Yape verificado a mano (formulario de captura, verificación en Pagos y datos de pago en el correo) y "Pagos pendientes" de Mi cuenta (ahora "Por recoger").
 
 - **Facturación**: SEE – Del contribuyente; emisión automática al pagar; plazo de envío: factura 3 días (RS 000003-2023) y boleta 7 días (08/12; antes factura 1 día por RS 193-2020); bloqueo de líneas con precio 0; notas de crédito y débito; anulación por RA (serie F) y RC (serie B) con tasa del IGV en el resumen (error 2992 corregido) y lectura de SOAP faults con HTTP 200.
 - **Seguridad**: rutas `/internal/` restringidas por red además del token; `PAYMENT_SANDBOX=false` en la demo; logs compartidos entre `www-data` y SSH.

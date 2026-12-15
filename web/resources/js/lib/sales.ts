@@ -22,13 +22,6 @@ export const paymentMethodLabel = (method: string) =>
 
 export type OnlineGateway = 'MERCADOPAGO' | 'SANDBOX';
 
-/**
- * Paid by the customer of the online store outside it, then checked by SYSCON with the proof: only
- * Yape (Plin and transfers were removed from the online store; the counter still takes them).
- */
-export const manualMethods = [{ value: 'YAPE', label: 'Yape' }] as const;
-export type ManualMethod = (typeof manualMethods)[number]['value'];
-
 /** Online gateway the order page offers: the real one when enabled, otherwise the test one. */
 export function onlineGateway(
   gateways: string[] | undefined,

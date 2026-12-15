@@ -241,7 +241,6 @@ const permissionGroups: {
         label: 'Pagos',
         hint: 'Consultar pagos, rechazos y devoluciones.',
       },
-      { value: 'cash:manage', label: 'Caja', hint: 'Abrir, registrar movimientos y cerrar caja.' },
       {
         value: 'invoices:submit',
         label: 'Comprobantes SUNAT',
@@ -256,6 +255,11 @@ const permissionGroups: {
         value: 'sales:create',
         label: 'Venta directa',
         hint: 'Vender y cobrar en la tienda física. Incluye Caja y Comprobantes SUNAT.',
+      },
+      {
+        value: 'cash:manage',
+        label: 'Caja',
+        hint: 'Abrir, registrar movimientos y cerrar caja. Va con la venta directa.',
       },
       {
         value: 'inventory:manage',
@@ -305,12 +309,13 @@ const roleNames: Record<AccountRole, string> = {
 const roleHints: Record<AccountRole, string> = {
   CUSTOMER: 'Compra en la tienda y ve sus pedidos. No entra al panel.',
   ADMIN: 'Entra al panel y usa solo los módulos que marques abajo.',
-  SELLER: 'Vende y cobra en la tienda física. Sus módulos son fijos.',
+  SELLER:
+    'Vende y cobra en la tienda física, y entrega los recojos y envíos. Sus módulos son fijos.',
   SUPERADMIN: 'Hay uno solo y no se cambia desde aquí.',
 };
 const rank: Record<AccountRole, number> = { CUSTOMER: 0, SELLER: 1, ADMIN: 2, SUPERADMIN: 3 };
 /** The fixed modules of a physical store seller (the platform gives the same ones). */
-const SELLER_MODULES = ['sales:create', 'cash:manage', 'invoices:submit'];
+const SELLER_MODULES = ['orders:manage', 'sales:create', 'cash:manage', 'invoices:submit'];
 /** The standard modules are sent as "no choice", so a later change of the standard reaches them. */
 const chosenModules = (modules: string[]) =>
   modules.length === STANDARD_PERMISSIONS.length &&

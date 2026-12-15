@@ -65,10 +65,14 @@ describe('account dashboard', () => {
     const summary = accountSummary([
       order('3', 'PAYMENT_PENDING', 50),
       order('2', 'SHIPPED', 100),
+      {
+        ...order('4', 'PAID', 20),
+        delivery: { method: 'PICKUP' as const, contactName: 'Ana', contactPhone: '987654321' },
+      },
       order('1', 'DELIVERED', 30),
       order('0', 'CANCELLED', 999),
     ]);
-    expect(summary).toMatchObject({ count: 4, active: 2, pendingPayment: 1, spent: 130 });
+    expect(summary).toMatchObject({ count: 5, active: 3, readyToPickUp: 1, spent: 150 });
     expect(summary.current?.id).toBe('3');
   });
   it('maps the status to the progress bar', () => {

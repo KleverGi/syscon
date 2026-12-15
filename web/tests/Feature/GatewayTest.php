@@ -337,6 +337,18 @@ class GatewayTest extends TestCase
             ->patchJson("/web-api/admin/orders/$id/status", ['status' => 'PROCESSING'])->assertOk()->assertJsonPath('data.status', 'PROCESSING');
     }
 
+    public function test_a_province_shipment_is_marked_as_shipped_with_its_tracking_number(): void
+    {
+        $id = '00000000-0000-0000-0000-0000000000ac';
+        Http::fake([
+            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
+            "java.test/api/orders/$id/status/SHIPPED" => Http::response(['success' => true, 'data' => ['id' => $id, 'status' => 'SHIPPED']], 200),
+        ]);
+        $this->withSession(['syscon' => ['access' => $this->token(['ROLE_SELLER', 'orders:manage']), 'refresh' => 'refresh-secret']])
+            ->patchJson("/web-api/admin/orders/$id/status", ['status' => 'SHIPPED', 'tracking' => 'S-0045'])->assertOk();
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), "/status/SHIPPED") && $request['tracking'] === 'S-0045');
+    }
+
     public function test_store_pickup_is_found_by_code_and_handed_over_with_it(): void
     {
         $id = '00000000-0000-0000-0000-0000000000bb';
@@ -359,7 +371,7 @@ class GatewayTest extends TestCase
     {
         Http::fake(['java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200)]);
         $this->withSession(['syscon' => ['access' => $this->token(['ROLE_ADMIN']), 'refresh' => 'refresh-secret']])
-            ->postJson('/web-api/admin/payments/00000000-0000-0000-0000-0000000000aa/confirm', ['reference' => 'op-1'])->assertForbidden();
+            ->postJson('/web-api/admin/orders/00000000-0000-0000-0000-0000000000aa/pickup', ['code' => '482913'])->assertForbidden();
     }
 
     public function test_admin_inboxes_forward_filters_and_require_permissions(): void
@@ -718,30 +730,15 @@ class GatewayTest extends TestCase
         $this->getJson('/web-api/me')->assertOk()->assertJsonPath('data.firstName', 'Ana María');
     }
 
-    public function test_payment_proofs_go_to_the_platform_and_only_staff_reject_them(): void
+    public function test_yape_checked_by_hand_is_no_longer_offered(): void
     {
         $id = '11111111-2222-3333-4444-555555555555';
-        Http::fake([
-            'java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200),
-            "java.test/api/payments/$id/proof" => Http::response(['success' => true, 'data' => ['status' => 'IN_REVIEW']], 200),
-            "java.test/api/payments/$id/reject" => Http::response(['success' => true, 'data' => ['status' => 'PENDING']], 200),
-        ]);
-        // A real 1x1 PNG (fake()->image() needs the GD extension).
-        $png = \Illuminate\Http\UploadedFile::fake()->createWithContent('yape.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
-        $this->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertUnauthorized();
-
-        $customer = ['syscon.access' => $this->token(), 'syscon.refresh' => 'r'];
-        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'EFECTIVO', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertUnprocessable();
-        $text = \Illuminate\Http\UploadedFile::fake()->create('nota.txt', 1, 'text/plain');
-        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $text], ['Accept' => 'application/json'])->assertUnprocessable();
-        $this->withSession($customer)->post("/web-api/payments/$id/proof", ['method' => 'YAPE', 'operationNumber' => 'OP-1', 'proof' => $png], ['Accept' => 'application/json'])->assertOk();
-        Http::assertSent(fn ($request) => $request->url() === "http://java.test/api/payments/$id/proof" && $request['method'] === 'YAPE'
-            && base64_decode($request['proof']['data']) === file_get_contents($png->getRealPath()));
-
-        $this->withSession($customer)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertForbidden();
+        Http::fake(['java.test/api/auth/me' => Http::response(['success' => true, 'data' => 'id'], 200)]);
         $staff = ['syscon.access' => $this->token(['ROLE_ADMIN', 'payments:confirm']), 'syscon.refresh' => 'r'];
-        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'no'])->assertUnprocessable();
-        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertOk();
+        $this->withSession($staff)->postJson("/web-api/payments/$id/proof", ['method' => 'YAPE'])->assertStatus(405);
+        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/confirm", ['reference' => 'op-1'])->assertNotFound();
+        $this->withSession($staff)->postJson("/web-api/admin/payments/$id/reject", ['reason' => 'No encontramos el pago'])->assertNotFound();
+        $this->withSession($staff)->postJson('/web-api/payments', ['orderId' => $id, 'provider' => 'MANUAL'])->assertUnprocessable();
     }
 
     public function test_a_yape_token_refused_in_the_browser_is_logged_without_the_digits(): void

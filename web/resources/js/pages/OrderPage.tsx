@@ -8,8 +8,6 @@ import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { PickupCard } from '../components/orders/PickupCard';
 import { PurchaseDetail } from '../components/orders/PurchaseDetail';
 import { PaymentDetails } from '../components/orders/PaymentDetails';
-import { ProofForm } from '../components/orders/ProofForm';
-import type { ManualMethod } from '../lib/sales';
 import { StatusBadge } from '../components/shared/StatusBadge';
 import { billingRows } from '../lib/billing';
 import { deliveryRows, forgetCheckoutAttempt, takeCartToEmpty } from '../lib/delivery';
@@ -48,8 +46,6 @@ export function OrderPage() {
   const { data, error, loading, reload } = useData(() => api.order(id), [id]);
   // Not paid yet: a purchase to pay (while loading, a just-created one counts as unpaid).
   const unpaid = data ? data.status === 'PAYMENT_PENDING' : isNew;
-  // The method picked at checkout preselects the proof form.
-  const chosenMethod = (location.state as { method?: ManualMethod } | null)?.method;
   // The payment opened at checkout, if any, to show its details.
   const [payment] = useState<Payment | null>(
     (location.state as { payment?: Payment | null } | null)?.payment ?? null,
@@ -112,11 +108,7 @@ export function OrderPage() {
     return <Navigate to="/checkout" replace />;
 
   // Paid, delivered, cancelled or expired: the purchase detail ("Ver detalle" of Mis compras).
-  if (
-    data &&
-    !['PAYMENT_PENDING', 'PAYMENT_REVIEW'].includes(data.status) &&
-    (!fromGateway || returned)
-  )
+  if (data && data.status !== 'PAYMENT_PENDING' && (!fromGateway || returned))
     return (
       <PurchaseDetail
         order={data}
@@ -133,14 +125,6 @@ export function OrderPage() {
           eyebrow="COMPRA POR PAGAR"
           title="Completa tu pago"
           text="Tu compra se convierte en pedido cuando se confirma el pago. Los productos no quedan reservados: se asignan a quien paga primero."
-        >
-          <p className="page-hero-order">Compra #{shortId(id)}</p>
-        </PageHero>
-      ) : data?.status === 'PAYMENT_REVIEW' ? (
-        <PageHero
-          eyebrow="PAGO EN VERIFICACIÓN"
-          title="Estamos verificando tu pago"
-          text="Tus productos están apartados. Cuando confirmemos el pago, tu compra pasará a ser un pedido."
         >
           <p className="page-hero-order">Compra #{shortId(id)}</p>
         </PageHero>
@@ -226,7 +210,7 @@ export function OrderPage() {
                 </p>
               )}
               {fromGateway && !returned && <p className="flow-note">Confirmando tu pago…</p>}
-              {payment && !data.manualPayment && <PaymentDetails payment={payment} />}
+              {payment && <PaymentDetails payment={payment} />}
               {data.status === 'PAYMENT_PENDING' ? (
                 <>
                   {/* Warn before the customer pays for something someone else already bought. */}
@@ -236,77 +220,31 @@ export function OrderPage() {
                       . Actualiza tu carrito y vuelve a comprar.
                     </p>
                   )}
-                  {data.manualPayment ? (
-                    <>
-                      {data.manualPayment.reviewNote && (
-                        <p className="notice error" role="alert">
-                          No pudimos verificar tu pago: {data.manualPayment.reviewNote}. Revisa los
-                          datos y envía tu comprobante otra vez.
-                        </p>
-                      )}
-                      {data.manualPayment.instructions ? (
-                        <div className="payment-instructions">
-                          <strong>Cómo pagar</strong>
-                          <p>{data.manualPayment.instructions}</p>
-                        </div>
-                      ) : (
-                        <p className="flow-note">
-                          <Link to="/contacto">Escríbenos</Link> para recibir los datos de pago por
-                          Yape.
-                        </p>
-                      )}
-                      <p className="flow-note">
-                        Paga el total de <strong>{money(Number(data.manualPayment.amount))}</strong>{' '}
-                        y envía tu comprobante.
-                        {data.expiresAt &&
-                          ` Si no lo envías antes del ${formatDateTime(data.expiresAt)}, la compra vence.`}
-                      </p>
-                      {!data.unavailable?.length && (
-                        <ProofForm
-                          payment={data.manualPayment}
-                          onSent={reload}
-                          initialMethod={chosenMethod}
-                        />
-                      )}
-                    </>
-                  ) : (
-                    <p className="flow-note">
-                      {gateway
-                        ? 'Paga en línea para confirmar tu pedido.'
-                        : 'El pago en línea no está disponible en este momento; intenta en unos minutos.'}
-                      {
-                        ' Los productos no quedan reservados: se descuentan del stock cuando se confirma tu pago, así que paga cuanto antes.'
-                      }
-                      {data.expiresAt &&
-                        ` Si no pagas antes del ${formatDateTime(data.expiresAt)}, el pedido vence.`}
-                    </p>
-                  )}
+                  <p className="flow-note">
+                    {gateway
+                      ? 'Paga en línea para confirmar tu pedido.'
+                      : 'El pago en línea no está disponible en este momento; intenta en unos minutos.'}
+                    {
+                      ' Los productos no quedan reservados: se descuentan del stock cuando se confirma tu pago, así que paga cuanto antes.'
+                    }
+                    {data.expiresAt &&
+                      ` Si no pagas antes del ${formatDateTime(data.expiresAt)}, el pedido vence.`}
+                  </p>
                   {payError && <ErrorBox message={payError} />}
                   {gateway && !data.unavailable?.length && (
                     <button
                       type="button"
-                      className={`flow-button${data.manualPayment || yapeKey ? ' is-secondary' : ''}`}
+                      className={`flow-button${yapeKey ? ' is-secondary' : ''}`}
                       disabled={busy}
                       onClick={() => payOnline(gateway.provider)}
                     >
                       {busy
                         ? 'Redirigiendo…'
-                        : data.manualPayment
-                          ? 'Prefiero pagar con Mercado Pago'
-                          : yapeKey && gateway.provider === 'MERCADOPAGO'
-                            ? 'Pagar con tarjeta (Mercado Pago)'
-                            : gateway.label}
+                        : yapeKey && gateway.provider === 'MERCADOPAGO'
+                          ? 'Pagar con tarjeta (Mercado Pago)'
+                          : gateway.label}
                     </button>
                   )}
-                </>
-              ) : data.status === 'PAYMENT_REVIEW' && data.manualPayment ? (
-                <>
-                  <p className="notice" role="status">
-                    Recibimos tu comprobante y apartamos tus productos. Estamos verificando tu pago;
-                    cuando lo confirmemos, tu compra pasará a ser un pedido y te avisaremos por
-                    correo.
-                  </p>
-                  <PaymentDetails payment={data.manualPayment} />
                 </>
               ) : (
                 !payment && (

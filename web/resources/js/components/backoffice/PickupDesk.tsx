@@ -120,7 +120,7 @@ export function PickupDesk({ onDelivered }: { onDelivered: () => void }) {
                 ? [
                     {
                       label: 'Recoger hasta',
-                      value: `${formatDateTime(order.pickup.until)}${order.pickup.overdue ? ' · plazo vencido' : ''}`,
+                      value: `${formatDateTime(order.pickup.until)}${order.pickup.overdue ? ' · plazo vencido, sigue guardada' : ''}`,
                     },
                   ]
                 : []),

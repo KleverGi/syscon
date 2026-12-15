@@ -68,12 +68,6 @@ export function PaymentDetails({ payment }: { payment: Payment }) {
           </div>
         )}
       </dl>
-      {payment.instructions && (
-        <div className="payment-instructions">
-          <strong>Cómo pagar</strong>
-          <p>{payment.instructions}</p>
-        </div>
-      )}
     </>
   );
 }

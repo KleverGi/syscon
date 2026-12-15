@@ -53,8 +53,8 @@ class RolesTest extends TestCase
         $this->getJson('/api/admin/payments', $admin)->assertOk();
         // Como vendedor, el admin emite los comprobantes de lo que vende.
         $this->getJson('/api/invoices/series', $admin)->assertOk();
-        $this->getJson('/api/admin/cash/current', $admin)->assertOk();
-        // La venta directa es del superadmin.
+        // La caja va con la venta directa, que es del superadmin (o de quien la reciba).
+        $this->getJson('/api/admin/cash/current', $admin)->assertForbidden();
         $this->postJson('/api/admin/sales', [], $admin)->assertForbidden();
         foreach (['/api/admin/customers?q=ana', '/api/suppliers', '/api/admin/reports/summary', '/api/admin/users', '/api/admin/audit', '/api/admin/purchases', '/api/admin/internal-uses'] as $path) {
             $this->getJson($path, $admin)->assertForbidden();
@@ -203,7 +203,7 @@ class RolesTest extends TestCase
         $profile = ['email' => 'mostrador@syscon.pe', 'firstName' => 'Luis', 'lastName' => 'Quispe', 'documentType' => 'DNI',
             'documentNumber' => '45678913', 'phone' => '987654322', 'role' => 'SELLER'];
         $created = $this->postJson('/api/admin/users', $profile, $super)->assertCreated()->json('data');
-        // By default: sales, cash and receipts.
+        // By default: sales, cash, receipts and orders (the seller hands over pickups at the office).
         $this->assertSame(['SELLER', 'ACTIVE', false], [$created['user']['role'], $created['user']['status'], $created['user']['customPermissions']]);
         $this->assertSame(User::SELLER_PERMISSIONS, $created['user']['permissions']);
 
@@ -214,7 +214,8 @@ class RolesTest extends TestCase
         $this->assertSame(['ROLE_SELLER', ...User::SELLER_PERMISSIONS], $this->claims($changed['accessToken'])['authorities']);
         $this->getJson('/api/admin/cash/current', $seller)->assertOk();
         $this->getJson('/api/invoices/series', $seller)->assertOk();
-        foreach (['/api/admin/orders', '/api/admin/reports/summary', '/api/admin/users', '/api/catalog/admin/products', '/api/admin/internal-uses'] as $path) {
+        $this->getJson('/api/admin/orders', $seller)->assertOk();
+        foreach (['/api/admin/reports/summary', '/api/admin/users', '/api/catalog/admin/products', '/api/admin/internal-uses'] as $path) {
             $this->getJson($path, $seller)->assertForbidden();
         }
 
@@ -312,14 +313,14 @@ class RolesTest extends TestCase
         $admin = $this->token('ADMIN');
         $this->getJson('/api/admin/orders', $admin)->assertOk();
         $this->postJson('/api/catalog/products', ['sku' => 'A-1', 'name' => 'Cable', 'price' => '5.00', 'stock' => 3, 'active' => true], $admin)->assertOk();
-        $this->postJson('/api/admin/cash/open', ['openingAmount' => '100.00'], $admin)->assertOk();
+        $this->postJson('/api/admin/cash/open', ['openingAmount' => '100.00'], $admin)->assertForbidden();
         $this->postJson('/api/admin/sales', [], $admin)->assertForbidden();
         $this->postJson('/api/payments', ['orderId' => (string) Str::uuid(), 'provider' => 'MANUAL'], $this->token('CUSTOMER'));
         $log = $this->getJson('/api/admin/audit?role=ADMIN', $this->token('SUPERADMIN'))->assertOk()->json('data');
         $this->assertSame(3, $log['total']);
         // Los intentos sin permiso también quedan, marcados como rechazados.
         $this->assertSame(['Registró una venta directa', 'Abrió caja', 'Guardó un producto'], array_column($log['items'], 'action'));
-        $this->assertSame([false, true, true], array_column($log['items'], 'ok'));
+        $this->assertSame([false, false, true], array_column($log['items'], 'ok'));
         $this->assertSame(403, $log['items'][0]['status']);
     }
 

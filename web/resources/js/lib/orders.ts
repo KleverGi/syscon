@@ -116,6 +116,9 @@ export const notificationLabels: Record<string, string> = {
   ORDER_CREATED: 'Pedido recibido',
   PAYMENT_CONFIRMED: 'Pago confirmado',
   INVOICE_AVAILABLE: 'Comprobante disponible',
+  ORDER_SHIPPED: 'Pedido enviado (con número de guía)',
+  PICKUP_REMINDER: 'Recordatorio de retiro',
+  ORDER_DELIVERED: 'Pedido entregado',
 };
 
 export const notificationStatusLabels: Record<string, string> = {
@@ -152,7 +155,10 @@ export function accountSummary(orders: Order[]) {
   return {
     count: orders.length,
     active: active.length,
-    pendingPayment: orders.filter((order) => order.status === 'PAYMENT_PENDING').length,
+    // Paid purchases waiting at the office for the customer.
+    readyToPickUp: orders.filter(
+      (order) => order.status === 'PAID' && order.delivery?.method === 'PICKUP',
+    ).length,
     // Only confirmed purchases count towards the spent amount.
     spent: orders
       .filter(

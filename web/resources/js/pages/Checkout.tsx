@@ -9,13 +9,7 @@ import { CardIcon, StoreIcon, TruckIcon } from '../components/icons';
 import { YapeRejected, YapeScreen } from '../components/orders/YapePay';
 import { emptyYape, yapeAllows, yapeToken, YapeTokenError, type YapeForm } from '../lib/yape';
 import { useCartReview } from '../hooks/useCartReview';
-import {
-  lastPayMethod,
-  manualMethods,
-  onlineGateway,
-  rememberPayMethod,
-  type ManualMethod,
-} from '../lib/sales';
+import { lastPayMethod, onlineGateway, rememberPayMethod } from '../lib/sales';
 import {
   billingFromProfile,
   billingPayload,
@@ -43,18 +37,10 @@ import { ErrorBox, useData } from '../ui';
 import '../../css/checkout-steps.css';
 
 /**
- * What the customer pays with: Mercado Pago's page (cards), Yape through Mercado Pago (phone and
- * approval code, confirmed at once) or, if still enabled, Yape checked by SYSCON with a screenshot.
+ * What the customer pays with, always through Mercado Pago: its page (cards), Yape (phone and
+ * approval code, confirmed at once) or the card filled in here.
  */
-type PayChoice = 'GATEWAY' | 'YAPE_MP' | 'CARD_MP' | ManualMethod;
-
-const manualText: Record<ManualMethod, { title: string; text: string; icon: ReactNode }> = {
-  YAPE: {
-    title: 'Yape',
-    text: 'Pagas desde tu app y nos envías el comprobante.',
-    icon: <PaymentLogo brand="YAPE" />,
-  },
-};
+type PayChoice = 'GATEWAY' | 'YAPE_MP' | 'CARD_MP';
 
 const costText = (cost: number | null) =>
   cost === null ? 'No disponible' : cost === 0 ? 'Gratis' : money(cost);
@@ -103,7 +89,6 @@ export function Checkout() {
   const [error, setError] = useState('');
   const methods = useData(api.paymentMethods);
   const gateway = onlineGateway(methods.data?.gateways);
-  const manual = Boolean(methods.data?.manual);
   // Yape through Mercado Pago needs the public key to make the token in the browser.
   const yapeKey = methods.data?.gateways.includes('YAPE')
     ? (methods.data.mercadoPagoPublicKey ?? null)
@@ -124,7 +109,6 @@ export function Checkout() {
   const available: PayChoice[] = [
     ...(yapeKey && !yapeOverLimit ? (['YAPE_MP'] as const) : []),
     ...(cardChoice ? [cardChoice] : []),
-    ...(manual ? manualMethods.map(({ value }) => value) : []),
   ];
   // A card remembered either way is the card option available now.
   const wanted = choice === 'GATEWAY' || choice === 'CARD_MP' ? cardChoice : choice;
@@ -138,9 +122,7 @@ export function Checkout() {
         ? gateway!.provider
         : pay === 'YAPE_MP'
           ? 'YAPE'
-          : pay === 'CARD_MP'
-            ? 'CARD'
-            : 'MANUAL';
+          : 'CARD';
   // The card filled in its own screen, kept until "Pagar y finalizar" (a token, not the number).
   const [card, setCard] = useState<CardData | null>(null);
   const [cardScreen, setCardScreen] = useState({ open: false, error: '' });
@@ -307,7 +289,7 @@ export function Checkout() {
         navigate(`/pedido/${order.id}?nuevo=1`);
         return;
       }
-      if (provider !== 'MANUAL' && payment.paymentUrl) {
+      if (payment.paymentUrl) {
         // The cart is emptied when Mercado Pago confirms the payment, not before.
         if (!buyNow) emptyCartWhenPaid(order.id);
         window.location.assign(payment.paymentUrl);
@@ -578,27 +560,7 @@ export function Checkout() {
                 </button>
               </p>
             )}
-            {manual &&
-              manualMethods.map(({ value }) => (
-                <label key={value} className={`co-pay-option${pay === value ? ' is-active' : ''}`}>
-                  <input
-                    type="radio"
-                    name="pay"
-                    checked={pay === value}
-                    onChange={() => setChoice(value)}
-                  />
-                  <span className="co-radio" aria-hidden="true" />
-                  <span className="co-pay-icon">{manualText[value].icon}</span>
-                  <strong>{manualText[value].title}</strong>
-                </label>
-              ))}
           </div>
-          {pay !== null && pay !== 'GATEWAY' && pay !== 'YAPE_MP' && pay !== 'CARD_MP' && (
-            <p className="co-note">
-              Al finalizar te mostramos los datos para pagar. Envías tu número de operación y la
-              captura; apartamos tus productos y tu pedido se confirma cuando verificamos el pago.
-            </p>
-          )}
           {methods.loading ? (
             <p className="co-note">Consultando los medios de pago…</p>
           ) : !noPayMethods ? (

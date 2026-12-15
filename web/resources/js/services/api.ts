@@ -49,7 +49,6 @@ import type {
   SignUp,
   SupplierJob,
   User,
-  DeliveryMethod,
 } from '../types';
 
 /** A card kept in Mercado Pago's vault for the next purchases. */
@@ -135,7 +134,7 @@ export type OrderFilters = {
   /** Store pickups: every one waiting (pending) or only those past their deadline (overdue). */
   pickup?: 'pending' | 'overdue';
   /** Only one way of delivery (e.g. AGENCY: the province shipments to prepare). */
-  delivery?: DeliveryMethod;
+  delivery?: 'PICKUP' | 'AGENCY';
   /** WEB: bought in the online store; STORE: sold at the shop counter. */
   channel?: 'WEB' | 'STORE';
 };
@@ -188,11 +187,9 @@ export const api = {
     delivery: Delivery;
     idempotencyKey: string;
   }) => request<Order>('/orders', { method: 'POST', body: json(order) }),
-  /** MANUAL returns the order's existing request; a gateway reuses its pending attempt or opens a new one. */
-  createPayment: (
-    orderId: string,
-    provider: 'MANUAL' | 'SANDBOX' | 'MERCADOPAGO' | 'YAPE' | 'CARD' = 'MANUAL',
-  ) => request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
+  /** Reuses the order's pending attempt with that gateway or opens a new one. */
+  createPayment: (orderId: string, provider: 'SANDBOX' | 'MERCADOPAGO' | 'YAPE' | 'CARD') =>
+    request<Payment>('/payments', { method: 'POST', body: json({ orderId, provider }) }),
   /** Charges a Yape token at once: approved confirms the purchase, rejected explains why. */
   payWithYape: (id: string, token: string) =>
     request<Payment>(`/payments/${encodeURIComponent(id)}/yape`, {
@@ -284,33 +281,14 @@ export const api = {
     request<OrderNotification>(`/admin/notifications/${encodeURIComponent(id)}/resend`, {
       method: 'POST',
     }),
-  setOrderStatus: (id: string, status: string) =>
+  /** tracking: the agency's tracking number, required to mark a province shipment as shipped. */
+  setOrderStatus: (id: string, status: string, tracking?: string) =>
     request<Order>(`/admin/orders/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
-      body: json({ status }),
+      body: json(tracking ? { status, tracking } : { status }),
     }),
-  submitProof: (id: string, proof: { method: string; operationNumber: string; proof: File }) => {
-    const form = new FormData();
-    form.append('method', proof.method);
-    form.append('operationNumber', proof.operationNumber);
-    form.append('proof', proof.proof);
-    return request<Payment>(`/payments/${encodeURIComponent(id)}/proof`, {
-      method: 'POST',
-      body: form,
-    });
-  },
-  /** The screenshot or PDF of a Yape payment, opened in a new tab. */
+  /** The screenshot or PDF of a Yape payment checked by hand (before 01/12/2026). */
   paymentProofUrl: (id: string) => `/web-api/payments/${encodeURIComponent(id)}/proof`,
-  rejectPayment: (id: string, reason: string) =>
-    request<Payment>(`/admin/payments/${encodeURIComponent(id)}/reject`, {
-      method: 'POST',
-      body: json({ reason }),
-    }),
-  confirmPayment: (id: string, reference: string) =>
-    request<Payment>(`/admin/payments/${encodeURIComponent(id)}/confirm`, {
-      method: 'POST',
-      body: json({ reference }),
-    }),
   provider: () => request<Provider>('/provider'),
   submitComplaint: (sheet: ComplaintInput) =>
     request<Complaint>('/complaints', { method: 'POST', body: json(sheet) }),

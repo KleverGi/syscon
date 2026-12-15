@@ -71,10 +71,17 @@ class OrderController
     {
         abort_if($status === 'PAID', 403, 'Confirmar pago mediante el módulo de pagos');
         abort_if($status === 'EXPIRED', 403, 'El vencimiento lo aplica el sistema');
-        abort_if($status === 'DELIVERED' && DB::table('orders')->where('id', $id)->value('delivery_method') === DeliveryData::PICKUP, 409,
-            'El retiro en tienda se confirma con el código del cliente');
+        $method = DB::table('orders')->where('id', $id)->value('delivery_method');
+        abort_if($status === 'DELIVERED' && $method === DeliveryData::PICKUP, 409, 'El retiro en tienda se confirma con el código del cliente');
+        // Un envío por agencia se despacha con el número de guía o la clave que da la agencia: con él
+        // el cliente sigue su envío y lo recoge en destino.
+        $tracking = null;
+        if ($status === 'SHIPPED' && $method === DeliveryData::AGENCY) {
+            $tracking = preg_replace('/\s+/u', ' ', trim((string) $r->validate(['tracking' => 'required|string|min:3|max:60'],
+                ['tracking.required' => 'Escribe el número de guía o la clave de envío que te dio la agencia.'])['tracking']));
+        }
 
-        return Api::ok('Estado actualizado', $this->orders->transition($id, $status, $r->user()->id));
+        return Api::ok('Estado actualizado', $this->orders->transition($id, $status, $r->user()->id, $tracking));
     }
 
     public function internalShow(string $id)

@@ -24,7 +24,7 @@ class AgencyShippingTest extends TestCase
     {
         parent::setUp();
         config(['commerce.jwt_secret' => str_repeat('j', 64), 'commerce.admin_email' => null, 'commerce.admin_password' => null,
-            'commerce.delivery.agency' => true, 'commerce.delivery.agencies' => 'Shalom, Olva Courier,Marvisur', 'commerce.delivery.fee' => '']);
+            'commerce.delivery.agency' => true, 'commerce.delivery.agencies' => 'Shalom, Olva Courier,Marvisur']);
         $this->withoutMiddleware(ThrottleRequests::class);
     }
 
@@ -61,6 +61,29 @@ class AgencyShippingTest extends TestCase
         $this->getJson('/api/admin/orders?channel=FERIA', $admin)->assertStatus(422);
     }
 
+    public function test_a_shipment_is_dispatched_with_the_agency_tracking_number_and_the_customer_is_told(): void
+    {
+        $customer = $this->token();
+        $product = app(CatalogService::class)->upsert(['sku' => 'SKU-GUIA', 'name' => 'Router', 'price' => '80.00', 'stock' => 5, 'active' => true]);
+        $order = $this->postJson('/api/orders', ['items' => [['productId' => $product['id'], 'quantity' => 1]], 'billing' => self::BILLING, 'delivery' => self::AGENCY], $customer)->assertOk()->json('data');
+        DB::table('orders')->where('id', $order['id'])->update(['status' => 'PAID']);
+        $admin = $this->token('SUPERADMIN');
+        $this->patchJson("/api/orders/{$order['id']}/status/PROCESSING", [], $admin)->assertOk();
+
+        // Without the agency's tracking number it cannot be marked as shipped.
+        $this->patchJson("/api/orders/{$order['id']}/status/SHIPPED", [], $admin)->assertStatus(422);
+        $this->patchJson("/api/orders/{$order['id']}/status/SHIPPED", ['tracking' => '  S-0045   98712 '], $admin)->assertOk()
+            ->assertJsonPath('data.delivery.tracking', 'S-0045 98712');
+        $this->getJson("/api/orders/{$order['id']}", $customer)->assertJsonPath('data.delivery.tracking', 'S-0045 98712');
+        $this->getJson('/api/admin/orders?delivery=AGENCY', $admin)->assertJsonPath('data.items.0.tracking', 'S-0045 98712');
+        $this->assertDatabaseHas('order_events', ['order_id' => $order['id'], 'to_status' => 'SHIPPED', 'reference' => 'S-0045 98712']);
+        $this->patchJson("/api/orders/{$order['id']}/status/DELIVERED", [], $admin)->assertOk();
+
+        $sent = DB::table('notifications')->where('order_id', $order['id'])->pluck('type')->all();
+        $this->assertContains('ORDER_SHIPPED', $sent);
+        $this->assertContains('ORDER_DELIVERED', $sent);
+    }
+
     public function test_the_checkout_offers_agency_shipping_paid_at_destination_and_no_home_delivery(): void
     {
         $options = $this->getJson('/api/orders/delivery-options')->assertOk()->json('data');
@@ -68,7 +91,7 @@ class AgencyShippingTest extends TestCase
         $this->assertTrue($options['agency']['paysAtDestination']);
         $this->assertSame(['Shalom', 'Olva Courier', 'Marvisur'], $options['agency']['agencies']);
         $this->assertContains('Puno', $options['agency']['departments']);
-        $this->assertFalse($options['delivery']['enabled']);
+        $this->assertArrayNotHasKey('delivery', $options);
     }
 
     public function test_an_agency_order_keeps_the_destination_and_does_not_charge_the_freight(): void
@@ -89,7 +112,7 @@ class AgencyShippingTest extends TestCase
         }
         $this->order(['department' => 'Narnia'] + self::AGENCY)->assertStatus(422);
         $this->order(['recipientDocument' => '123'] + self::AGENCY)->assertStatus(422);
-        // Home delivery is not offered without a fee, and agency shipping can be turned off.
+        // There is no home delivery, and agency shipping can be turned off.
         $this->order(['method' => 'DELIVERY', 'district' => 'Juliaca'] + self::AGENCY)->assertStatus(422);
         config(['commerce.delivery.agency' => false]);
         $this->order(self::AGENCY)->assertStatus(422);

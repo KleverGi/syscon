@@ -14,16 +14,17 @@ return [
     'walk_in_email' => env('WALK_IN_EMAIL', 'mostrador@syscon.local'),
     'admin_email' => env('ADMIN_EMAIL'), 'admin_password' => env('ADMIN_PASSWORD'),
     // Entrega: retiro en tienda (gratis) o envío a provincia por agencia de transporte, con el flete
-    // pagado en destino. El envío a domicilio solo existe si se configura DELIVERY_FEE.
+    // pagado en destino. No hay envío a domicilio.
     'delivery' => [
         'pickup_address' => env('PICKUP_ADDRESS', ''), 'pickup_hours' => env('PICKUP_HOURS', ''),
-        'fee' => env('DELIVERY_FEE', ''), 'areas' => env('DELIVERY_AREAS', ''),
         'agency' => (bool) env('AGENCY_SHIPPING', true),
         'agencies' => env('SHIPPING_AGENCIES', 'Shalom,Olva Courier,Marvisur,Cruz del Sur Cargo'),
     ],
     // Minutos para pagar una compra; luego el intento vence solo. No reserva stock. 0 = sin vencimiento.
-    // pickup_days: plazo para recoger una compra con retiro en tienda; vencido, el panel la señala.
-    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 20), 'pickup_days' => (int) env('ORDER_PICKUP_DAYS', 30)],
+    // pickup_days: plazo para recoger una compra con retiro en tienda; vencido, el panel la señala y
+    // la compra sigue guardada. pickup_reminder_days: cuántos días antes del plazo se recuerda al cliente.
+    'orders' => ['payment_minutes' => (int) env('ORDER_PAYMENT_MINUTES', 20), 'pickup_days' => (int) env('ORDER_PICKUP_DAYS', 30),
+        'pickup_reminder_days' => (int) env('ORDER_PICKUP_REMINDER_DAYS', 3)],
     // Texto que ve el cliente en su solicitud de pago manual (cuentas, CCI, a quién avisar).
     // Web de la tienda: los correos enlazan al detalle del pedido ({web_url}/pedido/{id}).
     'web_url' => env('WEB_URL', ''),

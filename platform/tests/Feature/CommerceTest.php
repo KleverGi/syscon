@@ -279,21 +279,6 @@ class CommerceTest extends TestCase
         $this->getJson('/api/admin/orders/pickup/'.$pickup['code'], $admin)->assertNotFound();
     }
 
-    public function test_home_delivery_goes_through_preparation_and_shipping(): void
-    {
-        config(['commerce.delivery.fee' => '10.00']);
-        $h = $this->token();
-        $admin = $this->token('SUPERADMIN');
-        $o = $this->order($h, $this->product(), 1, self::BILLING, ['method' => 'DELIVERY', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores'] + self::PICKUP);
-        $pay = $this->postJson('/api/payments', ['orderId' => $o['id'], 'provider' => 'MANUAL'], $h)->assertOk()->json('data');
-        $this->postJson('/api/payments/'.$pay['id'].'/confirm', ['reference' => 'BANK-9'], $admin)->assertOk();
-        $this->assertNull($this->getJson('/api/orders/'.$o['id'], $h)->json('data.pickup'));
-        $this->patchJson('/api/orders/'.$o['id'].'/status/DELIVERED', [], $admin)->assertConflict();
-        foreach (['PROCESSING', 'SHIPPED', 'DELIVERED'] as $state) {
-            $this->patchJson('/api/orders/'.$o['id'].'/status/'.$state, [], $admin)->assertOk()->assertJsonPath('data.status', $state);
-        }
-    }
-
     public function test_pickups_past_their_deadline_are_flagged_for_the_store(): void
     {
         [$order, $admin] = $this->paidOrder();
@@ -303,6 +288,27 @@ class CommerceTest extends TestCase
         $this->getJson('/api/admin/orders?pickup=overdue', $admin)->assertOk()->assertJsonPath('data.total', 1)
             ->assertJsonPath('data.items.0.pickupOverdue', true)->assertJsonPath('data.pickupOverdue', 1);
         $this->getJson('/api/admin/orders/'.$order['id'], $admin)->assertJsonPath('data.pickup.overdue', true);
+    }
+
+    public function test_pickup_reminders_are_sent_once_and_an_overdue_purchase_stays_stored(): void
+    {
+        [$order, $admin] = $this->paidOrder();
+        $reminders = fn () => DB::table('notifications')->where('order_id', $order['id'])->where('type', 'PICKUP_REMINDER')->orderBy('reference')->pluck('reference')->all();
+        $this->artisan('orders:pickup-reminders')->assertSuccessful();
+        $this->assertSame([], $reminders());
+
+        $this->travel(28)->days();
+        $this->artisan('orders:pickup-reminders')->assertSuccessful();
+        $this->artisan('orders:pickup-reminders')->assertSuccessful();
+        $this->assertSame(['soon'], $reminders());
+
+        $this->travel(5)->days();
+        $this->artisan('orders:pickup-reminders')->assertSuccessful();
+        $this->assertSame(['overdue', 'soon'], $reminders());
+        // Past the deadline it is still paid and handed over with the code.
+        $code = DB::table('orders')->where('id', $order['id'])->value('pickup_code');
+        $this->postJson('/api/admin/orders/'.$order['id'].'/pickup', ['code' => $code], $admin)->assertOk()->assertJsonPath('data.status', 'DELIVERED');
+        $this->assertDatabaseHas('notifications', ['order_id' => $order['id'], 'type' => 'ORDER_DELIVERED']);
     }
 
     public function test_payment_confirmation_of_cancelled_order_rolls_back(): void
@@ -521,35 +527,25 @@ class CommerceTest extends TestCase
         $this->assertNull($this->order($h, $p, 1, ['address' => ''] + self::BILLING)['billing']['address']);
     }
 
-    public function test_delivery_cost_is_set_by_server_and_included_in_total(): void
+    public function test_there_is_no_home_delivery_and_pickup_is_free(): void
     {
-        config(['commerce.delivery.fee' => '', 'commerce.delivery.pickup_address' => 'Av. Principal 100, Lima']);
+        config(['commerce.delivery.pickup_address' => 'Av. Principal 100, Lima']);
         $h = $this->token();
         $p = $this->product(10);
         $items = [['productId' => $p['id'], 'quantity' => 2]];
         $home = ['method' => 'DELIVERY', 'contactName' => 'Ana Quispe', 'contactPhone' => '987 654 321', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores', 'reference' => 'Frente al parque', 'cost' => '0.01', 'recipientDocument' => '12345678'];
-        $this->getJson('/api/orders/delivery-options')->assertOk()->assertJsonPath('data.delivery.enabled', false)->assertJsonPath('data.pickup.address', 'Av. Principal 100, Lima');
-        // Sin tarifa configurada el envío no está disponible.
+        $options = $this->getJson('/api/orders/delivery-options')->assertOk()->assertJsonPath('data.pickup.address', 'Av. Principal 100, Lima')->json('data');
+        $this->assertArrayNotHasKey('delivery', $options);
         $this->postJson('/api/orders', ['items' => $items, 'billing' => self::BILLING, 'delivery' => $home], $h)->assertUnprocessable();
         $this->postJson('/api/orders', ['items' => $items, 'billing' => self::BILLING], $h)->assertUnprocessable();
-        foreach ([['contactPhone' => '12345'] + self::PICKUP, ['address' => ''] + $home, ['district' => null] + $home, ['method' => 'DRONE'] + self::PICKUP] as $delivery) {
-            config(['commerce.delivery.fee' => '15']);
+        foreach ([['contactPhone' => '12345'] + self::PICKUP, ['method' => 'DRONE'] + self::PICKUP] as $delivery) {
             $this->postJson('/api/orders', ['items' => $items, 'billing' => self::BILLING, 'delivery' => $delivery], $h)->assertUnprocessable();
         }
         $this->assertDatabaseCount('orders', 0);
 
-        config(['commerce.delivery.fee' => '15']);
-        $this->getJson('/api/orders/delivery-options')->assertOk()->assertJsonPath('data.delivery.cost', '15.00');
-        // El costo enviado por el cliente se ignora: lo fija el servidor.
-        $o = $this->order($h, $p, 2, self::BILLING, $home);
-        $this->assertSame(['20.30', '15.00', '35.30'], [$o['subtotal'], $o['delivery']['cost'], $o['total']]);
-        $this->assertSame(['DELIVERY', '987654321', 'Jr. Las Flores 245', 'Miraflores'], [$o['delivery']['method'], $o['delivery']['contactPhone'], $o['delivery']['address'], $o['delivery']['district']]);
-        $payment = $this->postJson('/api/payments', ['orderId' => $o['id'], 'provider' => 'MANUAL'], $h)->assertOk()->json('data');
-        $this->assertSame('35.30', $payment['amount']);
-
         // Retirar en tienda es gratis y no guarda dirección aunque llegue una.
-        $pickup = $this->order($h, $p, 1, self::BILLING, ['address' => 'Jr. Las Flores 245', 'district' => 'Miraflores'] + self::PICKUP);
-        $this->assertSame(['10.15', '0.00', null], [$pickup['total'], $pickup['delivery']['cost'], $pickup['delivery']['address']]);
+        $pickup = $this->order($h, $p, 1, self::BILLING, ['address' => 'Jr. Las Flores 245', 'district' => 'Miraflores', 'cost' => '9.00'] + self::PICKUP);
+        $this->assertSame(['10.15', '0.00', null, null], [$pickup['total'], $pickup['delivery']['cost'], $pickup['delivery']['address'], $pickup['delivery']['district']]);
     }
 
     public function test_idempotency_key_returns_the_same_order_without_creating_it_twice(): void
@@ -574,10 +570,11 @@ class CommerceTest extends TestCase
 
     public function test_invoice_xml_lists_delivery_so_lines_match_the_total(): void
     {
-        config(['commerce.delivery.fee' => '12.50']);
         $h = $this->token();
         $admin = $this->token('SUPERADMIN');
-        $o = $this->order($h, $this->product(), 1, self::BILLING, ['method' => 'DELIVERY', 'address' => 'Jr. Las Flores 245', 'district' => 'Miraflores'] + self::PICKUP);
+        $o = $this->order($h, $this->product(), 1, self::BILLING);
+        // Pedido antiguo con envío a domicilio (ya no se ofrece): su comprobante sigue listando el envío.
+        DB::table('orders')->where('id', $o['id'])->update(['delivery_method' => 'DELIVERY', 'delivery_cost' => '12.50', 'total' => '22.65', 'taxable_amount' => '19.19', 'tax_amount' => '3.46']);
         app(OrderService::class)->transition($o['id'], 'PAID');
         $invoice = $this->postJson('/api/invoices', ['orderId' => $o['id'], 'type' => '03'], $admin)->assertOk()->json('data');
         $xml = DB::table('xml_documents')->where('invoice_id', $invoice['id'])->value('generated_xml');
@@ -979,7 +976,8 @@ class CommerceTest extends TestCase
         Mail::assertSent(OrderMail::class, 1);
         Mail::assertSent(OrderMail::class, fn ($m) => $m->kind === 'ORDER_CREATED' && $m->hasTo('ana@example.com'));
         $html = (new OrderMail('ORDER_CREATED', app(OrderService::class)->get($order['id']), null, null))->render();
-        $this->assertStringContainsString('Yape 999 888 777', $html);
+        // La tienda cobra solo con Mercado Pago: el correo no da datos para pagar por fuera.
+        $this->assertStringNotContainsString('Yape 999 888 777', $html);
         $this->assertStringContainsString('https://tienda.test/pedido/'.$order['id'], $html);
 
         $payment = $this->postJson('/api/payments', ['orderId' => $order['id'], 'provider' => 'MANUAL'], $customer)->json('data');

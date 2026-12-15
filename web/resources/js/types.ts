@@ -50,11 +50,13 @@ export type Delivery = {
   city?: string | null;
   /** DNI of whoever picks the parcel up at the agency. */
   recipientDocument?: string | null;
+  /** Province shipment: the agency's tracking number, set when it is dispatched. */
+  tracking?: string | null;
+  shippedAt?: string | null;
 };
 /** GET /orders/delivery-options: what the checkout can offer and what each option costs. */
 export type DeliveryOptions = {
   pickup: { enabled: boolean; cost: string; address: string | null; hours: string | null };
-  delivery: { enabled: boolean; cost: string | null; areas: string | null };
   /** Optional while the platform is older than agency shipping. */
   agency?: {
     enabled: boolean;
@@ -65,8 +67,6 @@ export type DeliveryOptions = {
   };
 };
 export type Order = {
-  /** Yape request of the purchase, if the customer chose it. */
-  manualPayment?: Payment | null;
   /** Unpaid purchase: products that no longer have enough stock (do not pay for them). */
   unavailable?: string[];
   id: string;
@@ -117,13 +117,11 @@ export type Payment = {
   amount: string;
   paymentUrl?: string | null;
   externalReference?: string | null;
-  /** Configured manual payment instructions, only while the payment is pending. */
-  instructions?: string | null;
   createdAt?: string | null;
   confirmedAt?: string | null;
   /** Backoffice only: e-mail of whoever confirmed it. */
   confirmedBy?: string | null;
-  /** Transfer, Yape or Plin: how it was paid and the proof the customer sent. */
+  /** Yape checked by hand (until 01/12/2026): how it was paid and the proof the customer sent. */
   method?: 'TRANSFER' | 'YAPE' | 'PLIN' | null;
   operationNumber?: string | null;
   hasProof?: boolean;
@@ -228,6 +226,8 @@ export type AdminOrderSummary = {
   pickupUntil?: string | null;
   /** 6-digit code the customer shows to pick up the purchase at the office. */
   pickupCode?: string | null;
+  /** Province shipment: the agency's tracking number once dispatched. */
+  tracking?: string | null;
   pickupOverdue?: boolean;
   payment: { id: string; status: string } | null;
   invoice: { id: string; serialNumber: string; status: string } | null;
@@ -313,7 +313,7 @@ export type CustomerMatch = {
 };
 export type OrderNotification = {
   id: string;
-  /** ORDER_CREATED, PAYMENT_CONFIRMED or INVOICE_AVAILABLE. */
+  /** ORDER_CREATED, PAYMENT_CONFIRMED, INVOICE_AVAILABLE, ORDER_SHIPPED, PICKUP_REMINDER or ORDER_DELIVERED. */
   type: string;
   reference: string | null;
   recipient: string;

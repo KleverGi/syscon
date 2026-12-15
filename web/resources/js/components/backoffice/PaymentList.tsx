@@ -22,9 +22,7 @@ export function PaymentList({
 }) {
   const action = (payment: AdminPayment) => (
     <button type="button" className="link-button payment-open" onClick={() => onSelect(payment)}>
-      {payment.status === 'PENDING' && payment.provider === 'MANUAL'
-        ? 'Verificar abono'
-        : 'Ver estado'}
+      Ver estado
       <span className="visually-hidden"> del pago {shortId(payment.id)}</span>
     </button>
   );

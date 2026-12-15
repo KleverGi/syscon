@@ -184,7 +184,8 @@ class OrderService
         $deliveryCost = bcadd((string) ($o->delivery_cost ?? '0'), '0', 2);
         $delivery = $o->delivery_method === null ? null : ['method' => $o->delivery_method, 'cost' => $deliveryCost, 'contactName' => $o->contact_name, 'contactPhone' => $o->contact_phone, 'address' => $o->delivery_address, 'district' => $o->delivery_district, 'reference' => $o->delivery_reference,
             'agency' => $o->delivery_agency ?? null, 'department' => $o->delivery_department ?? null, 'city' => $o->delivery_city ?? null,
-            'recipientDocument' => $o->recipient_document ?? null];
+            'recipientDocument' => $o->recipient_document ?? null,
+            'tracking' => $o->shipping_tracking ?? null, 'shippedAt' => self::iso($o->shipped_at ?? null)];
         // El código solo lo ve el cliente (OrderController::show lo quita para el personal).
         $pickup = $o->delivery_method === DeliveryData::PICKUP && ($o->pickup_until ?? null) ? ['code' => $o->pickup_code, 'until' => self::iso($o->pickup_until),
             'pickedUpAt' => self::iso($o->picked_up_at), 'overdue' => $o->status === 'PAID' && now()->greaterThan($o->pickup_until)] : null;
@@ -225,6 +226,7 @@ class OrderService
             abort_unless(hash_equals($o->pickup_code, $code), 422, 'El código de retiro no coincide');
             DB::table('orders')->where('id', $id)->update(['status' => 'DELIVERED', 'picked_up_at' => now(), 'picked_up_by' => $actor, 'updated_at' => now()]);
             $this->record($id, $actor, 'PICKED_UP', 'PAID', 'DELIVERED', 'Recogido en tienda');
+            app(Notifier::class)->queue($id, 'ORDER_DELIVERED');
 
             return $this->get($id);
         }, 3);
@@ -239,6 +241,29 @@ class OrderService
     public static function pickupDays(): int
     {
         return max(1, (int) config('commerce.orders.pickup_days', 30));
+    }
+
+    /**
+     * Recordatorios de retiro: uno cuando faltan pocos días para el plazo y otro al vencer. Pasado el
+     * plazo la compra sigue guardada en la oficina y se entrega igual con el código; nunca se cancela
+     * sola, porque ya está pagada. Cada aviso se envía una sola vez por compra.
+     */
+    public function remindPickups(): int
+    {
+        $soon = now()->addDays(max(1, (int) config('commerce.orders.pickup_reminder_days', 3)));
+        $orders = DB::table('orders')->where('delivery_method', DeliveryData::PICKUP)->where('status', 'PAID')
+            ->where('channel', 'WEB')->whereNotNull('pickup_until')->where('pickup_until', '<=', $soon)->get(['id', 'pickup_until']);
+        $count = 0;
+        foreach ($orders as $o) {
+            $stage = now()->greaterThan($o->pickup_until) ? 'overdue' : 'soon';
+            $before = DB::table('notifications')->where('order_id', $o->id)->where('type', 'PICKUP_REMINDER')->where('reference', $stage)->exists();
+            if (! $before) {
+                app(Notifier::class)->queue($o->id, 'PICKUP_REMINDER', $stage);
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     /** Seis dígitos al azar, distintos de los de las otras compras que esperan su retiro. */
@@ -310,7 +335,8 @@ class OrderService
             };
             $pickup = $target === 'PAID' && $o->delivery_method === DeliveryData::PICKUP && ($o->channel ?? 'WEB') === 'WEB'
                 ? ['pickup_code' => self::pickupCode(), 'pickup_until' => now()->addDays(self::pickupDays())] : [];
-            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()] + $expires + $pickup);
+            $shipped = $target === 'SHIPPED' ? ['shipped_at' => now(), 'shipping_tracking' => $reference] : [];
+            DB::table('orders')->where('id', $id)->update(['status' => $target, 'updated_at' => now()] + $expires + $pickup + $shipped);
             if (in_array($target, self::RELEASED, true)) {
                 // Una solicitud de pago pendiente o en verificación ya no puede confirmarse.
                 DB::table('payments')->where('order_id', $id)->whereIn('status', ['PENDING', 'IN_REVIEW'])->update(['status' => 'CANCELLED', 'updated_at' => now()]);
@@ -326,6 +352,10 @@ class OrderService
             if ($target === 'PAID') {
                 app(Notifier::class)->queue($id, 'PAYMENT_CONFIRMED');
                 app(N8n::class)->emit('order.paid', $id, N8n::order($id));
+            }
+            // Avisos del envío; una venta en mostrador se entrega en el acto y no los necesita.
+            if (in_array($target, ['SHIPPED', 'DELIVERED'], true) && ($o->channel ?? 'WEB') === 'WEB') {
+                app(Notifier::class)->queue($id, $target === 'SHIPPED' ? 'ORDER_SHIPPED' : 'ORDER_DELIVERED');
             }
 
             return $this->get($id);

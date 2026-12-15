@@ -16,7 +16,7 @@ class PaymentGatewayController extends GatewayController
     {
         if ($error = $this->requireLogin()) return $error;
         // Online gateways (SANDBOX is simulated): the platform rejects any that is not enabled.
-        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:MANUAL,SANDBOX,MERCADOPAGO,YAPE,CARD']);
+        $data = $request->validate(['orderId' => 'required|uuid', 'provider' => 'required|in:SANDBOX,MERCADOPAGO,YAPE,CARD']);
         return $this->reply($this->api->authenticated('POST', '/api/payments', $data));
     }
 
@@ -98,43 +98,10 @@ class PaymentGatewayController extends GatewayController
         return $this->reply($this->api->authenticated('GET', '/api/admin/payments'.OrderGatewayController::query($data)));
     }
 
-    /**
-     * Transferencia, Yape o Plin: the customer sends the operation number and a screenshot or PDF
-     * (up to 5 MB). The file travels to the platform as base64; the platform checks its content.
-     */
-    public function submitProof(string $id, Request $request): JsonResponse
-    {
-        if ($error = $this->requireLogin()) return $error;
-        $data = $request->validate([
-            'method' => 'required|in:TRANSFER,YAPE,PLIN',
-            'operationNumber' => ['required', 'string', 'min:4', 'max:40', 'regex:/^[A-Za-z0-9-]+$/'],
-            'proof' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
-        ], [], ['method' => 'medio de pago', 'operationNumber' => 'número de operación', 'proof' => 'captura del pago']);
-        return $this->reply($this->api->authenticated('POST', "/api/payments/$id/proof", [
-            'method' => $data['method'],
-            'operationNumber' => $data['operationNumber'],
-            'proof' => ['data' => base64_encode((string) file_get_contents($data['proof']->getRealPath()))],
-        ]));
-    }
-
-    /** The screenshot: its buyer and the staff who check payments can open it. */
+    /** The screenshot of a Yape payment checked by hand before 01/12/2026: its buyer and the staff can open it. */
     public function proof(string $id): Response
     {
         if ($error = $this->requireLogin()) return $error;
         return $this->sendFile($this->api->download("/api/payments/$id/proof"));
-    }
-
-    public function rejectPayment(string $id, Request $request): JsonResponse
-    {
-        if ($error = $this->requirePermission('payments:confirm')) return $error;
-        $data = $request->validate(['reason' => 'required|string|min:5|max:255'], [], ['reason' => 'motivo']);
-        return $this->reply($this->api->authenticated('POST', "/api/payments/$id/reject", $data));
-    }
-
-    public function confirmPayment(string $id, Request $request): JsonResponse
-    {
-        if ($error = $this->requirePermission('payments:confirm')) return $error;
-        $data = $request->validate(['reference' => 'required|string|max:255']);
-        return $this->reply($this->api->authenticated('POST', "/api/payments/$id/confirm", $data));
     }
 }

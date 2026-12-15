@@ -38,13 +38,15 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  /** Province shipment: the agency's tracking number, asked before marking it as shipped. */
+  const [tracking, setTracking] = useState('');
 
   const transition = async (status: string) => {
     setBusy(status);
     setMessage('');
     setActionError('');
     try {
-      await api.setOrderStatus(id, status);
+      await api.setOrderStatus(id, status, status === 'SHIPPED' ? tracking.trim() : undefined);
       setMessage(`Estado actualizado a “${statusLabel(orderStatusLabels, status)}”.`);
       setConfirmCancel(false);
       reload();
@@ -66,7 +68,6 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
     can(user, permissions.invoicesSubmit) &&
     !hasMainInvoice &&
     ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(data.status);
-  const pendingPayment = data.payments.find((payment) => payment.status === 'PENDING');
 
   return (
     <div className="bo-detail-grid">
@@ -96,7 +97,7 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
                 ? [
                     {
                       label: 'Recoger hasta',
-                      value: `${formatDateTime(data.pickup.until)}${data.pickup.overdue ? ' · plazo vencido' : ''}`,
+                      value: `${formatDateTime(data.pickup.until)}${data.pickup.overdue ? ' · plazo vencido, sigue guardada' : ''}`,
                     },
                   ]
                 : []),
@@ -138,14 +139,6 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
           </ul>
         ) : (
           <p className="muted">El cliente aún no solicitó el pago.</p>
-        )}
-        {pendingPayment && can(user, permissions.paymentsConfirm) && (
-          <Link
-            className="button button-secondary full"
-            to={`/admin/pagos?id=${pendingPayment.id}`}
-          >
-            Verificar pago
-          </Link>
         )}
 
         <h3 className="flow-subtitle">Comprobantes</h3>
@@ -211,19 +204,38 @@ export function AdminOrderDetail({ id, onChanged }: { id: string; onChanged: () 
           <div className="form-stack">
             {options
               .filter((status) => status !== 'CANCELLED')
-              .map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  className="button button-primary"
-                  disabled={Boolean(busy)}
-                  onClick={() => transition(status)}
-                >
-                  {busy === status
-                    ? 'Actualizando…'
-                    : `Marcar como ${statusLabel(labels, status).toLowerCase()}`}
-                </button>
-              ))}
+              .map((status) => {
+                const needsTracking = status === 'SHIPPED' && data.delivery?.method === 'AGENCY';
+                return (
+                  <div key={status} className="form-stack">
+                    {needsTracking && (
+                      <label className="field">
+                        Número de guía o clave de envío
+                        <input
+                          value={tracking}
+                          onChange={(event) => setTracking(event.target.value)}
+                          maxLength={60}
+                          placeholder={`El que te dio ${data.delivery?.agency ?? 'la agencia'}`}
+                        />
+                        <small>
+                          El cliente lo recibe por correo y lo ve en Mis compras para recoger su
+                          pedido.
+                        </small>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={Boolean(busy) || (needsTracking && tracking.trim().length < 3)}
+                      onClick={() => transition(status)}
+                    >
+                      {busy === status
+                        ? 'Actualizando…'
+                        : `Marcar como ${statusLabel(labels, status).toLowerCase()}`}
+                    </button>
+                  </div>
+                );
+              })}
             {options.includes('CANCELLED') &&
               (confirmCancel ? (
                 <div className="bo-confirm" role="group" aria-label="Confirmar cancelación">

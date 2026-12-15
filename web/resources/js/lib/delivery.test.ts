@@ -16,7 +16,6 @@ import {
 
 const options: DeliveryOptions = {
   pickup: { enabled: true, cost: '0.00', address: 'Av. Principal 100', hours: null },
-  delivery: { enabled: true, cost: '15.00', areas: 'Lima Metropolitana' },
 };
 const pickup: DeliveryForm = {
   method: 'PICKUP',
@@ -31,12 +30,6 @@ const pickup: DeliveryForm = {
   city: '',
   recipientDocument: '12345678',
 };
-const home: DeliveryForm = {
-  ...pickup,
-  method: 'DELIVERY',
-  address: 'Jr. Las Flores 245',
-  district: 'Miraflores',
-};
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -48,16 +41,12 @@ const memory = () => {
 };
 
 describe('delivery', () => {
-  it('validates contact data and the address only for home delivery', () => {
+  it('validates the contact data and offers no home delivery', () => {
     expect(validateDelivery(pickup, options)).toEqual({});
-    expect(validateDelivery(home, options)).toEqual({});
     expect(
       validateDelivery({ ...pickup, contactPhone: '12345' }, options).contactPhone,
     ).toBeDefined();
-    const missing = validateDelivery({ ...home, address: '', district: ' ' }, options);
-    expect(Object.keys(missing).sort()).toEqual(['address', 'district']);
-    const disabled = { ...options, delivery: { enabled: false, cost: null, areas: null } };
-    expect(validateDelivery(home, disabled).method).toMatch(/no está disponible/);
+    expect(validateDelivery({ ...pickup, method: 'DELIVERY' }, options).method).toBeDefined();
   });
   it('drops the address when picking up and normalizes values', () => {
     expect(deliveryPayload({ ...pickup, address: 'X 123', contactPhone: '987 654 321' })).toEqual({
@@ -72,22 +61,14 @@ describe('delivery', () => {
       city: null,
       recipientDocument: '12345678',
     });
-    expect(deliveryPayload({ ...home, reference: '  ' }).reference).toBeNull();
   });
-  it('uses the cost published by the platform', () => {
+  it('uses the cost published by the platform and nothing for home delivery', () => {
     expect(deliveryCost('PICKUP', options)).toBe(0);
-    expect(deliveryCost('DELIVERY', options)).toBe(15);
-    expect(deliveryCost('DELIVERY', null)).toBeNull();
-  });
-  it('does not treat an unknown, invalid or disabled delivery rate as free', () => {
-    for (const cost of [null, '', ' ', '-1', 'NaN', 'Infinity', 'por cotizar']) {
-      const unavailable = { ...options, delivery: { ...options.delivery, cost } };
-      expect(deliveryCost('DELIVERY', unavailable)).toBeNull();
-      expect(validateDelivery(home, unavailable).method).toBeDefined();
+    expect(deliveryCost('PICKUP', null)).toBeNull();
+    expect(deliveryCost('DELIVERY', options)).toBeNull();
+    for (const cost of ['', ' ', '-1', 'NaN', 'Infinity', 'por cotizar']) {
+      expect(deliveryCost('PICKUP', { pickup: { ...options.pickup, cost } })).toBeNull();
     }
-    expect(
-      deliveryCost('DELIVERY', { ...options, delivery: { ...options.delivery, cost: '0.00' } }),
-    ).toBe(0);
     expect(
       deliveryCost('PICKUP', { ...options, pickup: { ...options.pickup, enabled: false } }),
     ).toBeNull();
@@ -110,7 +91,12 @@ describe('delivery', () => {
     expect(Object.keys(errors.place)).toEqual(['agency']);
     expect(deliveryRows(null)[0].value).toMatch(/asesor/);
     expect(
-      deliveryRows({ ...deliveryPayload(home), cost: '15.00' }).map((row) => row.label),
+      deliveryRows({
+        ...deliveryPayload(pickup),
+        method: 'DELIVERY',
+        address: 'Jr. Las Flores 245',
+        cost: '15.00',
+      }).map((row) => row.label),
     ).toEqual(['Entrega', 'Contacto', 'Dirección', 'DNI de quien recoge']);
     expect(deliveryRows({ ...deliveryPayload(pickup), cost: '0.00' }).at(-1)).toEqual({
       label: 'DNI de quien retira',
