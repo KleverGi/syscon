@@ -87,7 +87,7 @@ Route::prefix('web-api')->middleware(SessionIdleTimeout::class)->group(function 
     Route::post('/admin/invoices/{id}/reconcile', [InvoiceGatewayController::class, 'reconcile'])->whereUuid('id');
     Route::post('/admin/invoices/{id}/void', [InvoiceGatewayController::class, 'void'])->whereUuid('id');
     Route::post('/admin/invoices/{id}/void/check', [InvoiceGatewayController::class, 'checkVoid'])->whereUuid('id');
-    Route::get('/admin/invoices/{id}/{format}', [InvoiceGatewayController::class, 'file'])->whereUuid('id')->whereIn('format', ['pdf', 'ticket', 'xml', 'cdr']);
+    Route::get('/admin/invoices/{id}/{format}', [InvoiceGatewayController::class, 'file'])->whereUuid('id')->whereIn('format', ['pdf', 'ticket', 'receipt', 'xml', 'cdr']);
     Route::post('/admin/sales', [SaleGatewayController::class, 'store']);
     Route::get('/admin/cash/current', [CashGatewayController::class, 'current']);
     Route::post('/admin/cash/open', [CashGatewayController::class, 'open']);

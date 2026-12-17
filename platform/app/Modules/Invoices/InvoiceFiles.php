@@ -87,18 +87,34 @@ class InvoiceFiles
         return $this->file($pdf->output(), 'application/pdf', self::filename($invoice, 'ticket.pdf'), true);
     }
 
+    /**
+     * El ticket como página para imprimir desde el navegador: 80 mm de ancho y sin márgenes de
+     * página, así la tienda fija el papel al tamaño exacto del ticket (Chrome no ajusta un PDF al
+     * rollo: lo pone en el papel por defecto de la impresora).
+     */
+    public function receipt(object $invoice): Response
+    {
+        return response($this->html($invoice, 'invoices.ticket', ['screen' => true]), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'inline; filename="'.self::filename($invoice, 'html').'"',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     private function dompdf(): Dompdf
     {
         return new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'fontCache' => storage_path('framework/cache'), 'tempDir' => sys_get_temp_dir()]);
     }
 
     /** HTML de la representación impresa (A4 o ticket), antes de convertirlo a PDF. */
-    public function html(object $invoice, string $view = 'invoices.pdf'): string
+    public function html(object $invoice, string $view = 'invoices.pdf', array $extra = []): string
     {
         $lines = DB::table('invoice_lines')->where('invoice_id', $invoice->id)->orderBy('line_number')->get();
         $signed = DB::table('xml_documents')->where('invoice_id', $invoice->id)->value('signed_xml');
 
-        return view($view, [
+        return view($view, array_merge([
             'invoice' => $invoice, 'lines' => $lines, 'title' => self::TITLES[$invoice->type],
             'warning' => self::warning($invoice), 'hash' => $invoice->status === 'ACCEPTED' ? self::digest($signed) : null,
             'qr' => $invoice->status === 'ACCEPTED' ? self::qr($invoice) : null, 'words' => AmountInWords::soles((string) $invoice->total),
@@ -107,7 +123,8 @@ class InvoiceFiles
             'reason' => $invoice->note_code ? (($invoice->type === '07' ? InvoiceLines::CREDIT_REASONS : InvoiceLines::DEBIT_REASONS)[$invoice->note_code] ?? null) : null,
             'unitValue' => fn ($line) => Tax::unitValue((string) $line->unit_price, (string) $invoice->tax_rate),
             'issuer' => ['ruc' => (string) config('commerce.sunat.ruc'), 'name' => (string) config('commerce.sunat.legal_name'), 'address' => (string) config('commerce.sunat.address')],
-        ])->render();
+            'screen' => false,
+        ], $extra))->render();
     }
 
     /** XML firmado si ya se envió; si no, el XML generado del borrador. */

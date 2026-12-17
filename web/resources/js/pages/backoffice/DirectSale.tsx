@@ -13,7 +13,13 @@ import {
 } from '../../lib/billing';
 import { addToCart, cartTotal, setCartQuantity } from '../../lib/cart';
 import { matchesQuery } from '../../lib/catalog';
-import { printFormats, printPdf, savePrintFormat, savedPrintFormat } from '../../lib/print';
+import {
+  printFormats,
+  printPdf,
+  printTicket,
+  savePrintFormat,
+  savedPrintFormat,
+} from '../../lib/print';
 import type { PrintFormat } from '../../lib/print';
 import {
   cashChange,
@@ -193,7 +199,9 @@ export function DirectSale() {
 
   const printInvoice = async (invoice: Invoice, format: 'ticket' | 'pdf') => {
     try {
-      await printPdf(invoiceFileUrl(invoice.id, format));
+      // The ticket prints as a page fitted to the 80 mm roll; A4 as the PDF.
+      if (format === 'ticket') await printTicket(invoiceFileUrl(invoice.id, 'receipt'));
+      else await printPdf(invoiceFileUrl(invoice.id, 'pdf'));
       setDone((current) => current && { ...current, printError: '' });
     } catch (e) {
       setDone(

@@ -978,6 +978,12 @@ class CommerceTest extends TestCase
         $this->assertStringContainsString('20999999995-01-F001-1.ticket.pdf', $ticket->headers->get('Content-Disposition'));
         $this->assertMatchesRegularExpression('#/MediaBox \[0(\.0+)? 0(\.0+)? 226\.77#', $ticket->getContent());
         $this->get('/api/invoices/'.$invoice['id'].'/ticket', $this->token())->assertForbidden();
+        // El ticket como página para imprimir ajustado al rollo de 80 mm desde el navegador.
+        $receipt = $this->get('/api/invoices/'.$invoice['id'].'/receipt', $admin)->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8');
+        $this->assertStringContainsString('width: 80mm', $receipt->getContent());
+        $this->assertStringContainsString('F001-1', $receipt->getContent());
+        $this->assertStringContainsString("default-src 'none'", $receipt->headers->get('Content-Security-Policy'));
+        $this->get('/api/invoices/'.$invoice['id'].'/receipt', $this->token())->assertForbidden();
 
         // Aceptado por el servicio beta: es una prueba; en producción es la representación válida.
         DB::table('invoices')->where('id', $invoice['id'])->update(['status' => 'ACCEPTED']);

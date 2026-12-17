@@ -70,3 +70,51 @@ export async function printPdf(url: string): Promise<void> {
   // The frame stays until the next print: removing it at once would cancel the print window.
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 }
+
+/** Pixels of the browser (96 per inch) to millimetres. */
+const toMm = (px: number) => (px * 25.4) / 96;
+
+/**
+ * Prints the 80 mm ticket fitted to the roll: the ticket comes as a page, its height is measured
+ * here and the paper is set to exactly 80 mm × that height with no margins. Chrome honours that
+ * size (a PDF, instead, is placed on the printer's default paper, usually A4).
+ */
+export async function printTicket(url: string): Promise<void> {
+  const response = await fetch(url, { credentials: 'same-origin' });
+  if (!response.ok) throw new Error('No se pudo obtener el ticket para imprimir.');
+  const html = await response.text();
+  document.getElementById('print-frame')?.remove();
+  const frame = document.createElement('iframe');
+  frame.id = 'print-frame';
+  frame.title = 'Ticket para imprimir';
+  frame.setAttribute('aria-hidden', 'true');
+  // Off screen, 80 mm wide so the ticket lays out as it will print.
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:2000px;border:0';
+  await new Promise<void>((resolve, reject) => {
+    frame.onload = () => {
+      try {
+        const doc = frame.contentDocument;
+        const win = frame.contentWindow;
+        if (!doc || !win) throw new Error('No se pudo preparar el ticket.');
+        const images = Array.from(doc.images).map((img) =>
+          img.complete
+            ? Promise.resolve()
+            : new Promise((done) => (img.onload = img.onerror = done)),
+        );
+        void Promise.all(images).then(() => {
+          const height = Math.ceil(toMm(doc.body.getBoundingClientRect().height)) + 4;
+          const page = doc.createElement('style');
+          page.textContent = `@page { size: 80mm ${height}mm; margin: 0; }`;
+          doc.head.appendChild(page);
+          win.focus();
+          win.print();
+          resolve();
+        }, reject);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    frame.srcdoc = html;
+    document.body.appendChild(frame);
+  });
+}

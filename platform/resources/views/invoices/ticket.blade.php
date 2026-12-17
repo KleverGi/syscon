@@ -5,8 +5,15 @@
 <title>{{ $title }} {{ $invoice->serial_number }}</title>
 <style>
     /* Ticket para impresora térmica de 80 mm (72 mm imprimibles). */
+@if($screen)
+    /* Desde el navegador: el papel lo fija la tienda al alto del ticket; sin márgenes de página. */
+    @page { size: 80mm 297mm; margin: 0; }
+    html { width: 80mm; }
+    body { width: 72mm; margin: 0; padding: 3mm 4mm 5mm; }
+@else
     @page { margin: 4mm 4mm 5mm; }
-    body { font-family: 'DejaVu Sans', sans-serif; font-size: 7.5pt; color: #000; line-height: 1.3; }
+@endif
+    body { font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif; font-size: 7.5pt; color: #000; line-height: 1.3; }
     .center { text-align: center; }
     .issuer { font-size: 9pt; font-weight: bold; }
     .type { margin-top: 4px; font-size: 8.5pt; font-weight: bold; text-transform: uppercase; }
