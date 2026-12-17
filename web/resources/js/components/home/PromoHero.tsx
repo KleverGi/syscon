@@ -52,7 +52,7 @@ const slides: PromoSlide[] = [
     label: 'Seguridad para tu hogar y negocio',
     pattern: /camara/,
     skus: ['DEMO-CAM-PTZ-WIFI', 'DEMO-CAM-MINI-WIFI'],
-    perk: { icon: 'truck', text: 'Envío a domicilio' },
+    perk: { icon: 'truck', text: 'Envío a provincias' },
     accent: '#ffcd1c',
   },
   {

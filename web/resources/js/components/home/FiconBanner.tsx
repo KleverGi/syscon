@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ficonLogo from '../../../images/home/ficon-logo.png';
+import { company } from '../layout/Header';
 
 /**
  * Promotional video of the partner. Put the MP4 in public/videos and set its path here, e.g.
@@ -7,14 +9,9 @@ import { Link } from 'react-router-dom';
  */
 const FICON_VIDEO: string | null = null;
 
-/** Name shown until the partner sends its logo. */
+/** Logo of Ficon, the partner (cut from its app; replace it with the original file when it arrives). */
 export function FiconWordmark() {
-  return (
-    <span className="ficon-wordmark" aria-label="Ficon">
-      <i aria-hidden="true" />
-      FICON
-    </span>
-  );
+  return <img className="ficon-logo" src={ficonLogo} alt="Ficon" width={920} height={258} />;
 }
 
 /** Animated beams of light standing for fibre optic internet. */
@@ -96,5 +93,59 @@ export function FiconBanner() {
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * WhatsApp number (digits only, with the 51 country code) that the header ad opens. While it
+ * is null the ad opens the store's WhatsApp; put Ficon's own number here when they send it.
+ */
+const FICON_WHATSAPP: string | null = null;
+
+/** Message already written in the chat, so the customer only has to send it. */
+const FICON_WHATSAPP_MESSAGE =
+  'Hola, quiero información sobre los planes de internet de fibra óptica de Ficon.';
+
+/** Phrases that take turns in the header promo. */
+const headerPromoLines = ['Fibra óptica', 'Hasta 1 Gbps', 'Casa y empresa'];
+
+/**
+ * Small animated Ficon ad on the header, right of the search box and above the account links
+ * (like the promo slot of Mercado Libre). It opens a WhatsApp chat. Only on wide screens.
+ */
+export function FiconHeaderPromo() {
+  // Read here and not at module load: Header.tsx (company) also imports this file.
+  const number = FICON_WHATSAPP ?? company.whatsappHref.replace(/\D/g, '');
+  const href = `https://wa.me/${number}?text=${encodeURIComponent(FICON_WHATSAPP_MESSAGE)}`;
+  return (
+    <a
+      className="ficon-header-promo"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Ficon, internet de fibra óptica: escríbenos por WhatsApp (se abre en una pestaña nueva)"
+    >
+      <span className="ficon-header-promo-beam" aria-hidden="true" />
+      <img src={ficonLogo} alt="" width={920} height={258} />
+      <span className="ficon-header-promo-lines" aria-hidden="true">
+        {headerPromoLines.map((line) => (
+          <span key={line}>{line}</span>
+        ))}
+      </span>
+      <span className="ficon-header-promo-cta" aria-hidden="true">
+        <WhatsAppIcon /> WhatsApp
+      </span>
+    </a>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z"
+      />
+    </svg>
   );
 }

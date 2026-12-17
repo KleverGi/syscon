@@ -41,7 +41,8 @@ Encontradas al evaluar todo el sistema. Los puntos 5 a 9 y 11 de esa revisión y
 ## 3. Depende de SYSCON o de terceros
 
 ### Datos de la empresa
-- [ ] Datos de contacto reales (WhatsApp `+51 987 654 321` y teléfono `(01) 748-2900` parecen de ejemplo): `web/resources/js/components/layout/Header.tsx` → `company`. Dirección real de la tienda para el pie (hoy "Juliaca, Puno, Perú").
+- [x] Número de contacto real: WhatsApp y teléfono `983 760 153` (dado por el usuario el 17/12/2026), en `web/resources/js/components/layout/Header.tsx` → `company`; también lo usa el anuncio de Ficon de la cabecera.
+- [ ] Dirección real de la tienda para el pie (hoy "Juliaca, Puno, Perú").
 - [ ] Dirección y horario reales de **retiro en tienda**: en local son inventados ("Jr. Moquegua 245, oficina 3 - Juliaca, Puno"; lunes a sábado de 9:00 a. m. a 6:00 p. m.).
 - [ ] Confirmar las agencias de envío que usa SYSCON (hoy Shalom, Olva Courier, Marvisur y Cruz del Sur Cargo).
 - [ ] Logo SYSCON en alta resolución (SVG o PNG grande).
@@ -51,7 +52,7 @@ Encontradas al evaluar todo el sistema. Los puntos 5 a 9 y 11 de esa revisión y
 - [ ] Proveedores: la sección y su sincronización automática están **en pausa** (ocultas en el panel). Si se retoman, probar con un CSV real por HTTPS (host en `SUPPLIER_ALLOWED_HOSTS`, SKU nuevos con `imageUrl`).
 
 ### Correo
-- [ ] **Correos reales a los clientes** (11/12): en la demo `MAIL_MAILER=log`, así que los avisos (compra creada, pago confirmado y comprobante con su PDF) quedan en el log y no llegan al cliente. Falta un servicio de envío (SMTP o API) con un correo de la empresa, p. ej. `ventas@…`, y su configuración en el `.env` de la plataforma. Mientras tanto el cliente descarga PDF, XML y CDR desde Mis compras.
+- [ ] **Correos reales a los clientes** (11/12): en la demo `MAIL_MAILER=log`, así que los avisos (compra creada, pago confirmado y comprobante con su PDF) quedan en el log y no llegan al cliente. Falta un servicio de envío (SMTP o API) con un correo de la empresa, p. ej. `ventas@…`, y su configuración en el `.env` de la plataforma. Mientras tanto el cliente descarga PDF, XML y CDR desde Mis compras. Opciones (15/12, pendiente de elegir): **Brevo** (gratis hasta 300 al día, recomendado), Gmail con contraseña de aplicación o Amazon SES (empieza en modo prueba). Desde el 15/12 también se envían los avisos de compra lista para recoger, pedido enviado con número de guía, pedido entregado y recordatorios de retiro.
 
 ### Decisiones del gerente
 - [ ] **Avisos por Telegram** (pedidos, pagos, comprobantes, reclamos y alertas de abuso de pagos): la instancia de n8n Cloud (prueba gratuita) dejó de existir y los avisos fallan desde el 02/12. Consultar al gerente si se usarán y cómo: (A) Telegram directo desde la plataforma, (B) plan de n8n Cloud o (C) n8n en el servidor. El flujo `n8n-flujo-telegram.json` (fuera del repositorio) ya tiene la rama "Alerta de pago" para `payment.alert`.

@@ -91,7 +91,7 @@ export function SearchBox() {
         ref={inputRef}
         id="store-search-input"
         type="search"
-        placeholder="Buscar productos, marcas y más…"
+        placeholder="Buscar productos…"
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"

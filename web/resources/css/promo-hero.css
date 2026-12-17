@@ -466,3 +466,156 @@
     font-size: clamp(38px, 4.4vw, 62px);
   }
 }
+
+/* Móvil compacto: banner bajo (~230 px) con el título y la oferta a la izquierda y las
+   fotos a la derecha, como los banners de Mercado Libre en el celular. */
+@media (max-width: 700px) {
+  .promo-slide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'headline stage'
+      'offer stage';
+    align-content: center;
+    gap: 8px 10px;
+    padding: 14px 16px 52px;
+    background:
+      radial-gradient(
+        ellipse 45% 60% at 74% 42%,
+        color-mix(in srgb, var(--promo-accent) 55%, transparent) 0,
+        transparent 100%
+      ),
+      linear-gradient(180deg, #0b0f19 0%, #141a28 100%);
+    -webkit-mask-image: linear-gradient(#000 80%, transparent 100%);
+    mask-image: linear-gradient(#000 80%, transparent 100%);
+  }
+  .promo-headline {
+    align-self: end;
+    justify-items: start;
+    gap: 4px;
+    text-align: left;
+  }
+  .promo-headline h2,
+  .promo-headline.is-long h2 {
+    font-size: 26px;
+  }
+  .promo-headline.is-long h2 {
+    font-size: 21px;
+  }
+  .promo-headline p {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .promo-stage {
+    min-height: 150px;
+  }
+  .promo-product {
+    border-width: 2px;
+    border-radius: 10px;
+  }
+  .promo-product.is-front {
+    width: 82%;
+  }
+  .promo-product.is-back {
+    width: 70%;
+  }
+  .promo-product-caption {
+    padding: 14px 6px 4px;
+  }
+  .promo-product-caption span {
+    font-size: 9px;
+  }
+  .promo-product-caption strong,
+  .promo-product.is-back .promo-product-caption strong {
+    font-size: 12px;
+  }
+  .promo-offer {
+    align-self: start;
+    justify-items: start;
+    gap: 6px;
+    text-align: left;
+  }
+  .promo-ring {
+    gap: 6px;
+    padding: 4px 12px;
+    border-width: 2px;
+  }
+  .promo-ring small {
+    font-size: 10px;
+  }
+  .promo-ring strong {
+    font-size: 18px;
+  }
+  .promo-perk {
+    gap: 6px;
+    font-size: 11px;
+  }
+  .promo-perk svg {
+    width: 18px;
+    height: 18px;
+  }
+  .promo-dots {
+    bottom: 40px;
+  }
+  .promo-dots button {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+/* Computadora: el difuminado baja ~100 px más y pasa por detrás de las tarjetas de
+   categorías, en vez de terminar justo donde empiezan (ahí se veía una franja clara). */
+@media (min-width: 701px) {
+  .promo-slide {
+    padding-bottom: 230px;
+    -webkit-mask-image: linear-gradient(
+      #000 50%,
+      #000000b3 66%,
+      #00000059 80%,
+      #0000001a 92%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      #000 50%,
+      #000000b3 66%,
+      #00000059 80%,
+      #0000001a 92%,
+      transparent 100%
+    );
+  }
+  .promo-dots {
+    bottom: 228px;
+  }
+  .home .home-top .home-category-rail {
+    margin-top: -210px;
+  }
+}
+
+/* Computadora: el color del banner baja todavía más (~330 px bajo el contenido) y se aclara
+   despacio, así el fondo oscuro y el brillo llegan hasta la mitad de las tarjetas. */
+@media (min-width: 701px) {
+  .promo-slide {
+    padding-bottom: 330px;
+    -webkit-mask-image: linear-gradient(
+      #000 48%,
+      #000000e6 60%,
+      #000000b3 72%,
+      #00000073 84%,
+      #00000033 93%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      #000 48%,
+      #000000e6 60%,
+      #000000b3 72%,
+      #00000073 84%,
+      #00000033 93%,
+      transparent 100%
+    );
+  }
+  .promo-dots {
+    bottom: 328px;
+  }
+  .home .home-top .home-category-rail {
+    margin-top: -310px;
+  }
+}

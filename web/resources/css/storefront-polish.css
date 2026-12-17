@@ -2683,3 +2683,378 @@ main.auth-main {
 .store-main .categories-hero {
   background: transparent;
 }
+
+/* Móvil compacto (referencia: Mercado Libre en el celular): cabecera de una sola fila con
+   logo pequeño, buscador, carrito y menú; tarjetas de categorías y productos más angostas
+   para que se vean dos y un poco de la siguiente. */
+@media (max-width: 700px) {
+  .store-header .store-mainbar-row {
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 0;
+  }
+  .store-header .store-mainbar .brand {
+    padding: 0;
+  }
+  .store-header .brand.is-clear .brand-lockup,
+  .store-header .brand.is-clear .brand-lockup img {
+    width: 84px;
+  }
+  .store-header .brand.is-clear .brand-lockup small {
+    display: none;
+  }
+  .store-header .store-search {
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: 10px;
+    border-radius: 6px;
+  }
+  .store-header .store-search input {
+    padding: 8px 6px;
+    font-size: 16px;
+  }
+  .store-header .store-search input::placeholder {
+    font-size: 14px;
+  }
+  .store-header .store-search button {
+    margin: 2px;
+    padding: 6px 8px;
+  }
+  .store-header .store-actions-compact {
+    gap: 2px;
+  }
+  .store-header .store-cart {
+    padding: 6px;
+  }
+  .store-header .store-cart-icon img {
+    width: 24px;
+    height: 24px;
+  }
+  .store-header .menu-toggle {
+    padding: 6px;
+  }
+
+  .home-category-rail {
+    margin-top: -36px;
+  }
+  .home-category-rail ul {
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+  .home-category-rail li {
+    flex-basis: 40%;
+  }
+  .home-category-rail a {
+    gap: 8px;
+    padding: 12px 10px 10px;
+    border-radius: 8px;
+  }
+  .home-category-rail strong {
+    justify-self: center;
+    font-size: 13px;
+    line-height: 17px;
+    text-align: center;
+  }
+  .home-category-rail-photo {
+    width: 100%;
+  }
+  .home-category-rail-photo img {
+    width: 100%;
+    height: 84px;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .home-category-rail-icon {
+    width: 64px;
+    height: 64px;
+  }
+  .home-category-rail-icon img {
+    width: 32px;
+    height: 32px;
+  }
+  .home-category-rail p {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .home-category-rail-cta {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .home-product-rail ul {
+    gap: 10px;
+  }
+  .home-product-rail li {
+    flex-basis: 44%;
+    min-width: 0;
+  }
+}
+@media (max-width: 700px) {
+  .store-header .brand.is-clear .brand-lockup,
+  .store-header .brand.is-clear .brand-lockup img {
+    width: 76px;
+  }
+  .store-header .store-search input::placeholder {
+    font-size: 13px;
+  }
+  .store-header .store-search button {
+    padding: 4px 6px;
+  }
+  .store-header .store-search button img {
+    width: 18px;
+    height: 18px;
+  }
+  .home .home-block {
+    padding-top: 20px;
+  }
+  .home .section-head {
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .home .section-title h2 {
+    font-size: 19px;
+    line-height: 24px;
+  }
+  .home .section-link {
+    font-size: 12px;
+  }
+}
+
+/* Logo de Ficon (PNG con fondo transparente). */
+.ficon-logo {
+  width: 140px;
+  height: auto;
+}
+@media (max-width: 700px) {
+  .ficon-logo {
+    width: 112px;
+  }
+}
+
+/* Anuncio animado de Ficon en la cabecera, a la derecha del buscador y en la misma columna
+   que «Crea tu cuenta · Ingresa · Mis compras · carrito». Abre WhatsApp. Solo en pantallas
+   anchas. */
+.ficon-header-promo {
+  display: none;
+}
+@media (min-width: 1101px) {
+  .ficon-header-promo {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 12px;
+    width: 330px;
+    height: 40px;
+    padding: 0 5px 0 14px;
+    overflow: hidden;
+    color: #fff;
+    text-decoration: none;
+    background:
+      radial-gradient(ellipse at 15% 120%, #00a6d24d, transparent 60%),
+      linear-gradient(110deg, #05070d, #0b1426 60%, #0d1b33);
+    border: 1px solid #29c4f04d;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px #00000040;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .ficon-header-promo:hover {
+    border-color: #29c4f0;
+    box-shadow: 0 0 14px #29c4f066;
+  }
+  .ficon-header-promo:focus-visible {
+    outline: 3px solid var(--syscon-brand-cyan);
+    outline-offset: 2px;
+  }
+  .ficon-header-promo img {
+    position: relative;
+    z-index: 1;
+    width: 74px;
+    height: auto;
+    animation: ficon-glow 3s ease-in-out infinite;
+  }
+  /* Haz de luz que cruza el anuncio, como un pulso por la fibra. */
+  .ficon-header-promo-beam {
+    position: absolute;
+    inset: 0 auto 0 -40%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, #29c4f040 45%, #ffffff59 50%, #29c4f040 55%, transparent);
+    animation: ficon-beam 3.6s ease-in-out infinite;
+  }
+  /* Tres frases que se turnan, una cada 3 s. */
+  .ficon-header-promo-lines {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    height: 18px;
+    overflow: hidden;
+  }
+  .ficon-header-promo-lines span {
+    position: absolute;
+    inset: 0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    white-space: nowrap;
+    opacity: 0;
+    animation: ficon-line 9s infinite;
+  }
+  .ficon-header-promo-lines span:nth-child(2) {
+    animation-delay: 3s;
+  }
+  .ficon-header-promo-lines span:nth-child(3) {
+    animation-delay: 6s;
+  }
+  .ficon-header-promo-cta {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 10px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    background: #25d366;
+    border-radius: 6px;
+  }
+}
+@keyframes ficon-beam {
+  0% {
+    left: -40%;
+  }
+  60%,
+  100% {
+    left: 110%;
+  }
+}
+@keyframes ficon-line {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  4%,
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  34%,
+  100% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes ficon-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0 #29c4f000);
+  }
+  50% {
+    filter: drop-shadow(0 0 6px #29c4f0aa);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ficon-header-promo img,
+  .ficon-header-promo-lines span {
+    animation: none;
+  }
+  .ficon-header-promo-beam {
+    display: none;
+  }
+  .ficon-header-promo-lines span:first-child {
+    opacity: 1;
+  }
+}
+
+/* Computadora: cabecera con las proporciones de Mercado Libre. Arriba: logo, buscador y
+   anuncio de 40 px de alto centrados en la misma línea, con aire azul sobre «GRUPO».
+   Abajo: una fila baja donde «Categorías» empieza en el borde del buscador y todos los
+   enlaces tienen el mismo tamaño. */
+@media (min-width: 701px) {
+  .store-header .store-mainbar-row {
+    align-items: center;
+    min-height: 0;
+    padding: 12px 0 4px;
+  }
+  .store-header .store-search {
+    height: 40px;
+  }
+  .store-header .store-search input {
+    padding-block: 0;
+    font-size: 15px;
+  }
+}
+@media (min-width: 901px) {
+  .store-header .store-navbar-row {
+    min-height: 0;
+    padding: 2px 0 8px;
+  }
+  .store-header .store-nav {
+    gap: 4px;
+  }
+  .store-header .store-nav > :first-child {
+    margin-left: -10px;
+  }
+  .store-header .store-nav a,
+  .store-header .category-menu-toggle {
+    padding: 8px 10px;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .store-header .store-account {
+    gap: 22px;
+  }
+  .store-header .store-account a,
+  .store-header .store-account button {
+    font-size: 14px;
+  }
+  .store-header .store-pickup {
+    font-size: 14px;
+  }
+}
+
+/* Computadora: alto total de ~100 px, como Mercado Libre (fila de arriba ~60 px con logo de
+   ~50 px y buscador de 40 px; fila de abajo ~40 px). El logo pasa de 200 a 150 px de ancho
+   y el lugar de recojo de abajo usa el mismo ancho, para que «Categorías» siga empezando en
+   el borde del buscador. */
+@media (min-width: 901px) {
+  .store-header {
+    --store-brand-width: 150px;
+    --store-bar-gap: 24px;
+  }
+  .store-header .store-mainbar-row {
+    gap: var(--store-bar-gap);
+    padding: 8px 0 2px;
+  }
+  .store-header .store-mainbar .brand {
+    width: var(--store-brand-width);
+    padding: 0;
+  }
+  .store-header .brand.is-clear .brand-lockup,
+  .store-header .brand.is-clear .brand-lockup img {
+    width: 150px;
+  }
+  .store-header .brand.is-clear .brand-lockup small {
+    font-size: 9px;
+  }
+  .store-header .brand.is-clear .brand-lockup-bottom {
+    font-size: 7.5px;
+  }
+  .store-header .store-navbar-row {
+    padding: 0 0 6px;
+  }
+  .store-header .store-pickup small {
+    font-size: 11px;
+    line-height: 12px;
+  }
+  .store-header .store-pickup {
+    line-height: 16px;
+  }
+}

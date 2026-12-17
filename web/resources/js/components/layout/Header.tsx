@@ -13,16 +13,17 @@ import { CloseIcon, MenuIcon, StoreIcon } from '../icons';
 import { CategoryMenu } from './CategoryMenu';
 import { BackToPanel } from './BackToPanel';
 import { SearchBox } from './SearchBox';
+import { FiconHeaderPromo } from '../home/FiconBanner';
 
 /** Company contact data shown in the footer and the contact page. */
 export const company = {
   city: 'Juliaca, Puno, Perú',
-  phone: '(01) 748-2900',
-  phoneHref: 'tel:+5117482900',
+  phone: '983 760 153',
+  phoneHref: 'tel:+51983760153',
   email: 'contacto@gruposyscon.pe',
   salesEmail: 'ventas@gruposyscon.pe',
-  whatsappLabel: '+51 987 654 321',
-  whatsappHref: 'https://wa.me/51987654321',
+  whatsappLabel: '+51 983 760 153',
+  whatsappHref: 'https://wa.me/51983760153',
 };
 
 /**
@@ -98,6 +99,7 @@ export function Header() {
           <div className="container store-mainbar-row">
             <Brand clear />
             <SearchBox />
+            <FiconHeaderPromo />
             <div className="store-actions store-actions-compact">
               {
                 <Link
