@@ -186,7 +186,9 @@ export function Backoffice() {
           <SidebarIcon />
         </button>
         <Brand clear />
-        <span className="bo-topbar-tag">Panel de administración</span>
+        <span className="bo-topbar-tag">
+          {user?.roles.includes('ROLE_SELLER') ? 'Panel del vendedor' : 'Panel de administración'}
+        </span>
         <div className="bo-topbar-user">
           {document.fullscreenEnabled && (
             <button
@@ -203,9 +205,7 @@ export function Backoffice() {
           <Link to="/" className="bo-top-link" title="Ver tienda">
             <StoreIcon size={18} /> <span>Ver tienda</span>
           </Link>
-          <Link to="/cuenta" className="bo-top-link" title="Mis compras personales">
-            <CartIcon size={18} /> <span>Mis compras</span>
-          </Link>
+          {/* No "Mis compras": the staff do not buy from their account (they use a customer one). */}
           {user && (
             <span className="bo-user-chip" title={user.email}>
               <span className="bo-avatar" aria-hidden="true">

@@ -20,6 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class InvoiceFiles
 {
+    /** Ancho del ticket: papel térmico de 80 mm, en puntos. */
+    public const TICKET_WIDTH = 226.77;
+
     public const TITLES = ['01' => 'Factura electrónica', '03' => 'Boleta de venta electrónica', '07' => 'Nota de crédito electrónica', '08' => 'Nota de débito electrónica'];
 
     /** Estado que se imprime en el documento; null solo para un comprobante válido de producción. */
@@ -51,7 +54,7 @@ class InvoiceFiles
 
     public function pdf(object $invoice): Response
     {
-        $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'fontCache' => storage_path('framework/cache'), 'tempDir' => sys_get_temp_dir()]);
+        $pdf = $this->dompdf();
         $pdf->loadHtml($this->html($invoice), 'UTF-8');
         $pdf->setPaper('A4');
         $pdf->render();
@@ -59,13 +62,43 @@ class InvoiceFiles
         return $this->file($pdf->output(), 'application/pdf', self::filename($invoice, 'pdf'), true);
     }
 
-    /** HTML de la representación impresa, antes de convertirlo a PDF. */
-    public function html(object $invoice): string
+    /**
+     * La misma representación impresa en formato ticket, para impresoras térmicas de 80 mm. El alto
+     * se ajusta al contenido: se arma una vez en un papel largo para medirlo y otra con su alto real.
+     */
+    public function ticket(object $invoice): Response
+    {
+        $html = $this->html($invoice, 'invoices.ticket');
+        $bottom = 0.0;
+        $measure = $this->dompdf();
+        $measure->setCallbacks([['event' => 'end_frame', 'f' => function ($frame) use (&$bottom) {
+            $box = $frame->get_padding_box();
+            $bottom = max($bottom, $box['y'] + $box['h']);
+        }]]);
+        $measure->loadHtml($html, 'UTF-8');
+        $measure->setPaper([0, 0, self::TICKET_WIDTH, 3000]);
+        $measure->render();
+        $pdf = $this->dompdf();
+        $pdf->loadHtml($html, 'UTF-8');
+        // Margen inferior de la página (5 mm ≈ 14 pt) más un poco de aire para cortar el papel.
+        $pdf->setPaper([0, 0, self::TICKET_WIDTH, max(200, ceil($bottom) + 30)]);
+        $pdf->render();
+
+        return $this->file($pdf->output(), 'application/pdf', self::filename($invoice, 'ticket.pdf'), true);
+    }
+
+    private function dompdf(): Dompdf
+    {
+        return new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'fontCache' => storage_path('framework/cache'), 'tempDir' => sys_get_temp_dir()]);
+    }
+
+    /** HTML de la representación impresa (A4 o ticket), antes de convertirlo a PDF. */
+    public function html(object $invoice, string $view = 'invoices.pdf'): string
     {
         $lines = DB::table('invoice_lines')->where('invoice_id', $invoice->id)->orderBy('line_number')->get();
         $signed = DB::table('xml_documents')->where('invoice_id', $invoice->id)->value('signed_xml');
 
-        return view('invoices.pdf', [
+        return view($view, [
             'invoice' => $invoice, 'lines' => $lines, 'title' => self::TITLES[$invoice->type],
             'warning' => self::warning($invoice), 'hash' => $invoice->status === 'ACCEPTED' ? self::digest($signed) : null,
             'qr' => $invoice->status === 'ACCEPTED' ? self::qr($invoice) : null, 'words' => AmountInWords::soles((string) $invoice->total),

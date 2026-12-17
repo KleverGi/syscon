@@ -968,6 +968,16 @@ class CommerceTest extends TestCase
         $this->get('/api/invoices/'.$invoice['id'].'/xml', $admin)->assertOk()->assertHeader('Content-Type', 'application/xml');
         $this->get('/api/invoices/'.$invoice['id'].'/cdr', $admin)->assertNotFound();
         $this->get('/api/invoices/'.$invoice['id'].'/pdf', $this->token())->assertForbidden();
+        // El mismo comprobante en ticket de 80 mm, para la impresora térmica del mostrador.
+        $ticketHtml = app(InvoiceFiles::class)->html($row(), 'invoices.ticket');
+        foreach (['RUC 20999999995', 'Factura electrónica', 'F001-1', 'Producto &amp; prueba', 'S/ 20.30', 'Borrador'] as $text) {
+            $this->assertStringContainsString($text, $ticketHtml);
+        }
+        $ticket = $this->get('/api/invoices/'.$invoice['id'].'/ticket', $admin)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $ticket->getContent());
+        $this->assertStringContainsString('20999999995-01-F001-1.ticket.pdf', $ticket->headers->get('Content-Disposition'));
+        $this->assertMatchesRegularExpression('#/MediaBox \[0(\.0+)? 0(\.0+)? 226\.77#', $ticket->getContent());
+        $this->get('/api/invoices/'.$invoice['id'].'/ticket', $this->token())->assertForbidden();
 
         // Aceptado por el servicio beta: es una prueba; en producción es la representación válida.
         DB::table('invoices')->where('id', $invoice['id'])->update(['status' => 'ACCEPTED']);

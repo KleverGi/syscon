@@ -149,8 +149,8 @@ export function OrdersAdmin() {
   return (
     <>
       <PageHeader
-        title="Ventas"
-        description="Todas las ventas según cómo se entregan: envíos por agencia, compras que se recogen en la oficina y ventas en el local. Abre una para ver su pago, comprobante e historial."
+        title="Pedidos"
+        description="Todos los pedidos según cómo se entregan: envíos por agencia, compras que se recogen en la oficina y ventas en el local. Abre uno para ver su pago, comprobante e historial."
         actions={
           <Link className="button button-primary" to="/admin/venta-directa">
             Nueva venta en local

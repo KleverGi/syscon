@@ -1,16 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  invoiceFileUrl,
-  invoiceStatusLabels,
-  invoiceTypeLabel,
-  taxPercent,
-} from '../../lib/billing';
+import { invoiceStatusLabels, invoiceTypeLabel, taxPercent } from '../../lib/billing';
 import { formatDateTime, shortId, statusLabel } from '../../lib/orders';
 import { paymentMethodLabel } from '../../lib/sales';
 import { money } from '../../state';
 import type { StoreSale, Invoice } from '../../types';
 import { CheckIcon, ReceiptIcon } from '../icons';
 import { ErrorBox } from '../../ui';
+import { PrintReceiptDialog } from './PrintReceiptDialog';
 
 /** Outcome of a direct sale, like a ticket: total, what was sold and the receipt (or none). */
 export function SaleResult({
@@ -32,6 +29,8 @@ export function SaleResult({
   const method = paymentMethodLabel(sale.payment?.provider ?? '');
   const units = sale.details.reduce((sum, line) => sum + line.quantity, 0);
   const accepted = invoice?.status === 'ACCEPTED';
+  // A boleta or factura is handed to the customer: the print window opens on its own.
+  const [printing, setPrinting] = useState(Boolean(invoice));
 
   return (
     <section className="bo-card sale-done" aria-labelledby="sale-done-title">
@@ -125,20 +124,23 @@ export function SaleResult({
           </span>
         )}
         {invoice && (
-          <a
+          <button
+            type="button"
             className="button button-secondary"
-            href={invoiceFileUrl(invoice.id, 'pdf')}
-            target="_blank"
-            rel="noopener"
+            onClick={() => setPrinting(true)}
           >
-            Ver / imprimir PDF
-          </a>
+            Imprimir
+          </button>
         )}
       </div>
       {invoiceError && (
         <ErrorBox
           message={`La venta se registró, pero el comprobante no: ${invoiceError}. Puedes emitirlo desde Comprobantes.`}
         />
+      )}
+
+      {invoice && printing && (
+        <PrintReceiptDialog invoice={invoice} onClose={() => setPrinting(false)} />
       )}
 
       <div className="sale-done-actions">

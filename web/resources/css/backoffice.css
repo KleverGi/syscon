@@ -4044,3 +4044,144 @@ a.bo-stat:focus-visible {
 .bo-area-tip strong {
   font-size: 15px;
 }
+
+/* Window at the end of a direct sale: print the boleta or factura in A4 or as an 80 mm ticket. */
+.print-dialog {
+  width: min(460px, calc(100% - 32px));
+  margin: auto;
+  padding: 22px 24px 24px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 24px 60px rgb(0 38 93 / 0.25);
+}
+.print-dialog::backdrop {
+  background: rgb(0 26 66 / 0.45);
+  backdrop-filter: blur(2px);
+}
+.print-dialog[open] {
+  animation: print-dialog-in 0.18s ease-out;
+}
+@keyframes print-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+.print-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #00265d;
+}
+.print-dialog-head > div {
+  flex: 1;
+}
+.print-dialog-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.print-dialog-head p {
+  margin: 2px 0 0;
+  color: #4b5563;
+  font-size: 14px;
+}
+.print-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #4b5563;
+  cursor: pointer;
+}
+.print-dialog-close:hover {
+  background: #f3f4f6;
+}
+.print-dialog-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+.print-format {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px 10px 14px;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.print-format:hover {
+  border-color: #93c5fd;
+}
+.print-format.is-checked {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+.print-format strong {
+  font-size: 16px;
+}
+.print-format small {
+  color: #4b5563;
+  font-size: 12px;
+  text-align: center;
+}
+/* A small drawing of the paper: a tall narrow strip for the ticket, a page for A4. */
+.print-format-sheet {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 8px 7px;
+  border: 1.5px solid #9ca3af;
+  border-radius: 3px;
+  background: #fff;
+}
+.print-format.is-pdf .print-format-sheet {
+  width: 46px;
+  height: 62px;
+}
+.print-format.is-ticket .print-format-sheet {
+  width: 28px;
+  height: 62px;
+  border-bottom-style: dashed;
+}
+.print-format-sheet i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: #cbd5e1;
+}
+.print-format-sheet i:nth-child(2) {
+  width: 70%;
+}
+.print-format.is-checked .print-format-sheet {
+  border-color: #1d4ed8;
+}
+.print-format.is-checked .print-format-sheet i {
+  background: #93c5fd;
+}
+.print-dialog-error {
+  margin: 14px 0 0;
+  color: #b91c1c;
+  font-size: 14px;
+}
+.print-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+.print-dialog-actions .button-secondary:first-child {
+  margin-right: auto;
+}

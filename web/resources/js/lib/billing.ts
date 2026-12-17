@@ -115,7 +115,7 @@ export function sendDeadlineNotice(deadline: string | null | undefined, today: s
     : { expired: false, text: `Envíalo a SUNAT a más tardar el ${day}.` };
 }
 
-export type InvoiceFormat = 'pdf' | 'xml' | 'cdr';
+export type InvoiceFormat = 'pdf' | 'ticket' | 'xml' | 'cdr';
 
 /** Download URLs served by the BFF; customers go through their order, staff by document id. */
 export const invoiceFileUrl = (invoiceId: string, format: InvoiceFormat, orderId?: string) =>

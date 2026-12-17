@@ -111,8 +111,8 @@ export const sections: Section[] = [
   {
     path: 'pedidos',
     description:
-      'Ventas en general: envíos por agencia, recojo en oficina y ventas en el local, con su pago y comprobante.',
-    label: 'Ventas',
+      'Pedidos en general: envíos por agencia, recojo en oficina y ventas en el local, con su pago y comprobante.',
+    label: 'Pedidos',
     group: 'Ventas',
     permission: permissions.ordersManage,
     element: <OrdersAdmin />,
@@ -172,6 +172,7 @@ export const sections: Section[] = [
       'Consultar disponibilidad y valor a precio de venta de los productos publicados; no es el reporte financiero.',
     label: 'Resumen del catálogo',
     group: 'Reportes',
+    permission: permissions.reportsView,
     element: <ReportsAdmin />,
   },
   {

@@ -180,6 +180,6 @@ Route::middleware('jwt')->group(function () {
         Route::post('{id}/reconcile', 'reconcile')->whereUuid('id');
         Route::post('{id}/void', 'void')->whereUuid('id');
         Route::post('{id}/void/check', 'checkVoid')->whereUuid('id');
-        Route::get('{id}/{format}', 'file')->whereUuid('id')->whereIn('format', ['pdf', 'xml', 'cdr']);
+        Route::get('{id}/{format}', 'file')->whereUuid('id')->whereIn('format', ['pdf', 'ticket', 'xml', 'cdr']);
     });
 });

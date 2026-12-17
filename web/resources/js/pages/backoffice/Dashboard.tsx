@@ -8,7 +8,9 @@ import {
   BoltIcon,
   BoxIcon,
   BuildingIcon,
+  CashIcon,
   ChartIcon,
+  ClockIcon,
   ReceiptIcon,
   TagIcon,
   TruckIcon,
@@ -16,7 +18,7 @@ import {
 import { can, displayName, permissions, roleLabel } from '../../lib/auth';
 import { groupProducts } from '../../lib/catalog';
 import { api } from '../../services/api';
-import { useShop } from '../../state';
+import { money, useShop } from '../../state';
 import { SalesOverview } from '../../components/backoffice/SalesOverview';
 import { useData, ErrorBox, Loading } from '../../ui';
 
@@ -33,9 +35,77 @@ const greeting = (hour: number) =>
 
 type Shortcut = { to: string; title: string; text: string; icon: ReactElement };
 
+/** The seller's cash register: open or closed, the cash that should be in it and today's sales. */
+function CashToday() {
+  const { data: cash, loading, error, reload } = useData(api.cashCurrent, [], { refreshEvery: 60 });
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox message={error} retry={reload} />;
+  if (!cash) {
+    return (
+      <div className="bo-stats">
+        <StatCard
+          label="Caja"
+          icon={<CashIcon />}
+          tone="red"
+          value="Cerrada"
+          hint="Ábrela con tu fondo inicial para empezar a vender."
+          to="/admin/caja"
+        />
+      </div>
+    );
+  }
+  const sales = cash.byMethod.reduce((sum, item) => sum + item.payments, 0);
+  const total = cash.byMethod.reduce((sum, item) => sum + Number(item.total), 0);
+  const since = cash.openedAt
+    ? new Date(cash.openedAt).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })
+    : null;
+  return (
+    <div className="bo-stats">
+      <StatCard
+        label="Caja"
+        icon={<CashIcon />}
+        tone="green"
+        value="Abierta"
+        hint={since ? `Desde las ${since}` : undefined}
+        to="/admin/caja"
+      />
+      <StatCard
+        label="Ventas de la caja"
+        icon={<ReceiptIcon />}
+        tone="blue"
+        value={sales}
+        hint={sales === 1 ? '1 cobro registrado' : `${sales} cobros registrados`}
+        to="/admin/caja"
+      />
+      <StatCard
+        label="Total cobrado"
+        icon={<ChartIcon />}
+        tone="violet"
+        value={money(total)}
+        hint="Efectivo, tarjeta, Yape, Plin y transferencias"
+        to="/admin/caja"
+      />
+      <StatCard
+        label="Efectivo esperado"
+        icon={<ClockIcon />}
+        tone="cyan"
+        value={money(Number(cash.expectedCash))}
+        hint="Fondo inicial + efectivo cobrado ± movimientos"
+        to="/admin/caja"
+      />
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { user } = useShop();
-  const { data, loading, error, reload } = useData(api.products);
+  // The catalog figures are for whoever manages products or reads reports, not for the counter.
+  const catalog = can(user, permissions.catalogWrite) || can(user, permissions.reportsView);
+  const seller = Boolean(user?.roles.includes('ROLE_SELLER'));
+  const { data, loading, error, reload } = useData(
+    () => (catalog ? api.products() : Promise.resolve([])),
+    [catalog],
+  );
   const outOfStock = data?.filter((product) => product.stock < 1) ?? [];
   const inventory = can(user, permissions.catalogWrite) ? '/admin/existencias' : undefined;
   const now = new Date();
@@ -71,7 +141,9 @@ export function Dashboard() {
             {greeting(now.getHours())}, {user ? displayName(user) : 'equipo'}
           </h1>
           <p>
-            Este es el resumen de tu negocio hoy.
+            {seller
+              ? 'Este es tu turno de hoy en la tienda.'
+              : 'Este es el resumen de tu negocio hoy.'}
             {user?.roles[0] && <> Ingresaste como {roleLabel(user.roles[0]).toLowerCase()}.</>}
           </p>
         </div>
@@ -144,10 +216,19 @@ export function Dashboard() {
         </>
       )}
 
-      <div className="bo-catalog-heading">
-        <h2 className="bo-section-title">Catálogo</h2>
-      </div>
-      {loading ? (
+      {can(user, permissions.cashManage) && (
+        <>
+          <h2 className="bo-section-title">Mi caja</h2>
+          <CashToday />
+        </>
+      )}
+
+      {catalog && (
+        <div className="bo-catalog-heading">
+          <h2 className="bo-section-title">Catálogo</h2>
+        </div>
+      )}
+      {!catalog ? null : loading ? (
         <Loading />
       ) : error ? (
         <ErrorBox message={error} retry={reload} />
