@@ -2415,770 +2415,6 @@
   justify-self: start;
 }
 
-/* Venta directa: product list with images beside the detail of the selected product. */
-.ds-browser {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 12px;
-}
-.ds-browser h2 {
-  margin: 0;
-}
-.ds-browser-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.4fr);
-  align-items: start;
-  gap: 18px;
-}
-.ds-list {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.ds-products {
-  display: grid;
-  gap: 6px;
-  max-height: 420px;
-  margin: 0;
-  padding: 0 4px 0 0;
-  overflow-y: auto;
-  list-style: none;
-}
-.ds-products button {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid #e6ebf2;
-  border-radius: 10px;
-  background: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ds-products button:hover {
-  border-color: #b9cdf0;
-}
-.ds-products button.is-selected {
-  border-color: #0d6fd1;
-  background: #f2f7ff;
-  box-shadow: 0 0 0 1px #0d6fd1 inset;
-}
-.ds-thumb {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #f2f4f9;
-}
-.ds-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.ds-thumb .image-fallback small,
-.ds-detail-media .image-fallback small {
-  display: none;
-}
-.ds-product-text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.ds-product-text strong {
-  font-size: 13.5px;
-  overflow-wrap: anywhere;
-}
-.ds-product-text small {
-  font-size: 12px;
-  color: #6b7380;
-}
-.ds-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: start;
-  gap: 18px;
-  padding: 16px;
-  border: 1px solid #e6ebf2;
-  border-radius: 14px;
-  background: #fff;
-}
-.ds-detail-media {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 12px;
-  background: #f7f8fa;
-}
-.ds-detail-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 12px;
-}
-.ds-detail-info {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.ds-detail-info > * {
-  margin: 0;
-}
-.ds-detail-meta {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #0d6fd1;
-}
-.ds-detail-info h3 {
-  font-size: 19px;
-  line-height: 1.3;
-  color: #1f2430;
-}
-.ds-detail-sku {
-  font-size: 12.5px;
-  color: #6b7380;
-}
-.ds-detail-price {
-  font-size: 26px;
-  font-weight: 500;
-  color: #1f2430;
-}
-.ds-detail-price small {
-  font-size: 13px;
-  color: #00a650;
-}
-.ds-detail-stock {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #1f6e48;
-}
-.ds-detail-stock.is-out {
-  color: #b4473a;
-}
-.ds-detail-description {
-  font-size: 13.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
-.ds-detail-specs {
-  display: grid;
-  gap: 4px;
-  padding-left: 18px !important;
-  font-size: 13px;
-  color: #45505f;
-}
-.ds-detail-add {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px !important;
-}
-
-/* With or without receipt */
-.ds-receipt {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ds-receipt button {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid #d5deeb;
-  border-radius: 10px;
-  background: #fff;
-  font: inherit;
-  font-weight: 700;
-  text-align: left;
-  color: #1f2430;
-  cursor: pointer;
-}
-.ds-receipt button small {
-  font-weight: 500;
-  font-size: 12px;
-  color: #6b7380;
-}
-.ds-receipt button[aria-checked='true'] {
-  border-color: #0d6fd1;
-  background: #f2f7ff;
-  box-shadow: 0 0 0 1px #0d6fd1 inset;
-}
-
-@media (max-width: 1100px) {
-  .ds-browser-grid,
-  .ds-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ds-detail-media {
-    max-width: 320px;
-  }
-}
-
-/* Venta registrada: a ticket with the total, what was sold and the receipt. */
-.sale-done {
-  display: grid;
-  gap: 18px;
-  max-width: 760px;
-  padding: 0 0 22px;
-  overflow: hidden;
-}
-.sale-done-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  padding: 22px 24px;
-  background: linear-gradient(120deg, #e8f7ee 0%, #f3fbf6 100%);
-  border-bottom: 1px solid #d3ecdd;
-}
-.sale-done-check {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: #1f8a5b;
-  color: #fff;
-  box-shadow: 0 6px 16px rgb(31 138 91 / 0.3);
-}
-.sale-done-head h2 {
-  margin: 0;
-  font-size: 22px;
-  color: #134e33;
-}
-.sale-done-head p {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: #3d6b53;
-}
-.sale-done-total {
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #134e33;
-  white-space: nowrap;
-}
-.sale-done-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0 24px;
-}
-.sale-done-facts div {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #f5f7fb;
-}
-.sale-done-facts div.is-change {
-  background: #fff4e5;
-}
-.sale-done-facts dt {
-  font-size: 12px;
-  color: #6b7380;
-}
-.sale-done-facts dd {
-  margin: 2px 0 0;
-  font-size: 16px;
-  font-weight: 800;
-  color: #1f2430;
-}
-.sale-done-lines {
-  display: grid;
-  gap: 8px;
-  padding: 0 24px;
-}
-.sale-done-lines h3 {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0;
-  font-size: 14px;
-  color: #00265d;
-}
-.sale-done-lines h3 span {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #6b7380;
-}
-.sale-done-lines ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px dashed #d5deeb;
-}
-.sale-done-lines li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px dashed #d5deeb;
-  font-size: 14px;
-}
-.sale-done-lines li span {
-  display: grid;
-  gap: 2px;
-}
-.sale-done-lines li small {
-  font-size: 12px;
-  color: #6b7380;
-}
-.sale-done-receipt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin: 0 24px;
-  padding: 12px 14px;
-  border: 1px solid #d5deeb;
-  border-radius: 12px;
-  background: #f5f7fb;
-  font-size: 13.5px;
-  color: #45505f;
-}
-.sale-done-receipt > svg {
-  flex: none;
-  color: #0d6fd1;
-}
-.sale-done-receipt > span {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-}
-.sale-done-receipt strong {
-  font-size: 14.5px;
-  color: #1f2430;
-}
-.sale-done-receipt.is-ok {
-  border-color: #bfe3cf;
-  background: #effaf3;
-}
-.sale-done-receipt.is-ok > svg {
-  color: #1f8a5b;
-}
-.sale-done-receipt.is-none {
-  border-color: #f0dcb8;
-  background: #fffaf0;
-}
-.sale-done-receipt.is-none > svg {
-  color: #b7791f;
-}
-.sale-done > .notice,
-.sale-done > [role='alert'] {
-  margin: 0 24px;
-}
-.sale-done-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 4px 24px 0;
-}
-@media (max-width: 640px) {
-  .sale-done-head {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .sale-done-total {
-    grid-column: 1 / -1;
-  }
-  .sale-done-actions .button {
-    flex: 1 1 auto;
-  }
-}
-
-/* Venta directa: payment methods as cards with their logo. */
-.ds-pay {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-.ds-pay button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid #d5deeb;
-  border-radius: 12px;
-  background: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.ds-pay button:hover {
-  border-color: #b9cdf0;
-}
-.ds-pay button[aria-checked='true'] {
-  border-color: #0d6fd1;
-  background: #f2f7ff;
-  box-shadow: 0 0 0 1px #0d6fd1 inset;
-}
-.ds-pay button > span:last-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.ds-pay strong {
-  font-size: 14px;
-  color: #1f2430;
-}
-.ds-pay small {
-  font-size: 11.5px;
-  color: #6b7380;
-}
-.ds-pay-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: #eef3fb;
-  color: #00265d;
-  overflow: hidden;
-}
-.ds-pay-icon .payment-logo {
-  width: 34px;
-  height: 34px;
-}
-
-/* Venta directa in steps, in one screen: steps bar, the current step and the sale beside it. */
-.ds-page .bo-page-header {
-  margin-bottom: 8px;
-}
-.ds-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-.ds-steps button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid #dfe6f1;
-  border-radius: 12px;
-  background: #fff;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  color: #6b7380;
-  cursor: default;
-}
-.ds-steps button span {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #dfe6f1;
-  font-size: 13px;
-  color: #45505f;
-}
-.ds-steps li.is-active button {
-  border-color: #0d6fd1;
-  background: #f2f7ff;
-  color: #00265d;
-}
-.ds-steps li.is-active button span {
-  background: #0d6fd1;
-  color: #fff;
-}
-.ds-steps li.is-done button {
-  color: #1f6e48;
-  cursor: pointer;
-}
-.ds-steps li.is-done button span {
-  background: #1f8a5b;
-  color: #fff;
-}
-.ds-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
-  align-items: start;
-  gap: 14px;
-}
-.ds-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  min-height: min(560px, calc(100dvh - 300px));
-}
-.ds-stage .ds-browser-grid {
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.4fr);
-}
-.ds-stage .ds-products {
-  max-height: calc(100dvh - 400px);
-  min-height: 220px;
-}
-.ds-placeholder {
-  display: grid;
-  place-items: center;
-  min-height: 300px;
-  padding: 24px;
-  border: 2px dashed #d5deeb;
-  border-radius: 14px;
-  text-align: center;
-}
-.ds-placeholder p {
-  display: grid;
-  gap: 6px;
-  max-width: 320px;
-  margin: 0;
-  font-size: 13.5px;
-  color: #6b7380;
-}
-.ds-placeholder strong {
-  font-size: 16px;
-  color: #00265d;
-}
-.ds-stage .ds-detail {
-  padding: 12px;
-}
-.ds-stage .ds-detail-media {
-  max-height: calc(100dvh - 460px);
-  min-height: 200px;
-}
-.ds-detail-added {
-  display: grid;
-  gap: 8px;
-  margin-top: 6px !important;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #effaf3;
-}
-.ds-detail-added p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #1f6e48;
-}
-.ds-detail-added div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ds-customer,
-.ds-payment {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-.ds-recap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: #f5f7fb;
-  font-size: 13.5px;
-}
-.ds-recap span {
-  font-weight: 700;
-  color: #59616e;
-}
-.ds-nav {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid #eef0f3;
-}
-.ds-summary {
-  position: sticky;
-  top: calc(var(--bo-header-height, 64px) + 12px);
-  display: grid;
-  gap: 10px;
-}
-.ds-summary h2 {
-  margin: 0;
-}
-.ds-summary-lines {
-  display: grid;
-  gap: 8px;
-  max-height: calc(100dvh - 380px);
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-.ds-summary-lines li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed #d5deeb;
-}
-.ds-summary-name {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 2px;
-}
-.ds-summary-name strong {
-  font-size: 13.5px;
-}
-.ds-summary-name small {
-  font-size: 12px;
-  color: #6b7380;
-}
-.ds-summary-qty {
-  font-weight: 700;
-}
-.ds-summary-amount {
-  display: grid;
-  justify-items: end;
-  font-weight: 800;
-  color: #00265d;
-}
-.ds-summary-amount .link-button {
-  font-size: 12px;
-  font-weight: 600;
-}
-.ds-summary-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #00265d;
-  color: #fff;
-}
-.ds-summary-total span {
-  font-size: 13px;
-}
-.ds-summary-total strong {
-  font-size: 22px;
-}
-@media (max-width: 1100px) {
-  .ds-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ds-summary {
-    position: static;
-  }
-  .ds-stage .ds-browser-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Venta directa: compact so each step fits the screen. */
-.ds-stage {
-  min-height: 0;
-}
-.ds-stage .ds-detail {
-  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
-  gap: 14px;
-}
-.ds-stage .ds-detail-media {
-  max-height: 230px;
-  min-height: 160px;
-}
-.ds-stage .ds-detail-info h3 {
-  font-size: 17px;
-}
-.ds-stage .ds-detail-price {
-  font-size: 22px;
-}
-.ds-stage .ds-detail-description {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: normal;
-}
-.ds-stage .ds-detail-specs {
-  font-size: 12.5px;
-}
-.ds-detail-added div {
-  flex-wrap: nowrap;
-}
-.ds-detail-added .button {
-  min-height: 38px;
-  padding: 6px 14px;
-  white-space: nowrap;
-}
-.ds-receipt {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.ds-customer .billing-fields {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ds-customer .flow-note,
-.ds-customer > .muted {
-  margin: 0;
-}
-
-/* Each step fits the window: the step scrolls inside its panel, the buttons stay visible. */
-.ds-stage {
-  height: max(420px, calc(100dvh - 250px));
-  padding-bottom: 14px;
-}
-.ds-stage-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.ds-stage .ds-browser-grid {
-  height: 100%;
-  align-items: stretch;
-}
-.ds-stage .ds-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.ds-stage .ds-products {
-  flex: 1;
-  max-height: none;
-  min-height: 0;
-}
-.ds-stage .ds-detail,
-.ds-stage .ds-placeholder {
-  max-height: 100%;
-  overflow-y: auto;
-}
-.ds-stage .ds-nav {
-  margin-top: 0;
-}
-.ds-page .bo-page-header p {
-  margin-top: 2px;
-}
-@media (max-width: 1100px) {
-  .ds-stage {
-    height: auto;
-  }
-  .ds-stage-body {
-    overflow: visible;
-  }
-}
-.ds-stage {
-  height: max(420px, calc(100dvh - 300px));
-}
-
 /* Usuarios: two lists, the staff and the store's customers. */
 .users-tabs {
   display: grid;
@@ -3757,42 +2993,6 @@ small.is-alert {
   letter-spacing: 0.18em;
 }
 
-/* Direct sale: the seller confirms the money arrived before charging. */
-.ds-confirm {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 14px 16px;
-  border: 2px solid #f5c26b;
-  border-radius: 12px;
-  background: #fff8eb;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1.45;
-  color: #5b4a1f;
-}
-.ds-confirm.is-checked {
-  border-color: #34c27a;
-  background: #ecfaf2;
-  color: #1d5c3c;
-}
-.ds-confirm input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  accent-color: #0f9d58;
-}
-.ds-confirm span {
-  display: grid;
-  gap: 2px;
-}
-.ds-confirm strong {
-  color: inherit;
-  font-size: 15px;
-}
-
 /* "Otras operaciones en la web": unpaid, in review, cancelled and expired purchases. */
 .orders-other select {
   min-height: 34px;
@@ -4045,143 +3245,383 @@ a.bo-stat:focus-visible {
   font-size: 15px;
 }
 
-/* Window at the end of a direct sale: print the boleta or factura in A4 or as an 80 mm ticket. */
-.print-dialog {
-  width: min(460px, calc(100% - 32px));
-  margin: auto;
-  padding: 22px 24px 24px;
-  border: 0;
-  border-radius: 16px;
-  background: #fff;
-  color: #111827;
-  box-shadow: 0 24px 60px rgb(0 38 93 / 0.25);
+/* Venta directa as a cash register: products on the left, the sale and "Cobrar" on the right. */
+.pos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  gap: 16px;
+  align-items: start;
 }
-.print-dialog::backdrop {
-  background: rgb(0 26 66 / 0.45);
-  backdrop-filter: blur(2px);
+.pos-catalog {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
 }
-.print-dialog[open] {
-  animation: print-dialog-in 0.18s ease-out;
-}
-@keyframes print-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-}
-.print-dialog-head {
+.pos-search {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #00265d;
+  gap: 8px;
+  padding: 0 12px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
 }
-.print-dialog-head > div {
+.pos-search:focus-within {
+  border-color: #1d4ed8;
+}
+.pos-search input {
   flex: 1;
-}
-.print-dialog-head h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.print-dialog-head p {
-  margin: 2px 0 0;
-  color: #4b5563;
-  font-size: 14px;
-}
-.print-dialog-close {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
+  min-width: 0;
+  height: 44px;
   border: 0;
-  border-radius: 50%;
+  outline: 0;
   background: transparent;
-  color: #4b5563;
-  cursor: pointer;
+  font-size: 16px;
 }
-.print-dialog-close:hover {
-  background: #f3f4f6;
-}
-.print-dialog-options {
+.pos-products {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: calc(100vh - 210px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
 }
-.print-format {
+.pos-products button {
+  position: relative;
   display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 16px 10px 14px;
-  border: 2px solid #e5e7eb;
-  border-radius: 12px;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
   background: #fff;
   color: #111827;
   font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.12s, transform 0.12s;
 }
-.print-format:hover {
-  border-color: #93c5fd;
+.pos-products button:hover:not(:disabled) {
+  border-color: #1d4ed8;
 }
-.print-format.is-checked {
+.pos-products button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.pos-products button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pos-product-image {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+.pos-product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pos-product-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.pos-product-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+.pos-product-foot strong {
+  font-size: 15px;
+}
+.pos-product-foot small {
+  color: #15803d;
+  font-size: 12px;
+}
+.pos-product-foot small.is-out {
+  color: #b91c1c;
+}
+.pos-product-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pos-ticket {
+  position: sticky;
+  top: calc(var(--bo-header-height) + 12px);
+  display: grid;
+  gap: 10px;
+  max-height: calc(100vh - var(--bo-header-height) - 24px);
+  padding: 14px 16px 16px;
+  overflow: auto;
+}
+.pos-ticket .notice {
+  margin: 0;
+}
+.pos-lines-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pos-lines-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.pos-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pos-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 76px;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 14px;
+}
+.pos-lines li > strong {
+  text-align: right;
+}
+.pos-line-name {
+  display: grid;
+  min-width: 0;
+}
+.pos-line-name small {
+  color: #64748b;
+}
+.pos-empty {
+  margin: 0;
+}
+.pos-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 8px 0 2px;
+  border-top: 2px solid #111827;
+}
+.pos-total strong {
+  font-size: 28px;
+}
+.pos-row {
+  display: grid;
+  gap: 6px;
+}
+.pos-label {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pos-segment {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.pos-segment button {
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pos-segment.is-small button {
+  min-height: 30px;
+  font-size: 13px;
+}
+.pos-segment button[aria-checked='true'] {
+  background: #fff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+}
+.pos-billing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.pos-billing .field,
+.pos-cash .field,
+.pos-ticket > .field {
+  margin: 0;
+}
+.pos-customer summary {
+  color: #1d4ed8;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pos-customer[open] summary {
+  margin-bottom: 8px;
+}
+.pos-pay {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.pos-pay button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 2px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pos-pay button[aria-checked='true'] {
   border-color: #1d4ed8;
   background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
 }
-.print-format strong {
-  font-size: 16px;
+.pos-cash {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
 }
-.print-format small {
-  color: #4b5563;
+.pos-bills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pos-bills button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pos-bills button:hover {
+  border-color: #15803d;
+  color: #15803d;
+}
+.pos-change {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+}
+.pos-change strong {
+  font-size: 22px;
+}
+.pos-charge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  font-size: 20px;
+}
+.pos-charge small {
+  padding: 2px 6px;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.pos-confirm {
+  margin: -4px 0 0;
+  color: #64748b;
   font-size: 12px;
   text-align: center;
 }
-/* A small drawing of the paper: a tall narrow strip for the ticket, a page for A4. */
-.print-format-sheet {
+/* The last sale stays in view while the next one starts: the change to give back first. */
+.pos-done {
   display: grid;
-  align-content: start;
-  gap: 5px;
-  margin-bottom: 6px;
-  padding: 8px 7px;
-  border: 1.5px solid #9ca3af;
-  border-radius: 3px;
-  background: #fff;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1.5px solid #86efac;
+  border-radius: 10px;
+  background: #f0fdf4;
+  color: #14532d;
+  font-size: 13px;
 }
-.print-format.is-pdf .print-format-sheet {
-  width: 46px;
-  height: 62px;
+.pos-done p {
+  margin: 0;
 }
-.print-format.is-ticket .print-format-sheet {
-  width: 28px;
-  height: 62px;
-  border-bottom-style: dashed;
-}
-.print-format-sheet i {
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: #cbd5e1;
-}
-.print-format-sheet i:nth-child(2) {
-  width: 70%;
-}
-.print-format.is-checked .print-format-sheet {
-  border-color: #1d4ed8;
-}
-.print-format.is-checked .print-format-sheet i {
-  background: #93c5fd;
-}
-.print-dialog-error {
-  margin: 14px 0 0;
-  color: #b91c1c;
-  font-size: 14px;
-}
-.print-dialog-actions {
+.pos-done-head {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
 }
-.print-dialog-actions .button-secondary:first-child {
-  margin-right: auto;
+.pos-done-change {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.pos-done-warn {
+  color: #b45309;
+}
+.pos-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+@media (max-width: 1000px) {
+  .pos {
+    grid-template-columns: 1fr;
+  }
+  .pos-ticket {
+    position: static;
+    max-height: none;
+  }
+  .pos-products {
+    max-height: 50vh;
+  }
 }

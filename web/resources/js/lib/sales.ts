@@ -1,3 +1,5 @@
+import { normalizeDocument, validateBilling, type BillingForm } from './billing';
+
 /** Payment methods accepted at the counter (SaleController::METHODS). */
 export const paymentMethods = [
   { value: 'CASH', label: 'Efectivo' },
@@ -151,4 +153,56 @@ export function rememberPayMethod(
   } catch {
     // Without storage the next checkout simply starts with nothing marked.
   }
+}
+
+/** Receipt chosen at the counter: one tap, the rest comes from the document typed (if any). */
+export type CounterReceipt = 'BOLETA' | 'FACTURA' | 'NONE';
+
+export type CounterBilling = {
+  receipt: CounterReceipt;
+  /** DNI, carné, pasaporte or RUC, as typed; empty for a boleta to "clientes varios". */
+  document: string;
+  name: string;
+  address: string;
+};
+
+/**
+ * The billing of a counter sale from a single document field. A boleta without document goes to
+ * "clientes varios" (only below S/ 700); 8 digits are a DNI, 11 a RUC (factura), other numbers a
+ * carné de extranjería and letters a passport. Same rules as the checkout through validateBilling.
+ */
+export function counterBilling(
+  input: CounterBilling,
+  total: number,
+): { form: BillingForm | null; errors: Partial<Record<'document' | 'name', string>> } {
+  if (input.receipt === 'NONE') return { form: null, errors: {} };
+  const document = normalizeDocument(input.document);
+  const factura = input.receipt === 'FACTURA';
+  if (!factura && /^\d{11}$/.test(document))
+    return { form: null, errors: { document: 'Con RUC se emite factura: elige Factura.' } };
+  const documentType: BillingForm['documentType'] = factura
+    ? '6'
+    : !document
+      ? '0'
+      : /^\d{8}$/.test(document)
+        ? '1'
+        : /^\d+$/.test(document)
+          ? '4'
+          : '7';
+  const form: BillingForm = {
+    type: factura ? '01' : '03',
+    documentType,
+    documentNumber: document,
+    name: input.name,
+    address: input.address,
+  };
+  const found = validateBilling(form, total);
+  const errors: Partial<Record<'document' | 'name', string>> = {};
+  if (found.documentType)
+    errors.document =
+      documentType === '0' ? 'Desde S/ 700 ingresa el DNI del cliente.' : found.documentType;
+  else if (found.documentNumber)
+    errors.document = factura && !document ? 'Ingresa el RUC de la empresa.' : found.documentNumber;
+  if (found.name) errors.name = found.name;
+  return { form, errors };
 }

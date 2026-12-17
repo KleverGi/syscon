@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  counterBilling,
   billingForCustomer,
   cashChange,
   gatewayReturnNotice,
@@ -83,5 +84,41 @@ describe('lastPayMethod / rememberPayMethod', () => {
     expect(lastPayMethod('user-1', store)).toBe('YAPE_MP');
     expect(lastPayMethod('user-2', store)).toBe('GATEWAY');
     expect(lastPayMethod(undefined, store)).toBeNull();
+  });
+});
+
+describe('counterBilling', () => {
+  const base = { receipt: 'BOLETA' as const, document: '', name: '', address: '' };
+
+  it('issues a boleta to "clientes varios" when no document is typed', () => {
+    const { form, errors } = counterBilling(base, 5);
+    expect(errors).toEqual({});
+    expect(form).toMatchObject({ type: '03', documentType: '0' });
+  });
+
+  it('asks for the DNI from S/ 700', () => {
+    expect(counterBilling(base, 700).errors.document).toMatch(/DNI/);
+  });
+
+  it('reads 8 digits as a DNI and needs the name', () => {
+    const { form, errors } = counterBilling({ ...base, document: '73811845' }, 5);
+    expect(form?.documentType).toBe('1');
+    expect(errors.name).toBeTruthy();
+    expect(counterBilling({ ...base, document: '73811845', name: 'Ana Pérez' }, 5).errors).toEqual(
+      {},
+    );
+  });
+
+  it('sends a RUC to factura', () => {
+    expect(counterBilling({ ...base, document: '20123456789' }, 5).errors.document).toMatch(
+      /Factura/,
+    );
+    const factura = counterBilling({ receipt: 'FACTURA', document: '', name: '', address: '' }, 5);
+    expect(factura.errors.document).toMatch(/RUC/);
+    expect(factura.form?.documentType).toBe('6');
+  });
+
+  it('has no billing without receipt', () => {
+    expect(counterBilling({ ...base, receipt: 'NONE' }, 5)).toEqual({ form: null, errors: {} });
   });
 });

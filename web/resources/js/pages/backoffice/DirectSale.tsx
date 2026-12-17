@@ -1,307 +1,222 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CustomerPicker } from '../../components/backoffice/CustomerPicker';
-import { PageHeader } from '../../components/backoffice/PageHeader';
-import { SaleResult } from '../../components/backoffice/SaleResult';
-import { BillingFields } from '../../components/checkout/BillingFields';
 import { PaymentLogo } from '../../components/checkout/PaymentLogo';
-import { CardIcon, CashIcon, CheckIcon } from '../../components/icons';
+import { CardIcon, CashIcon, CheckIcon, SearchIcon } from '../../components/icons';
 import { ProductImage } from '../../components/ProductImage';
 import { QuantityStepper } from '../../components/shared/QuantityStepper';
 import {
   billingPayload,
-  billingSummary,
+  invoiceFileUrl,
+  invoiceStatusLabels,
   invoiceTypeLabel,
-  validateBilling,
-  type BillingForm,
 } from '../../lib/billing';
 import { addToCart, cartTotal, setCartQuantity } from '../../lib/cart';
-import { matchesQuery, productSpecifications } from '../../lib/catalog';
+import { matchesQuery } from '../../lib/catalog';
+import { printFormats, printPdf, savePrintFormat, savedPrintFormat } from '../../lib/print';
+import type { PrintFormat } from '../../lib/print';
 import {
-  billingForCustomer,
   cashChange,
+  counterBilling,
+  paymentConfirmations,
   paymentError,
   paymentMethods,
+  type CounterBilling,
+  type CounterReceipt,
   type SalePayment,
-  paymentConfirmations,
 } from '../../lib/sales';
+import { statusLabel } from '../../lib/orders';
 import { api } from '../../services/api';
 import { money } from '../../state';
 import type { CartLine, CustomerMatch, Invoice, Product, StoreSale } from '../../types';
 import { useData, ErrorBox, Loading } from '../../ui';
-import '../../../css/checkout-steps.css';
 
-type Step = 1 | 2 | 3;
-const steps: { number: Step; title: string }[] = [
-  { number: 1, title: 'Productos' },
-  { number: 2, title: 'Cliente y comprobante' },
-  { number: 3, title: 'Pago' },
-];
-
-/** How each payment is taken in the store, with its logo. */
 const payIcons: Record<SalePayment['method'], ReactNode> = {
-  CASH: <CashIcon size={22} />,
-  CARD: <CardIcon size={22} />,
-  YAPE: <PaymentLogo brand="YAPE" size={34} />,
-  PLIN: <PaymentLogo brand="PLIN" size={34} />,
-  TRANSFER: <PaymentLogo brand="TRANSFER" size={34} />,
+  CASH: <CashIcon size={20} />,
+  CARD: <CardIcon size={20} />,
+  YAPE: <PaymentLogo brand="YAPE" size={28} />,
+  PLIN: <PaymentLogo brand="PLIN" size={28} />,
+  TRANSFER: <PaymentLogo brand="TRANSFER" size={28} />,
 };
-const payHints: Record<SalePayment['method'], string> = {
-  CASH: 'Calcula el vuelto',
-  CARD: 'POS: anota la operación',
-  YAPE: 'Anota la operación',
-  PLIN: 'Anota la operación',
-  TRANSFER: 'Anota la operación',
+const shortLabels: Record<SalePayment['method'], string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  YAPE: 'Yape',
+  PLIN: 'Plin',
+  TRANSFER: 'Transf.',
+};
+const receipts: { value: CounterReceipt; label: string }[] = [
+  { value: 'BOLETA', label: 'Boleta' },
+  { value: 'FACTURA', label: 'Factura' },
+  { value: 'NONE', label: 'Ninguno' },
+];
+/** Bills the customer usually pays with, for a one-tap "received" amount. */
+const bills = [10, 20, 50, 100, 200];
+
+const emptyBilling: CounterBilling = { receipt: 'BOLETA', document: '', name: '', address: '' };
+const emptyPayment: SalePayment = { method: 'CASH', reference: '', received: '' };
+
+type Done = {
+  sale: StoreSale;
+  invoice: Invoice | null;
+  invoiceError: string;
+  printError: string;
+  change: number;
 };
 
-const emptyBilling: BillingForm = {
-  type: '03',
-  documentType: '1',
-  documentNumber: '',
-  name: '',
-  address: '',
-};
+/** The sale just charged, kept on screen while the next one starts: change, receipt, reprint. */
+function LastSale({ done, onPrint }: { done: Done; onPrint: (format: 'ticket' | 'pdf') => void }) {
+  const { sale, invoice, invoiceError, printError, change } = done;
+  return (
+    <div className="pos-done" role="status">
+      <p className="pos-done-head">
+        <CheckIcon size={18} />
+        <strong>Venta registrada · {money(Number(sale.total))}</strong>
+        {change > 0 && <span className="pos-done-change">Vuelto {money(change)}</span>}
+      </p>
+      {invoice ? (
+        <p>
+          {invoiceTypeLabel(invoice.type)} {invoice.serialNumber} ·{' '}
+          {statusLabel(invoiceStatusLabels, invoice.status)}
+          {invoice.error && ` — ${invoice.error}`}
+        </p>
+      ) : invoiceError ? (
+        <p className="pos-done-warn">
+          La venta se registró, pero el comprobante no: {invoiceError}{' '}
+          <Link to={`/admin/facturacion?pedido=${sale.id}`}>Emitirlo</Link>
+        </p>
+      ) : (
+        <p>Sin comprobante</p>
+      )}
+      {printError && <p className="pos-done-warn">{printError}</p>}
+      <p className="pos-done-actions">
+        {invoice && (
+          <>
+            <button type="button" className="link-button" onClick={() => onPrint('ticket')}>
+              Reimprimir ticket
+            </button>
+            <button type="button" className="link-button" onClick={() => onPrint('pdf')}>
+              Imprimir A4
+            </button>
+          </>
+        )}
+        <Link to={`/admin/pedidos?id=${sale.id}`}>Ver pedido</Link>
+      </p>
+    </div>
+  );
+}
 
 /**
- * The product picked in the list, as the store shows it: image, what it is, price and stock, with
- * the quantity to add. Once added it offers another product or going on to the next step.
+ * Counter sale in a single screen, like a cash register: a tap (or the code + Enter, also from a
+ * barcode scanner) adds a product, and "Cobrar" charges, issues the receipt and prints it in the
+ * format this counter uses. The screen is then ready for the next customer, with the change of the
+ * last sale still in view. Price, stock and IGV are always checked by the platform.
  */
-function ProductDetail({
-  product,
-  inSale,
-  onAdd,
-  onAnother,
-  onContinue,
-}: {
-  product: Product;
-  inSale: number;
-  onAdd: (quantity: number) => void;
-  onAnother: () => void;
-  onContinue: () => void;
-}) {
-  const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(0);
-  const left = Math.max(0, product.stock - inSale);
-  const specs = productSpecifications(product.specifications);
-  return (
-    <article className="ds-detail" aria-label={`Detalle de ${product.name}`}>
-      <div className="ds-detail-media">
-        <ProductImage product={product} badge={false} />
-      </div>
-      <div className="ds-detail-info">
-        <p className="ds-detail-meta">
-          {[product.category, product.brand].filter(Boolean).join(' · ')}
-        </p>
-        <h3>{product.name}</h3>
-        <p className="ds-detail-sku">Código {product.sku}</p>
-        <p className="ds-detail-price">
-          {money(Number(product.price))} <small>con IGV</small>
-        </p>
-        <p className={`ds-detail-stock${left < 1 ? ' is-out' : ''}`}>
-          {left < 1
-            ? inSale
-              ? 'Todo el stock ya está en la venta'
-              : 'Sin stock'
-            : `${left} disponibles${inSale ? ` · ${inSale} en la venta` : ''}`}
-        </p>
-        {added > 0 ? (
-          <div className="ds-detail-added" role="status">
-            <p>
-              <CheckIcon size={16} /> Agregaste {added} {added === 1 ? 'unidad' : 'unidades'} a la
-              venta.
-            </p>
-            <div>
-              <button type="button" className="button button-secondary" onClick={onAnother}>
-                Agregar otro producto
-              </button>
-              <button type="button" className="button button-primary" onClick={onContinue}>
-                Continuar
-              </button>
-            </div>
-          </div>
-        ) : (
-          left > 0 && (
-            <div className="ds-detail-add">
-              <QuantityStepper
-                label={`Cantidad de ${product.name}`}
-                value={Math.min(quantity, left)}
-                max={left}
-                onChange={setQuantity}
-              />
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => {
-                  const units = Math.min(quantity, left);
-                  onAdd(units);
-                  setAdded(units);
-                }}
-              >
-                Agregar a la venta
-              </button>
-            </div>
-          )
-        )}
-        {product.description?.trim() && (
-          <p className="ds-detail-description">{product.description.trim()}</p>
-        )}
-        {specs.length > 0 && (
-          <ul className="ds-detail-specs">
-            {specs.slice(0, 3).map((line, index) => (
-              <li key={index}>{line.text}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </article>
-  );
-}
-
-/** The sale so far, always beside the steps: products, quantities and total. */
-function SaleSummary({
-  lines,
-  editable,
-  onQuantity,
-  onRemove,
-}: {
-  lines: CartLine[];
-  editable: boolean;
-  onQuantity: (id: string, quantity: number) => void;
-  onRemove: (id: string) => void;
-}) {
-  const total = cartTotal(lines);
-  return (
-    <aside className="bo-card ds-summary" aria-labelledby="ds-summary-title">
-      <h2 id="ds-summary-title">Venta</h2>
-      {lines.length ? (
-        <ul className="ds-summary-lines">
-          {lines.map((line) => (
-            <li key={line.product.id}>
-              <span className="ds-summary-name">
-                <strong>{line.product.name}</strong>
-                <small>{money(Number(line.product.price))} c/u</small>
-              </span>
-              {editable ? (
-                <QuantityStepper
-                  label={`Cantidad de ${line.product.name}`}
-                  value={line.quantity}
-                  max={Math.max(1, line.product.stock)}
-                  onChange={(value) => onQuantity(line.product.id, value)}
-                />
-              ) : (
-                <span className="ds-summary-qty">× {line.quantity}</span>
-              )}
-              <span className="ds-summary-amount">
-                {money(Number(line.product.price) * line.quantity)}
-                {editable && (
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => onRemove(line.product.id)}
-                  >
-                    Quitar<span className="visually-hidden"> {line.product.name}</span>
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">Aún no hay productos en la venta.</p>
-      )}
-      <p className="ds-summary-total">
-        <span>Total (IGV incluido)</span>
-        <strong>{money(total)}</strong>
-      </p>
-    </aside>
-  );
-}
-
 export function DirectSale() {
-  const catalog = useData(api.products);
+  const catalog = useData(api.products, [], { keepPreviousData: true });
   const cash = useData(api.cashCurrent);
-  const [step, setStep] = useState<Step>(1);
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lines, setLines] = useState<CartLine[]>([]);
+  const [billing, setBilling] = useState<CounterBilling>(emptyBilling);
   const [customer, setCustomer] = useState<CustomerMatch | null>(null);
-  const [billing, setBilling] = useState<BillingForm>(emptyBilling);
-  const [billingErrors, setBillingErrors] = useState<ReturnType<typeof validateBilling>>({});
-  // With a receipt (boleta or factura) or without one, as the customer prefers.
-  const [receipt, setReceipt] = useState(true);
-  const [payment, setPayment] = useState<SalePayment>({
-    method: 'CASH',
-    reference: '',
-    received: '',
-  });
+  const [payment, setPayment] = useState<SalePayment>(emptyPayment);
+  const [print, setPrint] = useState<PrintFormat>(savedPrintFormat);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // One key per sale attempt: a retry after a network error does not charge twice.
+  const [tried, setTried] = useState(false);
+  const [done, setDone] = useState<Done | null>(null);
+  // One key per sale: a retry after a network error does not charge twice.
   const [attempt, setAttempt] = useState(() => crypto.randomUUID());
-  const [result, setResult] = useState<{
-    sale: StoreSale;
-    invoice: Invoice | null;
-    invoiceError: string;
-    noReceipt: boolean;
-    change: number;
-  } | null>(null);
 
   const total = cartTotal(lines);
   const cashOpen = cash.data?.status === 'OPEN';
-  const cashUnavailable = cash.loading || Boolean(cash.error) || !cashOpen;
-  // Every published product, narrowed by the search.
-  const matches = (catalog.data ?? [])
-    .filter((p) => p.active && matchesQuery(p, query))
+  const products = (catalog.data ?? []).filter((p) => p.active);
+  const matches = products
+    .filter((p) => matchesQuery(p, query))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const selected = matches.find((p) => p.id === selectedId) ?? null;
   const inSale = (id: string) => lines.find((line) => line.product.id === id)?.quantity ?? 0;
+  const bill = counterBilling(billing, total);
   const payError = lines.length ? paymentError(payment, total) : null;
+  const change = payment.method === 'CASH' ? cashChange(payment.received, total) : 0;
+
+  useEffect(() => search.current?.focus(), []);
+
+  const add = (product: Product) => {
+    if (product.stock - inSale(product.id) < 1) return;
+    setLines((current) => addToCart(current, product, 1));
+    setDone(null);
+    setError('');
+  };
+
+  /** Enter in the search: the product with that exact code, or the only match, goes in. */
+  const addFromSearch = () => {
+    const code = query.trim().toUpperCase();
+    if (!code) return;
+    const exact = products.find((p) => p.sku.toUpperCase() === code);
+    const pick = exact ?? (matches.length === 1 ? matches[0] : null);
+    if (!pick) return setError(matches.length ? 'Hay varios productos: elige uno.' : '');
+    add(pick);
+    setQuery('');
+  };
 
   const pickCustomer = (picked: CustomerMatch | null) => {
     setCustomer(picked);
-    setBilling(picked ? billingForCustomer(picked) : emptyBilling);
-    setBillingErrors({});
+    if (!picked) return;
+    const ruc = picked.documentType === 'RUC';
+    setBilling((current) => ({
+      ...current,
+      receipt: current.receipt === 'NONE' ? 'NONE' : ruc ? 'FACTURA' : 'BOLETA',
+      document: picked.documentNumber ?? '',
+      name: ruc ? '' : (picked.name ?? ''),
+    }));
   };
-  const go = (next: Step) => {
-    setError('');
-    if (next >= 2 && !lines.length) return setError('Agrega al menos un producto.');
-    if (next === 3 && receipt) {
-      const found = validateBilling(billing, total);
-      setBillingErrors(found);
-      if (Object.keys(found).length) return;
+
+  const setDocument = async (document: string) => {
+    setBilling((current) => ({ ...current, document }));
+    // A RUC fills the company name and fiscal address from SUNAT's registry.
+    const ruc = document.replace(/\s+/g, '');
+    if (billing.receipt === 'FACTURA' && /^\d{11}$/.test(ruc)) {
+      try {
+        const info = await api.lookupRuc(ruc);
+        if (info.found && info.name)
+          setBilling((current) =>
+            current.document.replace(/\s+/g, '') === ruc
+              ? { ...current, name: info.name ?? '', address: info.address ?? '' }
+              : current,
+          );
+      } catch {
+        /* the seller types the name */
+      }
     }
-    setStep(next);
   };
 
-  const reset = () => {
-    setLines([]);
-    setQuery('');
-    setSelectedId(null);
-    pickCustomer(null);
-    setReceipt(true);
-    setPayment({ method: 'CASH', reference: '', received: '' });
-    setResult(null);
-    setError('');
-    setStep(1);
-    setAttempt(crypto.randomUUID());
-    catalog.reload();
+  const printInvoice = async (invoice: Invoice, format: 'ticket' | 'pdf') => {
+    try {
+      await printPdf(invoiceFileUrl(invoice.id, format));
+      setDone((current) => current && { ...current, printError: '' });
+    } catch (e) {
+      setDone(
+        (current) =>
+          current && {
+            ...current,
+            printError: `${(e as Error).message || 'No se pudo imprimir.'} Usa "Reimprimir".`,
+          },
+      );
+    }
   };
 
-  /**
-   * Charges the sale. Only the "Cobrar" button of the payment step calls it: pressing Enter in a
-   * field, or the "Continuar" that turns into "Cobrar", never charges by itself.
-   */
+  /** Charges the sale: pressing "Cobrar" is the seller's confirmation that the money arrived. */
   const charge = async () => {
-    if (step !== 3 || busy) return;
+    if (busy) return;
+    setTried(true);
     setError('');
-    if (!cash.data || cash.loading || cash.error)
-      return setError('Abre una caja antes de cobrar esta venta.');
     if (!lines.length) return setError('Agrega al menos un producto.');
-    if (payError) return;
-    if (!payment.confirmed) return setError('Confirma que el pago llegó antes de cobrar.');
+    if (!cashOpen) return setError('Abre tu caja antes de cobrar.');
+    if (payError || Object.keys(bill.errors).length) return;
     setBusy(true);
     try {
-      const billingData = receipt ? billingPayload(billing) : null;
+      const billingData = bill.form ? billingPayload(bill.form) : null;
       const sale = await api.createSale({
         items: lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         customerId: customer?.id ?? null,
@@ -309,7 +224,7 @@ export function DirectSale() {
         payment: {
           method: payment.method,
           reference: payment.method === 'CASH' ? null : payment.reference.trim(),
-          confirmed: Boolean(payment.confirmed),
+          confirmed: true,
         },
         idempotencyKey: attempt,
       });
@@ -331,13 +246,19 @@ export function DirectSale() {
           invoiceError = (e as Error).message;
         }
       }
-      setResult({
-        sale,
-        invoice,
-        invoiceError,
-        noReceipt: !billingData,
-        change: payment.method === 'CASH' ? cashChange(payment.received, Number(sale.total)) : 0,
-      });
+      setDone({ sale, invoice, invoiceError, printError: '', change });
+      // Ready for the next customer.
+      setLines([]);
+      setBilling(emptyBilling);
+      setCustomer(null);
+      setPayment(emptyPayment);
+      setTried(false);
+      setQuery('');
+      setAttempt(crypto.randomUUID());
+      catalog.reload();
+      cash.reload();
+      search.current?.focus();
+      if (invoice && print !== 'none') void printInvoice(invoice, print);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -345,299 +266,286 @@ export function DirectSale() {
     }
   };
 
-  if (result) return <SaleResult {...result} onNew={reset} />;
+  const choosePrint = (format: PrintFormat) => {
+    setPrint(format);
+    savePrintFormat(format);
+  };
 
   return (
-    <div className="ds-page">
-      <PageHeader
-        title="Venta directa"
-        description="Venta en tienda en tres pasos. El precio, el stock y el IGV los valida el sistema."
-      />
-      {cash.error ? (
-        <ErrorBox message="No pudimos comprobar el estado de la caja." retry={cash.reload} />
-      ) : !cash.loading && !cashOpen ? (
-        <p className="notice error" role="alert">
-          No tienes una caja abierta: ábrela en <Link to="/admin/caja">Caja</Link> antes de cobrar.
-        </p>
-      ) : null}
+    <div
+      className="pos"
+      onKeyDown={(event) => {
+        // F9 or Ctrl+Enter charges from anywhere on the screen.
+        if (event.key === 'F9' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+          event.preventDefault();
+          void charge();
+        }
+      }}
+    >
+      <section className="bo-card pos-catalog" aria-label="Productos">
+        <label className="pos-search">
+          <SearchIcon size={18} />
+          <span className="visually-hidden">Buscar producto</span>
+          <input
+            ref={search}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                addFromSearch();
+              }
+            }}
+            placeholder="Buscar o escanear código y Enter"
+            autoComplete="off"
+          />
+        </label>
+        {catalog.loading && !catalog.data ? (
+          <Loading />
+        ) : catalog.error && !catalog.data ? (
+          <ErrorBox message={catalog.error} retry={catalog.reload} />
+        ) : matches.length ? (
+          <ul className="pos-products">
+            {matches.map((product) => {
+              const left = product.stock - inSale(product.id);
+              return (
+                <li key={product.id}>
+                  <button
+                    type="button"
+                    onClick={() => add(product)}
+                    disabled={left < 1}
+                    title={`Agregar ${product.name}`}
+                  >
+                    {inSale(product.id) > 0 && (
+                      <span className="pos-product-count">{inSale(product.id)}</span>
+                    )}
+                    <span className="pos-product-image">
+                      <ProductImage product={product} badge={false} />
+                    </span>
+                    <span className="pos-product-name">{product.name}</span>
+                    <span className="pos-product-foot">
+                      <strong>{money(Number(product.price))}</strong>
+                      <small className={left < 1 ? 'is-out' : undefined}>
+                        {left < 1 ? 'Sin stock' : `${left} disp.`}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="muted">No hay productos con esa búsqueda.</p>
+        )}
+      </section>
 
-      <ol className="ds-steps" aria-label="Pasos de la venta">
-        {steps.map(({ number, title }) => (
-          <li
-            key={number}
-            className={number === step ? 'is-active' : number < step ? 'is-done' : undefined}
-            aria-current={number === step ? 'step' : undefined}
-          >
-            <button
-              type="button"
-              disabled={number > step}
-              onClick={() => number < step && setStep(number)}
-            >
-              <span>{number < step ? '✓' : number}</span>
-              {title}
+      <section className="bo-card pos-ticket" aria-label="Venta">
+        {cash.error ? (
+          <ErrorBox message="No pudimos comprobar el estado de la caja." retry={cash.reload} />
+        ) : (
+          !cash.loading &&
+          !cashOpen && (
+            <p className="notice error" role="alert">
+              Tu caja está cerrada: ábrela en <Link to="/admin/caja">Caja</Link> para cobrar.
+            </p>
+          )
+        )}
+        {done && (
+          <LastSale
+            done={done}
+            onPrint={(format) => done.invoice && void printInvoice(done.invoice, format)}
+          />
+        )}
+
+        <div className="pos-lines-head">
+          <h2>Venta</h2>
+          {lines.length > 0 && (
+            <button type="button" className="link-button" onClick={() => setLines([])}>
+              Vaciar
             </button>
-          </li>
-        ))}
-      </ol>
+          )}
+        </div>
+        {lines.length ? (
+          <ul className="pos-lines">
+            {lines.map((line) => (
+              <li key={line.product.id}>
+                <span className="pos-line-name">
+                  {line.product.name}
+                  <small>{money(Number(line.product.price))} c/u</small>
+                </span>
+                <QuantityStepper
+                  label={`Cantidad de ${line.product.name}`}
+                  value={line.quantity}
+                  min={0}
+                  max={Math.max(1, line.product.stock)}
+                  onChange={(value) =>
+                    setLines((current) => setCartQuantity(current, line.product.id, value))
+                  }
+                />
+                <strong>{money(Number(line.product.price) * line.quantity)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted pos-empty">Toca un producto para agregarlo.</p>
+        )}
+        <p className="pos-total">
+          <span>Total</span>
+          <strong>{money(total)}</strong>
+        </p>
 
-      <div className="ds-layout">
-        <form
-          className="bo-card ds-stage"
-          onSubmit={(event: FormEvent) => event.preventDefault()}
-          noValidate
+        <div className="pos-row">
+          <span className="pos-label">Comprobante</span>
+          <div className="pos-segment" role="radiogroup" aria-label="Comprobante">
+            {receipts.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="radio"
+                aria-checked={billing.receipt === item.value}
+                onClick={() => setBilling((current) => ({ ...current, receipt: item.value }))}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {billing.receipt !== 'NONE' && (
+          <div className="pos-billing">
+            <label className="field">
+              {billing.receipt === 'FACTURA' ? 'RUC' : 'DNI o documento'}
+              <input
+                value={billing.document}
+                onChange={(e) => void setDocument(e.target.value)}
+                inputMode={billing.receipt === 'FACTURA' ? 'numeric' : 'text'}
+                maxLength={15}
+                placeholder={
+                  billing.receipt === 'FACTURA' ? '11 dígitos' : 'Vacío: clientes varios'
+                }
+                aria-invalid={tried && Boolean(bill.errors.document)}
+              />
+              {tried && bill.errors.document && (
+                <small className="field-error">{bill.errors.document}</small>
+              )}
+            </label>
+            {(billing.receipt === 'FACTURA' || billing.document.trim() !== '') && (
+              <label className="field">
+                {billing.receipt === 'FACTURA' ? 'Razón social' : 'Nombre'}
+                <input
+                  value={billing.name}
+                  onChange={(e) => setBilling((current) => ({ ...current, name: e.target.value }))}
+                  maxLength={255}
+                  aria-invalid={tried && Boolean(bill.errors.name)}
+                />
+                {tried && bill.errors.name && (
+                  <small className="field-error">{bill.errors.name}</small>
+                )}
+              </label>
+            )}
+          </div>
+        )}
+        <details className="pos-customer">
+          <summary>
+            {customer
+              ? `Cliente: ${customer.name ?? customer.email}`
+              : 'Cliente registrado (opcional)'}
+          </summary>
+          <CustomerPicker customer={customer} onPick={pickCustomer} />
+        </details>
+
+        <div className="pos-row">
+          <span className="pos-label">Pago</span>
+          <div className="pos-pay" role="radiogroup" aria-label="Medio de pago">
+            {paymentMethods.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="radio"
+                aria-checked={payment.method === item.value}
+                onClick={() => setPayment({ ...payment, method: item.value })}
+              >
+                {payIcons[item.value]}
+                <span>{shortLabels[item.value]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {payment.method === 'CASH' ? (
+          <div className="pos-cash">
+            <label className="field">
+              Recibido
+              <input
+                value={payment.received}
+                onChange={(e) => setPayment({ ...payment, received: e.target.value })}
+                inputMode="decimal"
+                placeholder={total ? total.toFixed(2) : '0.00'}
+              />
+            </label>
+            <div className="pos-bills">
+              {bills
+                .filter((value) => value >= total)
+                .slice(0, 4)
+                .map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setPayment({ ...payment, received: String(value) })}
+                  >
+                    S/ {value}
+                  </button>
+                ))}
+            </div>
+            <p className="pos-change">
+              Vuelto <strong>{money(change)}</strong>
+            </p>
+          </div>
+        ) : (
+          <label className="field">
+            N.º de operación
+            <input
+              value={payment.reference}
+              onChange={(e) => setPayment({ ...payment, reference: e.target.value })}
+              maxLength={255}
+              aria-invalid={tried && Boolean(payError)}
+            />
+          </label>
+        )}
+        {payError && (tried || payment.method === 'CASH') && (
+          <small className="field-error">{payError}</small>
+        )}
+
+        <div className="pos-row">
+          <span className="pos-label">Imprimir</span>
+          <div className="pos-segment is-small" role="radiogroup" aria-label="Impresión">
+            {printFormats.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="radio"
+                aria-checked={print === item.value}
+                onClick={() => choosePrint(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && <ErrorBox message={error} />}
+        <button
+          type="button"
+          className="button button-primary pos-charge"
+          disabled={busy || !lines.length || !cashOpen}
+          onClick={() => void charge()}
         >
-          <div className="ds-stage-body">
-            {step === 1 &&
-              (catalog.loading && !catalog.data ? (
-                <Loading />
-              ) : catalog.error ? (
-                <ErrorBox message={catalog.error} retry={catalog.reload} />
-              ) : (
-                <div className="ds-browser-grid">
-                  <div className="ds-list">
-                    <label className="field">
-                      Buscar producto
-                      <input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Nombre, código, marca o categoría"
-                      />
-                    </label>
-                    {matches.length ? (
-                      <ul className="ds-products" aria-label="Productos publicados">
-                        {matches.map((product) => (
-                          <li key={product.id}>
-                            <button
-                              type="button"
-                              className={product.id === selectedId ? 'is-selected' : undefined}
-                              aria-pressed={product.id === selectedId}
-                              onClick={() => setSelectedId(product.id)}
-                            >
-                              <span className="ds-thumb">
-                                <ProductImage product={product} badge={false} />
-                              </span>
-                              <span className="ds-product-text">
-                                <strong>{product.name}</strong>
-                                <small>
-                                  {money(Number(product.price))} ·{' '}
-                                  {product.stock < 1 ? 'sin stock' : `${product.stock} disp.`}
-                                  {inSale(product.id) > 0 && ` · ${inSale(product.id)} en la venta`}
-                                </small>
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="muted">No hay productos publicados con esa búsqueda.</p>
-                    )}
-                  </div>
-                  {selected ? (
-                    <ProductDetail
-                      key={selected.id}
-                      product={selected}
-                      inSale={inSale(selected.id)}
-                      onAdd={(quantity) =>
-                        setLines((current) => addToCart(current, selected, quantity))
-                      }
-                      onAnother={() => setSelectedId(null)}
-                      onContinue={() => go(2)}
-                    />
-                  ) : (
-                    <div className="ds-placeholder">
-                      <p>
-                        <strong>Elige un producto de la lista</strong>
-                        Verás su imagen, precio, stock y características para agregarlo a la venta.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
-
-            {step === 2 && (
-              <div className="ds-customer">
-                <CustomerPicker customer={customer} onPick={pickCustomer} />
-                <div className="ds-receipt" role="radiogroup" aria-label="Comprobante">
-                  {(
-                    [
-                      ['03', 'Boleta', 'DNI, carné o pasaporte'],
-                      ['01', 'Factura', 'Empresa · RUC'],
-                      ['NONE', 'Sin comprobante', 'El cliente no lo quiere'],
-                    ] as const
-                  ).map(([value, title, text]) => {
-                    const checked = value === 'NONE' ? !receipt : receipt && billing.type === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        role="radio"
-                        aria-checked={checked}
-                        onClick={() => {
-                          setBillingErrors({});
-                          if (value === 'NONE') return setReceipt(false);
-                          setReceipt(true);
-                          setBilling((current) => ({
-                            ...current,
-                            type: value,
-                            documentType:
-                              value === '01'
-                                ? '6'
-                                : current.documentType === '6'
-                                  ? '1'
-                                  : current.documentType,
-                          }));
-                        }}
-                      >
-                        {title}
-                        <small>{text}</small>
-                      </button>
-                    );
-                  })}
-                </div>
-                {receipt ? (
-                  <BillingFields
-                    context="staff"
-                    showType={false}
-                    type={billing.type}
-                    form={billing}
-                    errors={billingErrors}
-                    onType={(type) =>
-                      setBilling((current) => ({
-                        ...current,
-                        type,
-                        documentType:
-                          type === '01'
-                            ? '6'
-                            : current.documentType === '6'
-                              ? '1'
-                              : current.documentType,
-                      }))
-                    }
-                    onChange={(patch) => setBilling((current) => ({ ...current, ...patch }))}
-                  />
-                ) : (
-                  <p className="muted">
-                    No se emite boleta ni factura. Si el cliente lo pide después, se emite desde
-                    Comprobantes.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="ds-payment">
-                <p className="ds-recap">
-                  <span>Comprobante</span>
-                  {receipt ? billingSummary(billing) : 'Sin comprobante'}
-                </p>
-                <div className="ds-pay" role="radiogroup" aria-label="Medio de pago">
-                  {paymentMethods.map((item) => (
-                    <button
-                      key={item.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={payment.method === item.value}
-                      onClick={() =>
-                        setPayment({ ...payment, method: item.value, confirmed: false })
-                      }
-                    >
-                      <span className="ds-pay-icon">{payIcons[item.value]}</span>
-                      <span>
-                        <strong>{item.label}</strong>
-                        <small>{payHints[item.value]}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                {payment.method === 'CASH' ? (
-                  <label className="field">
-                    Monto recibido (opcional)
-                    <input
-                      value={payment.received}
-                      onChange={(e) => setPayment({ ...payment, received: e.target.value })}
-                      inputMode="decimal"
-                      placeholder={total.toFixed(2)}
-                    />
-                    {payment.received && !payError && (
-                      <small>Vuelto: {money(cashChange(payment.received, total))}</small>
-                    )}
-                  </label>
-                ) : (
-                  <label className="field">
-                    N.º de operación
-                    <input
-                      value={payment.reference}
-                      onChange={(e) => setPayment({ ...payment, reference: e.target.value })}
-                      maxLength={255}
-                    />
-                  </label>
-                )}
-                {payError && <small className="field-error">{payError}</small>}
-                <label className={`ds-confirm${payment.confirmed ? ' is-checked' : ''}`}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(payment.confirmed)}
-                    onChange={(e) => setPayment({ ...payment, confirmed: e.target.checked })}
-                  />
-                  <span>
-                    <strong>Confirmo el pago</strong>
-                    {paymentConfirmations[payment.method]}
-                  </span>
-                </label>
-              </div>
-            )}
-          </div>
-          {error && <ErrorBox message={error} />}
-          <div className="ds-nav">
-            {step > 1 && (
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setStep((step - 1) as Step)}
-              >
-                Atrás
-              </button>
-            )}
-            {step < 3 ? (
-              <button
-                key="next"
-                type="button"
-                className="button button-primary"
-                disabled={!lines.length}
-                onClick={(event) => {
-                  event.preventDefault();
-                  go((step + 1) as Step);
-                }}
-              >
-                Continuar
-              </button>
-            ) : (
-              <button
-                key="charge"
-                type="button"
-                className="button button-primary"
-                disabled={busy || !lines.length || cashUnavailable || !payment.confirmed}
-                onClick={() => void charge()}
-              >
-                {busy
-                  ? 'Registrando…'
-                  : receipt
-                    ? `Cobrar ${money(total)} y emitir ${invoiceTypeLabel(billing.type).toLowerCase()}`
-                    : `Cobrar ${money(total)} sin comprobante`}
-              </button>
-            )}
-          </div>
-        </form>
-
-        <SaleSummary
-          lines={lines}
-          editable={step === 1}
-          onQuantity={(id, quantity) =>
-            setLines((current) => setCartQuantity(current, id, quantity))
-          }
-          onRemove={(id) => setLines((current) => setCartQuantity(current, id, 0))}
-        />
-      </div>
+          {busy ? 'Registrando…' : `Cobrar ${money(total)}`}
+          <small>F9</small>
+        </button>
+        <p className="pos-confirm">Al cobrar confirmas: {paymentConfirmations[payment.method]}</p>
+      </section>
     </div>
   );
 }
