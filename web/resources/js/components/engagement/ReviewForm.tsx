@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { MAX_COMMENT } from '../../lib/engagement';
 import { api } from '../../services/api';
+import { useShop } from '../../state';
+import { stopPreviewPurchase } from '../shared/PreviewNotice';
 import type { ProductReview } from '../../types';
 import { StarInput } from './Stars';
 
@@ -17,6 +19,7 @@ export function ReviewForm({
   onCancel: () => void;
 }) {
   const id = useId();
+  const { user } = useShop();
   const [rating, setRating] = useState(initial?.rating ?? 0);
   const [comment, setComment] = useState(initial?.comment ?? '');
   const [error, setError] = useState('');
@@ -24,6 +27,7 @@ export function ReviewForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (stopPreviewPurchase(user)) return;
     if (!rating) return setError('Elige de 1 a 5 estrellas.');
     setBusy(true);
     setError('');

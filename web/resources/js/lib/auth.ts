@@ -45,6 +45,13 @@ export const canUseBackoffice = (user: User | null) =>
 /** The superadmin runs the shop and never buys in it: no cart, no purchases. */
 export const isSuperadmin = (user: User | null) => Boolean(user?.roles.includes('ROLE_SUPERADMIN'));
 
+/**
+ * Superadmin and admin see every window of the store as customers do, but don't buy, pay, ask
+ * or review: those clicks only show a notice (and the platform refuses them too).
+ */
+export const isStorePreview = (user: User | null) =>
+  Boolean(user?.roles.some((role) => role === 'ROLE_SUPERADMIN' || role === 'ROLE_ADMIN'));
+
 /** Role chooses the landing page; permissions still control administrative access. */
 export const accountHome = (user: User | null) =>
   user?.roles.some((role) => ['ROLE_ADMIN', 'ROLE_SUPERADMIN', 'ROLE_SELLER'].includes(role)) ||

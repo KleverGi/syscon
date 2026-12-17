@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ApiAudit;
 use App\Http\Middleware\ClientIp;
+use App\Http\Middleware\CustomerOperation;
 use App\Http\Middleware\InternalToken;
 use App\Http\Middleware\JwtAuthenticate;
 use App\Http\Middleware\Permission;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php', health: '/up')
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['jwt' => JwtAuthenticate::class, 'permission' => Permission::class, 'internal' => InternalToken::class]);
+        $middleware->alias(['jwt' => JwtAuthenticate::class, 'permission' => Permission::class, 'internal' => InternalToken::class, 'customer' => CustomerOperation::class]);
         $middleware->appendToGroup('api', ApiAudit::class);
         // Real visitor IP signed by the store, before any limit or audit reads $request->ip().
         $middleware->prepend(ClientIp::class);

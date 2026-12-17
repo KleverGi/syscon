@@ -20,6 +20,9 @@ class User extends Authenticatable
 
     public const STAFF_ROLES = ['SUPERADMIN', 'ADMIN', 'SELLER'];
 
+    /** Ven toda la tienda como un cliente, pero no compran, no pagan, no preguntan ni opinan. */
+    public const STORE_PREVIEW_ROLES = ['SUPERADMIN', 'ADMIN'];
+
     /**
      * Vendedor de tienda física: por defecto los módulos para vender y cobrar en mostrador (venta
      * directa con su caja y la boleta o factura) y los pedidos, porque es quien entrega en la oficina

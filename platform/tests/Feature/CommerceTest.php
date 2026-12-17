@@ -84,6 +84,29 @@ class CommerceTest extends TestCase
             ->assertForbidden();
     }
 
+    /** Superadmin y admin ven la tienda como clientes, pero no compran, pagan, preguntan ni opinan. */
+    public function test_admin_and_superadmin_do_not_perform_customer_operations(): void
+    {
+        $product = $this->product()['id'];
+        $order = $this->postJson('/api/orders', ['items' => [['productId' => $product, 'quantity' => 1]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $this->token())
+            ->assertOk()->json('data.id');
+        $paymentId = '00000000-0000-4000-8000-000000000001';
+        foreach (['SUPERADMIN', 'ADMIN'] as $role) {
+            $h = $this->token($role);
+            $this->postJson('/api/orders', ['items' => [['productId' => $product, 'quantity' => 1]], 'billing' => self::BILLING, 'delivery' => self::PICKUP], $h)
+                ->assertForbidden()->assertJsonPath('message', fn ($m) => str_contains($m, 'no realiza operaciones de cliente'));
+            $this->postJson('/api/payments', ['orderId' => $order, 'provider' => 'MANUAL'], $h)->assertForbidden();
+            $this->postJson("/api/payments/{$paymentId}/proof", [], $h)->assertForbidden();
+            $this->postJson("/api/payments/{$paymentId}/yape", [], $h)->assertForbidden();
+            $this->postJson("/api/payments/{$paymentId}/card", [], $h)->assertForbidden();
+            $this->deleteJson('/api/me/cards/card123', [], $h)->assertForbidden();
+            $this->postJson("/api/catalog/products/{$product}/questions", ['question' => '¿Tiene garantía?'], $h)->assertForbidden();
+            $this->putJson("/api/catalog/products/{$product}/review", ['rating' => 5, 'comment' => 'Muy bueno'], $h)->assertForbidden();
+            // Ver sí puede: el catálogo y sus propias compras (vacías).
+            $this->getJson('/api/orders', $h)->assertOk();
+        }
+    }
+
     public function test_authentication_rotation_logout_and_role_protection(): void
     {
         $id = $this->postJson('/api/auth/register', ['email' => 'CUSTOMER@example.com', 'password' => 'secure-password-123'])->assertCreated()->json('data');

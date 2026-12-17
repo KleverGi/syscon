@@ -4,6 +4,7 @@ import { MAX_QUESTION } from '../../lib/engagement';
 import { formatDateTime } from '../../lib/orders';
 import { api } from '../../services/api';
 import { useShop } from '../../state';
+import { stopPreviewPurchase } from '../shared/PreviewNotice';
 import { ErrorBox, Loading, useData } from '../../ui';
 import { PageSection } from '../layout/PageHero';
 import '../../../css/engagement.css';
@@ -26,6 +27,7 @@ export function ProductQuestions({ productId }: { productId: string }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (stopPreviewPurchase(user)) return;
     const text = question.trim();
     if (text.length < 5) return setFailure('Escribe tu pregunta (al menos 5 caracteres).');
     setBusy(true);

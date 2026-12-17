@@ -31,6 +31,7 @@ import {
   type DeliveryForm,
 } from '../lib/delivery';
 import { api, ApiError } from '../services/api';
+import { stopPreviewPurchase } from '../components/shared/PreviewNotice';
 import { money, useShop } from '../state';
 import type { CartLine, DeliveryMethod, DeliveryOptions, Payment, Profile } from '../types';
 import { ErrorBox, useData } from '../ui';
@@ -208,6 +209,7 @@ export function Checkout() {
 
   /** @param yapeNow Yape data typed on the rejection screen, paid right away with "Pagar". */
   const submit = async (yapeNow?: YapeForm) => {
+    if (stopPreviewPurchase(user)) return;
     if (busy || blocked) return;
     const yapeData = yapeNow ?? yape;
     if (invalid || !provider) {

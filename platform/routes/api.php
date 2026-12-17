@@ -69,13 +69,13 @@ Route::middleware('jwt')->group(function () {
         Route::delete('me/history', 'clearHistory');
         Route::get('me/questions', 'myQuestions');
         Route::get('me/reviews', 'myReviews');
-        Route::post('catalog/products/{id}/questions', 'ask')->middleware('throttle:10,1')->whereUuid('id');
-        Route::put('catalog/products/{id}/review', 'review')->middleware('throttle:20,1')->whereUuid('id');
+        Route::post('catalog/products/{id}/questions', 'ask')->middleware(['customer', 'throttle:10,1'])->whereUuid('id');
+        Route::put('catalog/products/{id}/review', 'review')->middleware(['customer', 'throttle:20,1'])->whereUuid('id');
     });
     Route::get('lookup/ruc/{ruc}', [LookupController::class, 'ruc'])->middleware('throttle:30,1')->where('ruc', '[0-9]{11}');
     Route::get('orders', [OrderController::class, 'index']);
     // Una persona crea pocas compras por minuto; un bot, cientos: se corta en 10.
-    Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('orders', [OrderController::class, 'store'])->middleware(['customer', 'throttle:10,1']);
     Route::get('orders/{id}', [OrderController::class, 'show'])->whereUuid('id');
     // Comprobantes del cliente: solo los aceptados de sus propios pedidos.
     Route::get('orders/{id}/invoices', [InvoiceController::class, 'ofOrder'])->whereUuid('id');
@@ -150,16 +150,16 @@ Route::middleware('jwt')->group(function () {
             Route::post('reviews/{id}/visibility', 'reviewVisibility')->whereUuid('id');
         });
     });
-    Route::post('payments', [PaymentController::class, 'store']);
+    Route::post('payments', [PaymentController::class, 'store'])->middleware('customer');
     Route::get('payments/{id}', [PaymentController::class, 'show'])->whereUuid('id');
     Route::post('payments/{id}/confirm', [PaymentController::class, 'confirm'])->middleware('permission:payments:confirm')->whereUuid('id');
     // Yape: el cliente envía su comprobante; quien verifica lo ve y lo aprueba o rechaza.
-    Route::post('payments/{id}/proof', [PaymentController::class, 'submitProof'])->middleware('throttle:10,1')->whereUuid('id');
-    Route::post('payments/{id}/yape', [PaymentController::class, 'yape'])->middleware('throttle:10,1')->whereUuid('id');
-    Route::post('payments/{id}/card', [PaymentController::class, 'card'])->middleware('throttle:10,1')->whereUuid('id');
+    Route::post('payments/{id}/proof', [PaymentController::class, 'submitProof'])->middleware(['customer', 'throttle:10,1'])->whereUuid('id');
+    Route::post('payments/{id}/yape', [PaymentController::class, 'yape'])->middleware(['customer', 'throttle:10,1'])->whereUuid('id');
+    Route::post('payments/{id}/card', [PaymentController::class, 'card'])->middleware(['customer', 'throttle:10,1'])->whereUuid('id');
     // Tarjetas guardadas en la bóveda de Mercado Pago (solo marca, últimos 4 dígitos y vencimiento).
     Route::get('me/cards', [PaymentController::class, 'myCards']);
-    Route::delete('me/cards/{cardId}', [PaymentController::class, 'deleteCard'])->middleware('throttle:20,1');
+    Route::delete('me/cards/{cardId}', [PaymentController::class, 'deleteCard'])->middleware(['customer', 'throttle:20,1']);
     Route::get('payments/{id}/proof', [PaymentController::class, 'proof'])->whereUuid('id');
     Route::post('payments/{id}/reject', [PaymentController::class, 'reject'])->middleware('permission:payments:confirm')->whereUuid('id');
     Route::prefix('suppliers')->middleware('permission:suppliers:manage')->controller(SupplierController::class)->group(function () {

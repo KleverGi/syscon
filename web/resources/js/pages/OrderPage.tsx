@@ -19,6 +19,7 @@ import {
   statusLabel,
 } from '../lib/orders';
 import { api } from '../services/api';
+import { stopPreviewPurchase } from '../components/shared/PreviewNotice';
 import { REVIEWABLE_STATUSES } from '../lib/engagement';
 import { gatewayReturnNotice, onlineGateway, type OnlineGateway } from '../lib/sales';
 import { money, useShop } from '../state';
@@ -54,7 +55,7 @@ export function OrderPage() {
   const [busy, setBusy] = useState(false);
   const methods = useData(api.paymentMethods);
   const [returned, setReturned] = useState<ReturnType<typeof gatewayReturnNotice> | null>(null);
-  const { clear } = useShop();
+  const { clear, user } = useShop();
   // Paid after Mercado Pago's page: now the cart of that purchase is emptied.
   useEffect(() => {
     if (data && data.status !== 'PAYMENT_PENDING' && takeCartToEmpty(id)) {
@@ -90,6 +91,7 @@ export function OrderPage() {
     : null;
 
   const payOnline = async (provider: OnlineGateway) => {
+    if (stopPreviewPurchase(user)) return;
     setBusy(true);
     setPayError('');
     try {
